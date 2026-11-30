@@ -1,0 +1,442 @@
+import { z } from 'zod';
+
+// 1. Core Enums & Constants
+export const CORE_MATERIAL_IDS = [
+  'gloss-paint',
+  'matte-paint',
+  'ppf',
+  'leather',
+] as const;
+
+export const SURFACE_MATERIAL_IDS = [
+  ...CORE_MATERIAL_IDS,
+  'alcantara',
+  'trim-plastic',
+  'wheels-tires',
+  'glass',
+] as const;
+
+export const SurfaceMaterialIdSchema = z.enum(SURFACE_MATERIAL_IDS);
+export type SurfaceMaterialId = z.infer<typeof SurfaceMaterialIdSchema>;
+
+export const PRODUCT_CATEGORIES = [
+  'car_shampoo',
+  'prewash',
+  'rinseless',
+  'decontamination',
+  'sealant_qd',
+  'leather_interior',
+  'wheel_tire',
+  'glass_care',
+] as const;
+
+export const ProductCategorySchema = z.enum(PRODUCT_CATEGORIES);
+export type ProductCategory = z.infer<typeof ProductCategorySchema>;
+
+export const VEHICLE_SEGMENTS = ['sedan', 'suv', 'ev', 'rv', 'luxury'] as const;
+export const VehicleSegmentSchema = z.enum(VEHICLE_SEGMENTS);
+export type VehicleSegment = z.infer<typeof VehicleSegmentSchema>;
+
+export const SourceTypeSchema = z.enum([
+  'manufacturer_spec',
+  'community_forum',
+  'detailing_guide',
+  'review_aggregation',
+]);
+export type SourceType = z.infer<typeof SourceTypeSchema>;
+
+export const CompatibilitySuitabilitySchema = z.enum(['recommended', 'safe']);
+export type CompatibilitySuitability = z.infer<typeof CompatibilitySuitabilitySchema>;
+
+export const IncompatibilitySeveritySchema = z.enum(['critical', 'caution']);
+export type IncompatibilitySeverity = z.infer<typeof IncompatibilitySeveritySchema>;
+
+export const DilutionTypeSchema = z.enum(['ratio', 'pir_percent', 'rtu']);
+export type DilutionType = z.infer<typeof DilutionTypeSchema>;
+
+export const GuideDifficultySchema = z.enum(['초급', '중급', '상급']);
+export type GuideDifficulty = z.infer<typeof GuideDifficultySchema>;
+
+function isValidCalendarDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) {
+    return false;
+  }
+  const [, yearStr, monthStr, dayStr] = match;
+  if (yearStr === undefined || monthStr === undefined || dayStr === undefined) {
+    return false;
+  }
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const utcDate = new Date(Date.UTC(year, month - 1, day));
+  return (
+    utcDate.getUTCFullYear() === year &&
+    utcDate.getUTCMonth() === month - 1 &&
+    utcDate.getUTCDate() === day
+  );
+}
+
+// 2. Domain Entity Schemas
+export const ResearchSourceSchema = z.object({
+  id: z.string().trim().min(1),
+  title: z.string().trim().min(1),
+  sourceType: SourceTypeSchema,
+  publisher: z.string().trim().min(1),
+  url: z
+    .string()
+    .trim()
+    .url()
+    .regex(/^https?:\/\//i, 'URL must use http or https protocol'),
+  verifiedAt: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'verifiedAt must follow YYYY-MM-DD format')
+    .refine(isValidCalendarDate, 'verifiedAt must be a valid calendar date'),
+  excerpt: z.string().trim().min(1),
+});
+export type ResearchSource = z.infer<typeof ResearchSourceSchema>;
+
+export const SurfaceMaterialSchema = z
+  .object({
+    id: SurfaceMaterialIdSchema,
+    nameKo: z.string().trim().min(1),
+    nameEn: z.string().trim().min(1),
+    isCoreMaterial: z.boolean(),
+    description: z.string().trim().min(1),
+    keyRuleSummary: z.string().trim().min(1),
+    recommendedPhRange: z.string().trim().min(1),
+    avoidIngredients: z.array(z.string().trim().min(1)).min(1),
+    criticalWarnings: z.array(z.string().trim().min(1)).min(1),
+    sources: z.array(ResearchSourceSchema).min(1),
+  })
+  .superRefine((val, ctx) => {
+    const expectedIsCore = (CORE_MATERIAL_IDS as readonly string[]).includes(val.id);
+    if (val.isCoreMaterial !== expectedIsCore) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['isCoreMaterial'],
+        message: `isCoreMaterial must be ${String(expectedIsCore)} for material "${val.id}"`,
+      });
+    }
+  });
+export type SurfaceMaterial = z.infer<typeof SurfaceMaterialSchema>;
+
+export const VehicleSurfaceProfileSchema = z.object({
+  paintSummary: z.string().trim().min(1),
+  trimSummary: z.string().trim().min(1),
+  interiorSummary: z.string().trim().min(1),
+  wheelSummary: z.string().trim().min(1),
+});
+export type VehicleSurfaceProfile = z.infer<typeof VehicleSurfaceProfileSchema>;
+
+export const VehicleModelSchema = z
+  .object({
+    id: z.string().trim().min(1),
+    brand: z.string().trim().min(1),
+    modelNameKo: z.string().trim().min(1),
+    modelNameEn: z.string().trim().min(1),
+    generationOrCode: z.string().trim().min(1),
+    segment: VehicleSegmentSchema,
+    availableMaterials: z.array(SurfaceMaterialIdSchema).min(1),
+    recommendedDefaultMaterial: SurfaceMaterialIdSchema,
+    surfaceProfile: VehicleSurfaceProfileSchema,
+    vehicleCareNotes: z.array(z.string().trim().min(1)).min(1),
+    sources: z.array(ResearchSourceSchema).min(1),
+  })
+  .superRefine((val, ctx) => {
+    const uniqueCount = new Set(val.availableMaterials).size;
+    if (uniqueCount !== val.availableMaterials.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['availableMaterials'],
+        message: 'availableMaterials must not contain duplicate material IDs',
+      });
+    }
+    if (!val.availableMaterials.includes(val.recommendedDefaultMaterial)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['recommendedDefaultMaterial'],
+        message: 'recommendedDefaultMaterial must be included in availableMaterials',
+      });
+    }
+  });
+export type VehicleModel = z.infer<typeof VehicleModelSchema>;
+
+export const DilutionRatioSchema = z
+  .object({
+    method: z.string().trim().min(1),
+    ratioText: z.string().trim().min(1),
+    type: DilutionTypeSchema,
+    ratioDenominator: z.number().finite().positive().optional(),
+    pirMinPercent: z.number().finite().gt(0).lte(100).optional(),
+    pirMaxPercent: z.number().finite().gt(0).lte(100).optional(),
+    defaultWaterMl: z.number().finite().positive().optional(),
+    defaultProductMl: z.number().finite().nonnegative().optional(),
+    note: z.string().trim().min(1),
+  })
+  .superRefine((val, ctx) => {
+    if (val.type === 'ratio' && val.ratioDenominator === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['ratioDenominator'],
+        message: 'ratioDenominator is required when type is "ratio"',
+      });
+    }
+    if (val.type === 'pir_percent') {
+      if (val.pirMinPercent === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['pirMinPercent'],
+          message: 'pirMinPercent is required when type is "pir_percent"',
+        });
+      }
+      if (
+        val.pirMinPercent !== undefined &&
+        val.pirMaxPercent !== undefined &&
+        val.pirMaxPercent < val.pirMinPercent
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['pirMaxPercent'],
+          message: 'pirMaxPercent must be greater than or equal to pirMinPercent',
+        });
+      }
+    }
+  });
+export type DilutionRatio = z.infer<typeof DilutionRatioSchema>;
+
+export const ToolComboSchema = z.object({
+  name: z.string().trim().min(1),
+  role: z.string().trim().min(1),
+  reasonForMaterial: z.string().trim().min(1),
+});
+export type ToolCombo = z.infer<typeof ToolComboSchema>;
+
+export const GuideStepSchema = z.object({
+  stepNumber: z.number().int().min(1),
+  title: z.string().trim().min(1),
+  instruction: z.string().trim().min(1),
+  tip: z.string().trim().min(1).optional(),
+  caution: z.string().trim().min(1).optional(),
+});
+export type GuideStep = z.infer<typeof GuideStepSchema>;
+
+export const CompatibleMaterialEntrySchema = z.object({
+  materialId: SurfaceMaterialIdSchema,
+  suitability: CompatibilitySuitabilitySchema,
+  note: z.string().trim().min(1),
+});
+export type CompatibleMaterialEntry = z.infer<typeof CompatibleMaterialEntrySchema>;
+
+export const IncompatibleMaterialEntrySchema = z.object({
+  materialId: SurfaceMaterialIdSchema,
+  severity: IncompatibilitySeveritySchema,
+  reason: z.string().trim().min(1),
+});
+export type IncompatibleMaterialEntry = z.infer<typeof IncompatibleMaterialEntrySchema>;
+
+export const UsageSummarySchema = z.object({
+  washStage: z.string().trim().min(1),
+  sequenceOrder: z.number().int().min(1),
+  quickSteps: z.array(z.string().trim().min(1)).min(1),
+  precautions: z.array(z.string().trim().min(1)).min(1),
+});
+export type UsageSummary = z.infer<typeof UsageSummarySchema>;
+
+export const UsageDetailSchema = z.object({
+  dilutionRatios: z.array(DilutionRatioSchema).min(1),
+  toolCombinations: z.array(ToolComboSchema).min(1),
+  stepByStepGuide: z.array(GuideStepSchema).min(1),
+  estimatedMinutes: z.number().int().min(1),
+  difficulty: GuideDifficultySchema,
+});
+export type UsageDetail = z.infer<typeof UsageDetailSchema>;
+
+export const WashProductSchema = z
+  .object({
+    id: z.string().trim().min(1),
+    name: z.string().trim().min(1),
+    nameKo: z.string().trim().min(1),
+    brand: z.string().trim().min(1),
+    category: ProductCategorySchema,
+    categoryLabelKo: z.string().trim().min(1),
+    phLevel: z.string().trim().min(1),
+    keyFeatures: z.array(z.string().trim().min(1)).min(1),
+    priceRangeKrw: z.string().trim().min(1),
+    compatibleMaterials: z.array(CompatibleMaterialEntrySchema).min(1),
+    incompatibleMaterials: z.array(IncompatibleMaterialEntrySchema),
+    suitableVehicleSegments: z.array(VehicleSegmentSchema).min(1),
+    usageSummary: UsageSummarySchema,
+    usageDetail: UsageDetailSchema,
+    sources: z.array(ResearchSourceSchema).min(1),
+  })
+  .superRefine((val, ctx) => {
+    const compatIds = new Set<SurfaceMaterialId>();
+    for (const entry of val.compatibleMaterials) {
+      if (compatIds.has(entry.materialId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['compatibleMaterials'],
+          message: `Duplicate materialId "${entry.materialId}" in compatibleMaterials`,
+        });
+      }
+      compatIds.add(entry.materialId);
+    }
+
+    const incompatIds = new Set<SurfaceMaterialId>();
+    for (const entry of val.incompatibleMaterials) {
+      if (incompatIds.has(entry.materialId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['incompatibleMaterials'],
+          message: `Duplicate materialId "${entry.materialId}" in incompatibleMaterials`,
+        });
+      }
+      if (compatIds.has(entry.materialId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['incompatibleMaterials'],
+          message: `materialId "${entry.materialId}" cannot appear in both compatibleMaterials and incompatibleMaterials`,
+        });
+      }
+      incompatIds.add(entry.materialId);
+    }
+
+    if (new Set(val.suitableVehicleSegments).size !== val.suitableVehicleSegments.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['suitableVehicleSegments'],
+        message: 'suitableVehicleSegments must not contain duplicate segments',
+      });
+    }
+  });
+export type WashProduct = z.infer<typeof WashProductSchema>;
+
+export const VehiclePopularityEntrySchema = z.object({
+  vehicleId: z.string().trim().min(1),
+  productId: z.string().trim().min(1),
+  rank: z.number().int().min(1),
+  usageSharePercent: z.number().min(0).max(100),
+  mentionCount: z.number().int().min(1),
+  avgRating: z.number().min(0).max(5),
+  ownerConsensus: z.string().trim().min(1),
+  highlightMaterial: SurfaceMaterialIdSchema,
+  sources: z.array(ResearchSourceSchema).min(1),
+});
+export type VehiclePopularityEntry = z.infer<typeof VehiclePopularityEntrySchema>;
+
+// 3. Service & API Query / Response Schemas
+export const HealthResponseSchema = z.object({
+  ok: z.literal(true),
+  service: z.literal('car_wash_guide'),
+  timestamp: z.string().datetime(),
+});
+export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+
+export const CatalogResponseSchema = z.object({
+  vehicles: z.array(VehicleModelSchema),
+  materials: z.array(SurfaceMaterialSchema),
+});
+export type CatalogResponse = z.infer<typeof CatalogResponseSchema>;
+
+export const RecommendationQuerySchema = z.object({
+  vehicleId: z.string().trim().min(1),
+  materialId: SurfaceMaterialIdSchema,
+  category: ProductCategorySchema.optional(),
+});
+export type RecommendationQuery = z.infer<typeof RecommendationQuerySchema>;
+
+export const RecommendedProductItemSchema = z.object({
+  product: WashProductSchema,
+  suitability: CompatibilitySuitabilitySchema,
+  compatibilityNote: z.string().trim().min(1),
+  isPrimaryForMaterial: z.boolean(),
+  segmentMatched: z.boolean(),
+  matchScore: z.number().finite(),
+});
+export type RecommendedProductItem = z.infer<typeof RecommendedProductItemSchema>;
+
+export const IncompatibleProductNoticeSchema = z.object({
+  productId: z.string().trim().min(1),
+  productName: z.string().trim().min(1),
+  productNameKo: z.string().trim().min(1),
+  brand: z.string().trim().min(1),
+  category: ProductCategorySchema,
+  severity: IncompatibilitySeveritySchema,
+  reason: z.string().trim().min(1),
+});
+export type IncompatibleProductNotice = z.infer<typeof IncompatibleProductNoticeSchema>;
+
+export const RecommendationResultSchema = z.object({
+  vehicle: VehicleModelSchema,
+  material: SurfaceMaterialSchema,
+  primaryShampoosOrCleaners: z.array(RecommendedProductItemSchema),
+  complementaryProducts: z.array(RecommendedProductItemSchema),
+  allRecommended: z.array(RecommendedProductItemSchema),
+  excludedWarnings: z.array(IncompatibleProductNoticeSchema),
+});
+export type RecommendationResult = z.infer<typeof RecommendationResultSchema>;
+
+export const ProductDetailResponseSchema = z.object({
+  product: WashProductSchema,
+});
+export type ProductDetailResponse = z.infer<typeof ProductDetailResponseSchema>;
+
+export const RankingQuerySchema = z.object({
+  vehicleId: z.string().trim().min(1),
+  category: ProductCategorySchema.optional(),
+});
+export type RankingQuery = z.infer<typeof RankingQuerySchema>;
+
+export const RankedProductItemSchema = z.object({
+  displayRank: z.number().int().min(1),
+  originalRank: z.number().int().min(1),
+  usageSharePercent: z.number().min(0).max(100),
+  mentionCount: z.number().int().min(1),
+  avgRating: z.number().min(0).max(5),
+  ownerConsensus: z.string().trim().min(1),
+  highlightMaterial: SurfaceMaterialIdSchema,
+  sources: z.array(ResearchSourceSchema).min(1),
+  product: WashProductSchema,
+});
+export type RankedProductItem = z.infer<typeof RankedProductItemSchema>;
+
+export const VehicleRankingResultSchema = z.object({
+  vehicle: VehicleModelSchema,
+  categoryFilter: z.union([ProductCategorySchema, z.literal('all')]),
+  totalMatched: z.number().int().min(0),
+  entries: z.array(RankedProductItemSchema),
+});
+export type VehicleRankingResult = z.infer<typeof VehicleRankingResultSchema>;
+
+export const ApiErrorDetailSchema = z.object({
+  code: z.string().trim().min(1),
+  message: z.string().trim().min(1),
+  details: z.unknown().optional(),
+});
+export type ApiErrorDetail = z.infer<typeof ApiErrorDetailSchema>;
+
+export const ApiErrorSchema = z.object({
+  ok: z.literal(false),
+  error: ApiErrorDetailSchema,
+});
+export type ApiErrorResponse = z.infer<typeof ApiErrorSchema>;
+
+export const ApiSuccessSchema = z.object({
+  ok: z.literal(true),
+  data: z.unknown(),
+});
+export interface ApiSuccessResponse<T = unknown> {
+  ok: true;
+  data: T;
+}
+
+export function createApiSuccessSchema<T extends z.ZodTypeAny>(dataSchema: T) {
+  return z.object({
+    ok: z.literal(true),
+    data: dataSchema,
+  });
+}
