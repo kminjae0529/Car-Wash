@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { MyCarGarageWidget } from '@/components/features/MyCarGarageWidget';
+import { NearbyCarWashFinder } from '@/components/features/NearbyCarWashFinder';
 import { PopularityRankingSection } from '@/components/features/PopularityRankingSection';
 import { RecommendationSection } from '@/components/features/RecommendationSection';
 import { UsageGuidePanel } from '@/components/features/UsageGuidePanel';
@@ -12,6 +14,7 @@ import {
   SurfaceMaterialIdSchema,
   VehicleRankingResultSchema,
   createApiSuccessSchema,
+  type CarWashSearchResult,
   type CatalogResponse,
   type ProductCategory,
   type RecommendationResult,
@@ -39,6 +42,7 @@ export interface WashGuideWorkspaceProps {
   initialRecommendations: RecommendationResult;
   initialRankings: VehicleRankingResult;
   initialProduct: WashProduct | null;
+  initialCarWashes: CarWashSearchResult;
 }
 
 function buildWorkspaceUrl(params: {
@@ -91,6 +95,7 @@ export function WashGuideWorkspace({
   initialRecommendations,
   initialRankings,
   initialProduct,
+  initialCarWashes,
 }: WashGuideWorkspaceProps) {
   const [vehicleId, setVehicleId] = useState(initialVehicleId);
   const [materialId, setMaterialId] =
@@ -632,6 +637,16 @@ export function WashGuideWorkspace({
         isUpdating={isUpdatingRecs || isUpdatingRankings}
       />
 
+      <MyCarGarageWidget
+        vehicle={selectedVehicle}
+        materialId={materialId}
+        onRecommendMaterial={(nextMaterial) => {
+          if (selectedVehicle.availableMaterials.includes(nextMaterial)) {
+            handleMaterialChange(nextMaterial);
+          }
+        }}
+      />
+
       <div className="grid items-start gap-8 lg:grid-cols-12">
         <div className="min-w-0 lg:col-span-7">
           <RecommendationSection
@@ -659,6 +674,11 @@ export function WashGuideWorkspace({
           handleSelectProduct(id, { scrollToGuide: true })
         }
         isUpdating={isUpdatingRankings}
+      />
+
+      <NearbyCarWashFinder
+        initialResult={initialCarWashes}
+        selectedMaterialId={materialId}
       />
     </main>
   );

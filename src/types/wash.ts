@@ -440,3 +440,79 @@ export function createApiSuccessSchema<T extends z.ZodTypeAny>(dataSchema: T) {
     data: dataSchema,
   });
 }
+
+// 4. Location-Based Car Wash Finder Schemas
+export const CAR_WASH_TYPES = ['hand', 'automatic', 'self'] as const;
+export const CarWashTypeSchema = z.enum(CAR_WASH_TYPES);
+export type CarWashType = z.infer<typeof CarWashTypeSchema>;
+
+export const CAR_WASH_SORT_OPTIONS = ['distance', 'rating'] as const;
+export const CarWashSortSchema = z.enum(CAR_WASH_SORT_OPTIONS);
+export type CarWashSort = z.infer<typeof CarWashSortSchema>;
+
+export const CarWashPlaceSchema = z.object({
+  id: z.string().trim().min(1),
+  name: z.string().trim().min(1),
+  washTypes: z.array(CarWashTypeSchema).min(1),
+  rating: z.number().min(0).max(5).nullable(),
+  reviewCount: z.number().int().min(0),
+  address: z.string().trim().min(1),
+  region: z.string().trim().min(1),
+  lat: z.number().finite().min(-90).max(90),
+  lng: z.number().finite().min(-180).max(180),
+  distanceKm: z.number().finite().min(0),
+  hours: z.string().trim().min(1),
+  priceSummary: z.string().trim().min(1),
+  features: z.array(z.string().trim().min(1)),
+  matteSafe: z.boolean(),
+  ppfSafe: z.boolean(),
+  dataSource: z.enum(['curated', 'osm_live']),
+  naverMapUrl: z.string().url(),
+  kakaoMapUrl: z.string().url(),
+});
+export type CarWashPlace = z.infer<typeof CarWashPlaceSchema>;
+
+export const CarWashSearchQuerySchema = z.object({
+  lat: z.coerce.number().finite().min(-90).max(90),
+  lng: z.coerce.number().finite().min(-180).max(180),
+  washType: z.union([CarWashTypeSchema, z.literal('all')]).default('all'),
+  sortBy: CarWashSortSchema.default('distance'),
+  radiusKm: z.coerce.number().finite().min(1).max(100).default(15),
+  liveOsm: z.enum(['0', '1']).default('1'),
+});
+export type CarWashSearchQuery = z.infer<typeof CarWashSearchQuerySchema>;
+
+export const CarWashSearchResultSchema = z.object({
+  center: z.object({
+    lat: z.number().finite(),
+    lng: z.number().finite(),
+  }),
+  washTypeFilter: z.union([CarWashTypeSchema, z.literal('all')]),
+  sortBy: CarWashSortSchema,
+  radiusKm: z.number().finite(),
+  liveOsmUsed: z.boolean(),
+  totalCount: z.number().int().min(0),
+  places: z.array(CarWashPlaceSchema),
+});
+export type CarWashSearchResult = z.infer<typeof CarWashSearchResultSchema>;
+
+// 5. My Car 360° Garage & Dirt Analysis Schemas
+export const CAR_ANGLE_IDS = ['front', 'right', 'rear', 'left'] as const;
+export const CarAngleIdSchema = z.enum(CAR_ANGLE_IDS);
+export type CarAngleId = z.infer<typeof CarAngleIdSchema>;
+
+export const DirtAnalysisResultSchema = z.object({
+  overallDirtScore: z.number().int().min(0).max(100),
+  cleanlinessScore: z.number().int().min(0).max(100),
+  statusLabel: z.string().trim().min(1),
+  dustLevel: z.number().int().min(0).max(100),
+  mudLevel: z.number().int().min(0).max(100),
+  waterSpotLevel: z.number().int().min(0).max(100),
+  bugLevel: z.number().int().min(0).max(100),
+  wheelDustLevel: z.number().int().min(0).max(100),
+  summary: z.string().trim().min(1),
+  recommendedAction: z.string().trim().min(1),
+  recommendedMaterialHint: SurfaceMaterialIdSchema,
+  analyzedAt: z.string().trim().min(1),
+});
+export type DirtAnalysisResult = z.infer<typeof DirtAnalysisResultSchema>;

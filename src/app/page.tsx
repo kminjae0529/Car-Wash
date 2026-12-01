@@ -1,4 +1,6 @@
 import { WashGuideWorkspace } from '@/components/features/WashGuideWorkspace';
+import { REGION_PRESETS } from '@/data/car-washes';
+import { searchNearbyCarWashes } from '@/server/car-wash-service';
 import { getCatalog } from '@/server/catalog-service';
 import { getVehicleRankings } from '@/server/ranking-service';
 import { getRecommendations } from '@/server/recommendation-service';
@@ -77,6 +79,16 @@ export default async function HomePage({
 
   const initialProduct = requestedProduct ?? fallbackProduct;
 
+  const defaultRegion = REGION_PRESETS[0]!;
+  const initialCarWashes = await searchNearbyCarWashes({
+    lat: defaultRegion.lat,
+    lng: defaultRegion.lng,
+    washType: 'all',
+    sortBy: 'distance',
+    radiusKm: 15,
+    liveOsm: '0',
+  });
+
   return (
     <WashGuideWorkspace
       catalog={catalog}
@@ -86,6 +98,7 @@ export default async function HomePage({
       initialRecommendations={initialRecommendations}
       initialRankings={initialRankings}
       initialProduct={initialProduct}
+      initialCarWashes={initialCarWashes}
     />
   );
 }
