@@ -1,8 +1,17 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
-import { Camera, RotateCw } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Camera, MoveHorizontal, RotateCw } from 'lucide-react';
+import {
+  angleIdToFrameIndex,
+  getVehicleTurntableData,
+} from '@/data/vehicle-photos';
+import { renderProceduralDirtCanvas } from '@/lib/car-dirt-renderer';
 import type { CarColorPreset, CarPhotoMap } from '@/lib/car-garage-storage';
+import {
+  getCachedRecoloredUrl,
+  recolorCarImageToDataUrl,
+} from '@/lib/car-paint-recolor';
 import type {
   CarAngleId,
   DirtAnalysisResult,
@@ -25,6 +34,7 @@ export const ANGLE_LABELS_KO: Record<CarAngleId, string> = {
 };
 
 export interface CarSilhouette360Props {
+  vehicleId: string;
   vehicleName: string;
   segment: VehicleSegment;
   color: CarColorPreset;
@@ -34,65 +44,15 @@ export interface CarSilhouette360Props {
   viewMode: 'model' | 'photos';
   photos: CarPhotoMap;
   dirt: DirtAnalysisResult;
+  dirtSeed?: number;
+  overridePhotoSrc?: string;
   compact?: boolean;
   autoSpin?: boolean;
 }
 
-function getBodyDimensions(segment: VehicleSegment): {
-  roofHeight: number;
-  hoodSlope: number;
-  groundClearance: number;
-  widthScale: number;
-  rearType: 'trunk' | 'hatch' | 'van';
-} {
-  switch (segment) {
-    case 'suv':
-      return {
-        roofHeight: 54,
-        hoodSlope: 18,
-        groundClearance: 18,
-        widthScale: 1.06,
-        rearType: 'hatch',
-      };
-    case 'rv':
-      return {
-        roofHeight: 44,
-        hoodSlope: 12,
-        groundClearance: 16,
-        widthScale: 1.1,
-        rearType: 'van',
-      };
-    case 'ev':
-      return {
-        roofHeight: 62,
-        hoodSlope: 28,
-        groundClearance: 14,
-        widthScale: 1.04,
-        rearType: 'hatch',
-      };
-    case 'luxury':
-      return {
-        roofHeight: 66,
-        hoodSlope: 22,
-        groundClearance: 11,
-        widthScale: 1.05,
-        rearType: 'trunk',
-      };
-    case 'sedan':
-    default:
-      return {
-        roofHeight: 68,
-        hoodSlope: 24,
-        groundClearance: 12,
-        widthScale: 1,
-        rearType: 'trunk',
-      };
-  }
-}
-
 export function CarSilhouette360({
+  vehicleId,
   vehicleName,
-  segment,
   color,
   materialId,
   activeAngle,
@@ -100,33 +60,110 @@ export function CarSilhouette360({
   viewMode,
   photos,
   dirt,
+  dirtSeed = 42,
+  overridePhotoSrc,
   compact = false,
   autoSpin = false,
 }: CarSilhouette360Props) {
-  const uid = useId().replace(/:/g, '');
   const dragStartXRef = useRef<number | null>(null);
+  const dirtCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
+  const turntable = useMemo(
+    () => getVehicleTurntableData(vehicleId),
+    [vehicleId],
+  );
+  const isVr360 = turntable.mode === 'vr360' && turntable.frames.length > 1;
+
+  // Smooth 20-frame index for 360° VR vehicles
+  const [frameIndex, setFrameIndex] = useState<number>(
+    turntable.defaultFrameIndex,
+  );
+  // Smooth 3D showroom tilt (-18°..+18°) for single-studio vehicles (zero abrupt flipping!)
+  const [studioTiltDeg, setStudioTiltDeg] = useState<number>(0);
+
+  // Track previous props in state (React 19 recommended pattern instead of mutating refs during render)
+  const [prevVehicleId, setPrevVehicleId] = useState<string>(vehicleId);
+  const [prevActiveAngle, setPrevActiveAngle] = useState<CarAngleId>(activeAngle);
+
+  if (prevVehicleId !== vehicleId) {
+    setPrevVehicleId(vehicleId);
+    setPrevActiveAngle(activeAngle);
+    setFrameIndex(turntable.defaultFrameIndex);
+    setStudioTiltDeg(0);
+  } else if (prevActiveAngle !== activeAngle) {
+    setPrevActiveAngle(activeAngle);
+    if (isVr360) {
+      setFrameIndex(angleIdToFrameIndex(activeAngle, turntable.frames.length));
+    } else {
+      const tiltByAngle: Record<CarAngleId, number> = {
+        front: 0,
+        right: 12,
+        rear: -14,
+        left: -10,
+      };
+      setStudioTiltDeg(tiltByAngle[activeAngle]);
+    }
+  }
+
+  // Preload all 20 VR frames into memory for butter-smooth zero-flicker dragging
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    for (const frame of turntable.frames) {
+      const preloadImg = new window.Image();
+      preloadImg.src = frame.src;
+    }
+  }, [turntable.frames]);
+
+  const advanceStep = (delta: number) => {
+    if (viewMode === 'photos') {
+      const idx = ANGLE_ORDER.indexOf(activeAngle);
+      const nextAngle =
+        ANGLE_ORDER[(idx + delta + ANGLE_ORDER.length) % ANGLE_ORDER.length] ??
+        'front';
+      setPrevActiveAngle(nextAngle);
+      onAngleChange(nextAngle);
+      return;
+    }
+
+    if (isVr360) {
+      const total = turntable.frames.length;
+      const nextIdx = (((frameIndex + delta) % total) + total) % total;
+      setFrameIndex(nextIdx);
+      const nextFrame = turntable.frames[nextIdx];
+      if (nextFrame && nextFrame.angleGroup !== activeAngle) {
+        setPrevActiveAngle(nextFrame.angleGroup);
+        onAngleChange(nextFrame.angleGroup);
+      }
+    } else {
+      setStudioTiltDeg((prev) =>
+        Math.max(-20, Math.min(20, prev + delta * 3)),
+      );
+    }
+  };
+
+  // Smooth auto-spin (180ms per frame on 20-frame VR360 = fluid 3.6s full rotation!)
   useEffect(() => {
     if (!autoSpin) {
       return;
     }
+    const intervalMs = viewMode === 'photos' ? 1400 : isVr360 ? 180 : 120;
+    let dir = 1;
     const timer = window.setInterval(() => {
-      const idx = ANGLE_ORDER.indexOf(activeAngle);
-      const nextAngle = ANGLE_ORDER[(idx + 1) % ANGLE_ORDER.length] ?? 'front';
-      onAngleChange(nextAngle);
-    }, 1800);
+      if (viewMode === 'model' && !isVr360) {
+        setStudioTiltDeg((prev) => {
+          if (prev >= 18) dir = -1;
+          if (prev <= -18) dir = 1;
+          return prev + dir * 2;
+        });
+      } else {
+        advanceStep(1);
+      }
+    }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [activeAngle, autoSpin, onAngleChange]);
-
-  const stepAngle = (delta: number) => {
-    const idx = ANGLE_ORDER.indexOf(activeAngle);
-    const nextIdx = (idx + delta + ANGLE_ORDER.length) % ANGLE_ORDER.length;
-    const next = ANGLE_ORDER[nextIdx];
-    if (next) {
-      onAngleChange(next);
-    }
-  };
+  });
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     dragStartXRef.current = event.clientX;
@@ -139,8 +176,21 @@ export function CarSilhouette360({
       return;
     }
     const deltaX = event.clientX - dragStartXRef.current;
-    if (Math.abs(deltaX) >= 48) {
-      stepAngle(deltaX > 0 ? 1 : -1);
+    if (viewMode === 'model' && !isVr360) {
+      if (Math.abs(deltaX) >= 4) {
+        setStudioTiltDeg((prev) =>
+          Math.max(-20, Math.min(20, prev + deltaX * 0.18)),
+        );
+        dragStartXRef.current = event.clientX;
+      }
+      return;
+    }
+
+    // Ultra-responsive 8px drag step on 360° VR feels completely free & fluid!
+    const threshold = viewMode === 'photos' ? 42 : 8;
+    if (Math.abs(deltaX) >= threshold) {
+      const steps = Math.trunc(deltaX / threshold);
+      advanceStep(steps);
       dragStartXRef.current = event.clientX;
     }
   };
@@ -156,27 +206,148 @@ export function CarSilhouette360({
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'ArrowRight') {
       event.preventDefault();
-      stepAngle(1);
+      advanceStep(1);
     } else if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      stepAngle(-1);
+      advanceStep(-1);
     }
   };
 
   const isMatte = materialId === 'matte-paint' || Boolean(color.isMatteDefault);
-  const dims = getBodyDimensions(segment);
-  const dustOpacity = Math.min(0.62, (dirt.dustLevel / 100) * 0.62);
-  const mudOpacity = Math.min(0.88, (dirt.mudLevel / 100) * 0.88);
-  const waterSpotOpacity = Math.min(0.75, (dirt.waterSpotLevel / 100) * 0.75);
-  const bugOpacity = Math.min(0.85, (dirt.bugLevel / 100) * 0.85);
-  const wheelDustOpacity = Math.min(0.82, (dirt.wheelDustLevel / 100) * 0.82);
 
-  const activePhotoUrl = photos[activeAngle];
+  const activeFrame =
+    turntable.frames[frameIndex] ?? turntable.frames[0] ?? null;
+  const userPhotoUrl = photos[activeAngle];
+
+  const isCutoutMode = viewMode === 'model' && (Boolean(overridePhotoSrc) || Boolean(activeFrame?.isCutout));
+  const rawImageSrc =
+    viewMode === 'photos'
+      ? userPhotoUrl
+      : (overridePhotoSrc ?? activeFrame?.src ?? null);
+
+  // Render procedural organic dirt onto canvas masked strictly to the car silhouette!
+  useEffect(() => {
+    const canvas = dirtCanvasRef.current;
+    if (!canvas || !rawImageSrc || !isCutoutMode) {
+      return;
+    }
+    if (dirt.overallDirtScore <= 0) {
+      const ctx = canvas.getContext('2d');
+      ctx?.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
+    let cancelled = false;
+    const maskImg = new window.Image();
+    maskImg.crossOrigin = 'anonymous';
+    maskImg.onload = () => {
+      if (cancelled || !dirtCanvasRef.current) return;
+      const targetW = maskImg.naturalWidth || 940;
+      const targetH = maskImg.naturalHeight || 515;
+      if (
+        dirtCanvasRef.current.width !== targetW ||
+        dirtCanvasRef.current.height !== targetH
+      ) {
+        dirtCanvasRef.current.width = targetW;
+        dirtCanvasRef.current.height = targetH;
+      }
+      renderProceduralDirtCanvas(
+        dirtCanvasRef.current,
+        maskImg,
+        dirt,
+        activeAngle,
+        dirtSeed,
+      );
+    };
+    maskImg.src = rawImageSrc;
+    return () => {
+      cancelled = true;
+    };
+  }, [rawImageSrc, isCutoutMode, dirt, activeAngle, dirtSeed]);
+
+  const needsBodyPaintRecolor =
+    isCutoutMode && Boolean(rawImageSrc) && color.id !== 'atlas-white';
+  const recolorCacheKey = rawImageSrc
+    ? `${rawImageSrc}|${color.id}|${isMatte ? 'm' : 'g'}`
+    : '';
+
+  // Paint-only Canvas recoloring (wheels, tires, glass, lights remain 100% untouched!)
+  const [recoloredEntry, setRecoloredEntry] = useState<{
+    key: string;
+    url: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!needsBodyPaintRecolor || !rawImageSrc) {
+      return;
+    }
+    const cached = getCachedRecoloredUrl(recolorCacheKey);
+    if (cached) {
+      return;
+    }
+    let cancelled = false;
+    const img = new window.Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (cancelled) return;
+      try {
+        const dataUrl = recolorCarImageToDataUrl(
+          img,
+          color.hex,
+          recolorCacheKey,
+          isMatte,
+        );
+        if (!cancelled) {
+          setRecoloredEntry({ key: recolorCacheKey, url: dataUrl });
+        }
+      } catch {
+        // Fallback to raw image if canvas fails
+      }
+    };
+    img.src = rawImageSrc;
+    return () => {
+      cancelled = true;
+    };
+  }, [needsBodyPaintRecolor, rawImageSrc, recolorCacheKey, color.hex, isMatte]);
+
+  const displayedImageSrc = needsBodyPaintRecolor
+    ? (getCachedRecoloredUrl(recolorCacheKey) ??
+      (recoloredEntry?.key === recolorCacheKey
+        ? recoloredEntry.url
+        : rawImageSrc))
+    : rawImageSrc;
+
+  const displayAngleLabel =
+    viewMode === 'photos'
+      ? ANGLE_LABELS_KO[activeAngle]
+      : (activeFrame?.labelKo ?? ANGLE_LABELS_KO[activeAngle]);
+
+  // Matte + real-time dirtiness filter
+  const photoFilters: string[] = [];
+  if (isMatte && viewMode === 'model') {
+    photoFilters.push('contrast(0.94) saturate(0.88)');
+  }
+  if (dirt.overallDirtScore > 5) {
+    const sat = Math.max(0.45, 1 - (dirt.dustLevel / 100) * 0.5);
+    const con = Math.max(0.8, 1 - (dirt.dustLevel / 100) * 0.2);
+    const sep = ((dirt.mudLevel / 100) * 0.3).toFixed(2);
+    const bri = Math.max(0.8, 1 - (dirt.overallDirtScore / 100) * 0.16);
+    photoFilters.push(
+      `saturate(${sat.toFixed(2)}) contrast(${con.toFixed(2)}) sepia(${sep}) brightness(${bri.toFixed(2)})`,
+    );
+  }
+
+  const studio3dTransform: React.CSSProperties | undefined =
+    isCutoutMode && !isVr360
+      ? {
+          transform: `perspective(1100px) rotateY(${studioTiltDeg.toFixed(1)}deg)`,
+          transition: isDragging ? 'none' : 'transform 240ms ease-out',
+        }
+      : undefined;
 
   return (
     <div
       role="region"
-      aria-label={`${vehicleName} 360도 차량 뷰 (${ANGLE_LABELS_KO[activeAngle]})`}
+      aria-label={`${vehicleName} 360도 차량 뷰 (${displayAngleLabel})`}
       tabIndex={0}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -186,29 +357,34 @@ export function CarSilhouette360({
       data-testid={compact ? 'car-360-stage-compact' : 'car-360-stage'}
       data-dirt-score={dirt.overallDirtScore}
       data-active-angle={activeAngle}
-      className={`relative select-none overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
-        isDragging ? 'cursor-grabbing' : 'cursor-grab'
-      } ${compact ? 'h-36' : 'h-64 sm:h-72'}`}
+      data-turntable-degree={activeFrame?.degree ?? 0}
+      className={`relative touch-none select-none overflow-hidden rounded-2xl border border-slate-200 outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+        isCutoutMode
+          ? 'bg-gradient-to-b from-white via-slate-50 to-slate-100/90'
+          : 'bg-slate-900'
+      } ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} ${
+        compact ? 'h-40' : 'h-72 sm:h-84'
+      }`}
     >
-      {/* Studio floor turntable ring */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-6 bottom-4 h-10 rounded-full border border-sky-400/25 bg-sky-400/5 blur-[0.5px]"
-      />
-
-      {/* Angle & Dirt status pill */}
-      <div className="pointer-events-none absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5">
-        <span className="inline-flex items-center gap-1 rounded-full bg-slate-950/75 px-2.5 py-1 text-[11px] font-bold text-slate-100 backdrop-blur-xs">
-          <RotateCw className="h-3 w-3 text-sky-400" aria-hidden="true" />
-          {ANGLE_LABELS_KO[activeAngle]}
+      {/* Top-left Angle & Dirt Status Badges */}
+      <div className="pointer-events-none absolute top-3 left-3 z-30 flex flex-wrap items-center gap-1.5">
+        <span
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold backdrop-blur-xs ${
+            isCutoutMode
+              ? 'border border-slate-200 bg-white/90 text-slate-800 shadow-xs'
+              : 'bg-slate-950/75 text-slate-100'
+          }`}
+        >
+          <RotateCw className="h-3 w-3 text-sky-600" aria-hidden="true" />
+          {isVr360 ? `360° VR · ${displayAngleLabel}` : displayAngleLabel}
         </span>
         {dirt.overallDirtScore > 0 ? (
           <span
             data-testid={compact ? 'car-dirt-badge-compact' : 'car-dirt-badge'}
             className={`rounded-full px-2.5 py-1 text-[11px] font-bold backdrop-blur-xs ${
               dirt.overallDirtScore > 65
-                ? 'bg-amber-900/85 text-amber-100'
-                : 'bg-slate-800/85 text-amber-200'
+                ? 'bg-amber-700 text-white'
+                : 'bg-amber-100 text-amber-950'
             }`}
           >
             오염도 {dirt.overallDirtScore}% · {dirt.statusLabel}
@@ -216,331 +392,150 @@ export function CarSilhouette360({
         ) : (
           <span
             data-testid={compact ? 'car-dirt-badge-compact' : 'car-dirt-badge'}
-            className="rounded-full bg-emerald-900/80 px-2.5 py-1 text-[11px] font-bold text-emerald-100 backdrop-blur-xs"
+            className="rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white"
           >
             청결도 100% · 깨끗함
           </span>
         )}
       </div>
 
-      {/* View mode: User 4-angle 360 photos */}
-      {viewMode === 'photos' ? (
-        activePhotoUrl ? (
-          <div className="relative flex h-full w-full items-center justify-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={activePhotoUrl}
-              alt={`${vehicleName} ${ANGLE_LABELS_KO[activeAngle]} 사진`}
-              draggable={false}
-              className="h-full w-full object-cover"
+      {/* Naver-style Studio Turntable Floor Ring */}
+      {isCutoutMode ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-5 z-0 flex flex-col items-center"
+        >
+          <svg viewBox="0 0 600 90" className="w-[88%] max-w-[560px]">
+            <ellipse
+              cx="300"
+              cy="46"
+              rx="255"
+              ry="28"
+              fill="rgba(148, 163, 184, 0.14)"
+              stroke="rgba(148, 163, 184, 0.45)"
+              strokeWidth="1.5"
+              strokeDasharray="6 6"
+            />
+            <ellipse
+              cx="300"
+              cy="46"
+              rx="185"
+              ry="16"
+              fill="rgba(15, 23, 42, 0.12)"
+            />
+          </svg>
+        </div>
+      ) : null}
+
+      {/* Main Cutout Car or User Photo */}
+      {displayedImageSrc ? (
+        <div
+          className={`relative z-10 flex h-full w-full items-center justify-center ${
+            isCutoutMode ? 'px-4 pt-6 pb-8' : ''
+          }`}
+          style={studio3dTransform}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={displayedImageSrc}
+            alt={`${vehicleName} ${displayAngleLabel} 360도 차량 이미지`}
+            draggable={false}
+            className={
+              isCutoutMode
+                ? 'h-full w-full object-contain drop-shadow-[0_12px_18px_rgba(15,23,42,0.20)]'
+                : 'h-full w-full object-cover object-center'
+            }
+            style={{
+              filter:
+                photoFilters.length > 0 ? photoFilters.join(' ') : undefined,
+            }}
+          />
+
+          {/* Procedural Organic Canvas Dirt Overlay — clipped strictly to car alpha */}
+          {isCutoutMode && dirt.overallDirtScore > 0 ? (
+            <canvas
+              ref={dirtCanvasRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-4 top-6 bottom-8 z-20 h-[calc(100%-3.5rem)] w-[calc(100%-2rem)] object-contain"
+            />
+          ) : null}
+
+          {/* User-uploaded photo dirt tint */}
+          {!isCutoutMode && dirt.overallDirtScore > 0 ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-20"
               style={{
-                filter:
-                  dirt.overallDirtScore > 15
-                    ? `saturate(${Math.max(0.55, 1 - dirt.dustLevel / 220)}) contrast(${Math.max(0.84, 1 - dirt.dustLevel / 350)}) sepia(${(dirt.mudLevel / 100) * 0.25})`
-                    : undefined,
+                background: `linear-gradient(to top, rgba(68, 44, 24, ${(dirt.mudLevel / 100) * 0.65}) 0%, rgba(148, 134, 112, ${(dirt.dustLevel / 100) * 0.35}) 50%, transparent 100%)`,
               }}
             />
-            {dirt.overallDirtScore > 10 ? (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  background: `linear-gradient(to top, rgba(92, 64, 38, ${mudOpacity * 0.55}) 0%, rgba(148, 134, 112, ${dustOpacity * 0.32}) 45%, transparent 100%)`,
-                }}
-              />
-            ) : null}
-          </div>
-        ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center text-slate-300">
-            <Camera className="h-8 w-8 text-sky-400/80" aria-hidden="true" />
-            <p className="text-xs font-semibold sm:text-sm">
-              {ANGLE_LABELS_KO[activeAngle]} 사진이 아직 등록되지 않았습니다.
-            </p>
-            <p className="text-[11px] text-slate-400">
-              오른쪽 4방면 사진 슬롯에서 촬영하거나 업로드하면 360° 위젯에 표시됩니다.
-            </p>
-          </div>
-        )
+          ) : null}
+        </div>
       ) : (
-        /* View mode: Dynamic Segment SVG 360 Silhouette + Real-Time Dirt Layers */
-        <div className="flex h-full w-full items-center justify-center px-4 pt-6 pb-4">
-          <svg
-            viewBox="0 0 420 210"
-            className="h-full w-full max-w-[420px] drop-shadow-[0_14px_20px_rgba(0,0,0,0.55)]"
-            role="img"
-            aria-label={`${vehicleName} ${color.nameKo} ${ANGLE_LABELS_KO[activeAngle]} 외형`}
-          >
-            <defs>
-              <linearGradient
-                id={`paint-${uid}`}
-                x1="0%"
-                y1="0%"
-                x2="0%"
-                y2="100%"
-              >
-                <stop offset="0%" stopColor={color.hex} />
-                <stop offset="55%" stopColor={color.hex} />
-                <stop offset="100%" stopColor={color.accentHex} />
-              </linearGradient>
-              <linearGradient
-                id={`gloss-${uid}`}
-                x1="0%"
-                y1="0%"
-                x2="100%"
-                y2="100%"
-              >
-                <stop offset="0%" stopColor="#ffffff" stopOpacity={isMatte ? 0.08 : 0.42} />
-                <stop offset="45%" stopColor="#ffffff" stopOpacity={isMatte ? 0.02 : 0.08} />
-                <stop offset="100%" stopColor="#000000" stopOpacity="0.16" />
-              </linearGradient>
-              <linearGradient
-                id={`glass-${uid}`}
-                x1="0%"
-                y1="0%"
-                x2="100%"
-                y2="100%"
-              >
-                <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.45" />
-                <stop offset="50%" stopColor="#0f172a" stopOpacity="0.88" />
-                <stop offset="100%" stopColor="#1e293b" stopOpacity="0.95" />
-              </linearGradient>
-              <radialGradient id={`mud-${uid}`} cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#5c3d22" stopOpacity="0.95" />
-                <stop offset="70%" stopColor="#7c5634" stopOpacity="0.65" />
-                <stop offset="100%" stopColor="#7c5634" stopOpacity="0" />
-              </radialGradient>
-            </defs>
-
-            {/* Ground shadow */}
-            <ellipse cx="210" cy="182" rx="158" ry="12" fill="rgba(0,0,0,0.45)" />
-
-            {/* SIDE VIEW (right or left) */}
-            {activeAngle === 'right' || activeAngle === 'left' ? (
-              <g
-                transform={
-                  activeAngle === 'left' ? 'translate(420, 0) scale(-1, 1)' : undefined
-                }
-              >
-                {/* Main side body */}
-                <path
-                  d={
-                    dims.rearType === 'van'
-                      ? `M 58 ${168 - dims.groundClearance} L 54 ${dims.roofHeight + 22} Q 60 ${dims.roofHeight} 86 ${dims.roofHeight} L 265 ${dims.roofHeight} Q 305 ${dims.roofHeight} 334 ${dims.roofHeight + 40} L 366 ${dims.roofHeight + 52} Q 378 ${dims.roofHeight + 60} 376 ${168 - dims.groundClearance} Z`
-                      : dims.rearType === 'hatch'
-                        ? `M 54 ${168 - dims.groundClearance} L 62 ${dims.roofHeight + 30} Q 82 ${dims.roofHeight} 118 ${dims.roofHeight} L 245 ${dims.roofHeight} Q 290 ${dims.roofHeight} 325 ${dims.roofHeight + 38} L 368 ${dims.roofHeight + 50} Q 380 ${dims.roofHeight + 58} 376 ${168 - dims.groundClearance} Z`
-                        : `M 48 ${168 - dims.groundClearance} L 52 ${dims.roofHeight + 38} L 96 ${dims.roofHeight + 32} Q 132 ${dims.roofHeight} 166 ${dims.roofHeight} L 248 ${dims.roofHeight} Q 290 ${dims.roofHeight} 324 ${dims.roofHeight + 38} L 370 ${dims.roofHeight + 48} Q 382 ${dims.roofHeight + 56} 378 ${168 - dims.groundClearance} Z`
-                  }
-                  fill={`url(#paint-${uid})`}
-                  stroke="rgba(255,255,255,0.22)"
-                  strokeWidth="1.5"
-                />
-
-                {/* Gloss / matte reflection overlay */}
-                <path
-                  d={`M 70 ${dims.roofHeight + 48} L 360 ${dims.roofHeight + 48} L 352 ${dims.roofHeight + 62} L 66 ${dims.roofHeight + 62} Z`}
-                  fill={`url(#gloss-${uid})`}
-                />
-
-                {/* Side Windows */}
-                <path
-                  d={
-                    dims.rearType === 'van'
-                      ? `M 78 ${dims.roofHeight + 36} L 86 ${dims.roofHeight + 10} L 256 ${dims.roofHeight + 10} L 310 ${dims.roofHeight + 36} Z`
-                      : dims.rearType === 'hatch'
-                        ? `M 92 ${dims.roofHeight + 36} L 122 ${dims.roofHeight + 10} L 240 ${dims.roofHeight + 10} L 302 ${dims.roofHeight + 36} Z`
-                        : `M 118 ${dims.roofHeight + 36} L 166 ${dims.roofHeight + 10} L 244 ${dims.roofHeight + 10} L 302 ${dims.roofHeight + 36} Z`
-                  }
-                  fill={`url(#glass-${uid})`}
-                  stroke="rgba(148,163,184,0.35)"
-                  strokeWidth="1"
-                />
-
-                {/* Headlight & Taillight */}
-                <rect
-                  x="352"
-                  y={dims.roofHeight + 52}
-                  width="22"
-                  height="9"
-                  rx="4"
-                  fill="#e0f2fe"
-                />
-                <rect
-                  x="52"
-                  y={dims.roofHeight + 44}
-                  width="18"
-                  height="9"
-                  rx="3"
-                  fill="#ef4444"
-                />
-
-                {/* Dirt Layer 1: Dust Haze over body */}
-                {dustOpacity > 0.02 ? (
-                  <rect
-                    x="48"
-                    y={dims.roofHeight}
-                    width="334"
-                    height={170 - dims.roofHeight}
-                    rx="28"
-                    fill="#b8a890"
-                    fillOpacity={dustOpacity * 0.42}
-                  />
-                ) : null}
-
-                {/* Dirt Layer 2: Lower-body Mud Splatters */}
-                {mudOpacity > 0.05 ? (
-                  <g opacity={mudOpacity}>
-                    <ellipse cx="145" cy="154" rx="26" ry="8" fill={`url(#mud-${uid})`} />
-                    <ellipse cx="215" cy="158" rx="38" ry="10" fill={`url(#mud-${uid})`} />
-                    <ellipse cx="285" cy="154" rx="24" ry="8" fill={`url(#mud-${uid})`} />
-                    <circle cx="176" cy="145" r="4" fill="#6b4423" />
-                    <circle cx="242" cy="143" r="5" fill="#5c3d22" />
-                    <circle cx="262" cy="149" r="3" fill="#7c5634" />
-                    <circle cx="192" cy="149" r="3.5" fill="#6b4423" />
-                  </g>
-                ) : null}
-
-                {/* Dirt Layer 3: Water Spots on windows/roof */}
-                {waterSpotOpacity > 0.05 ? (
-                  <g opacity={waterSpotOpacity} fill="none" stroke="#e2e8f0" strokeWidth="1.2">
-                    <circle cx="160" cy={dims.roofHeight + 22} r="3.5" />
-                    <circle cx="182" cy={dims.roofHeight + 26} r="2.5" />
-                    <circle cx="208" cy={dims.roofHeight + 20} r="4" />
-                    <circle cx="236" cy={dims.roofHeight + 25} r="3" />
-                    <circle cx="268" cy={dims.roofHeight + 24} r="2.5" />
-                  </g>
-                ) : null}
-
-                {/* Wheels + Brake Dust Layer */}
-                {[118, 308].map((cx) => (
-                  <g key={cx}>
-                    <circle cx={cx} cy="160" r="26" fill="#0f172a" stroke="#334155" strokeWidth="3" />
-                    <circle cx={cx} cy="160" r="15" fill="#94a3b8" />
-                    <circle cx={cx} cy="160" r="6" fill="#334155" />
-                    {wheelDustOpacity > 0.05 ? (
-                      <circle
-                        cx={cx}
-                        cy="160"
-                        r="16"
-                        fill="#3b2618"
-                        fillOpacity={wheelDustOpacity * 0.72}
-                      />
-                    ) : null}
-                  </g>
-                ))}
-              </g>
-            ) : (
-              /* FRONT or REAR VIEW */
-              <g>
-                {/* Side mirrors */}
-                <rect x="86" y={dims.roofHeight + 26} width="24" height="12" rx="5" fill={color.accentHex} />
-                <rect x="310" y={dims.roofHeight + 26} width="24" height="12" rx="5" fill={color.accentHex} />
-
-                {/* Tires */}
-                <rect x="104" y="136" width="32" height="44" rx="8" fill="#0f172a" />
-                <rect x="284" y="136" width="32" height="44" rx="8" fill="#0f172a" />
-
-                {/* Upper cabin */}
-                <path
-                  d={`M 134 ${dims.roofHeight + 34} L 152 ${dims.roofHeight} L 268 ${dims.roofHeight} L 286 ${dims.roofHeight + 34} Z`}
-                  fill={`url(#paint-${uid})`}
-                />
-                {/* Windshield / Rear glass */}
-                <path
-                  d={`M 142 ${dims.roofHeight + 32} L 157 ${dims.roofHeight + 7} L 263 ${dims.roofHeight + 7} L 278 ${dims.roofHeight + 32} Z`}
-                  fill={`url(#glass-${uid})`}
-                  stroke="rgba(148,163,184,0.35)"
-                  strokeWidth="1"
-                />
-
-                {/* Lower body */}
-                <rect
-                  x="102"
-                  y={dims.roofHeight + 32}
-                  width="216"
-                  height={162 - dims.groundClearance - (dims.roofHeight + 32)}
-                  rx="22"
-                  fill={`url(#paint-${uid})`}
-                  stroke="rgba(255,255,255,0.22)"
-                  strokeWidth="1.5"
-                />
-
-                {/* Front grille & headlights OR Rear lightbar */}
-                {activeAngle === 'front' ? (
-                  <g>
-                    <rect x="114" y={dims.roofHeight + 52} width="38" height="12" rx="5" fill="#e0f2fe" />
-                    <rect x="268" y={dims.roofHeight + 52} width="38" height="12" rx="5" fill="#e0f2fe" />
-                    <rect
-                      x="162"
-                      y={dims.roofHeight + 58}
-                      width="96"
-                      height="24"
-                      rx="8"
-                      fill="#0f172a"
-                      stroke="#475569"
-                    />
-                    <rect x="184" y={dims.roofHeight + 86} width="52" height="12" rx="3" fill="#f8fafc" />
-                  </g>
-                ) : (
-                  <g>
-                    <rect x="114" y={dims.roofHeight + 52} width="192" height="10" rx="5" fill="#ef4444" />
-                    <rect x="182" y={dims.roofHeight + 74} width="56" height="14" rx="3" fill="#f8fafc" />
-                    <rect x="122" y={dims.roofHeight + 92} width="26" height="8" rx="3" fill="#334155" />
-                    <rect x="272" y={dims.roofHeight + 92} width="26" height="8" rx="3" fill="#334155" />
-                  </g>
-                )}
-
-                {/* Dirt Layer 1: Dust haze */}
-                {dustOpacity > 0.02 ? (
-                  <rect
-                    x="102"
-                    y={dims.roofHeight}
-                    width="216"
-                    height={164 - dims.roofHeight}
-                    rx="22"
-                    fill="#b8a890"
-                    fillOpacity={dustOpacity * 0.42}
-                  />
-                ) : null}
-
-                {/* Dirt Layer 2: Bumper Mud */}
-                {mudOpacity > 0.05 ? (
-                  <g opacity={mudOpacity}>
-                    <ellipse cx="155" cy="148" rx="34" ry="9" fill={`url(#mud-${uid})`} />
-                    <ellipse cx="265" cy="148" rx="34" ry="9" fill={`url(#mud-${uid})`} />
-                    <ellipse cx="210" cy="152" rx="44" ry="8" fill={`url(#mud-${uid})`} />
-                  </g>
-                ) : null}
-
-                {/* Dirt Layer 3: Front Bug Splatters */}
-                {activeAngle === 'front' && bugOpacity > 0.05 ? (
-                  <g opacity={bugOpacity}>
-                    <circle cx="144" cy={dims.roofHeight + 48} r="2.8" fill="#a16207" />
-                    <circle cx="166" cy={dims.roofHeight + 44} r="2.2" fill="#713f12" />
-                    <circle cx="248" cy={dims.roofHeight + 46} r="3" fill="#854d0e" />
-                    <circle cx="278" cy={dims.roofHeight + 50} r="2.4" fill="#713f12" />
-                    <circle cx="210" cy={dims.roofHeight + 42} r="2.5" fill="#a16207" />
-                  </g>
-                ) : null}
-
-                {/* Dirt Layer 4: Glass Water Spots */}
-                {waterSpotOpacity > 0.05 ? (
-                  <g opacity={waterSpotOpacity} fill="none" stroke="#e2e8f0" strokeWidth="1.2">
-                    <circle cx="176" cy={dims.roofHeight + 18} r="3.5" />
-                    <circle cx="204" cy={dims.roofHeight + 22} r="3" />
-                    <circle cx="232" cy={dims.roofHeight + 17} r="4" />
-                    <circle cx="250" cy={dims.roofHeight + 24} r="2.5" />
-                  </g>
-                ) : null}
-              </g>
-            )}
-          </svg>
+        <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center text-slate-300">
+          <Camera className="h-8 w-8 text-sky-400/80" aria-hidden="true" />
+          <p className="text-xs font-semibold sm:text-sm">
+            {ANGLE_LABELS_KO[activeAngle]} 본인 차량 사진이 아직 등록되지 않았습니다.
+          </p>
+          <p className="text-[11px] text-slate-400">
+            오른쪽 4방면 사진 슬롯에서 촬영하거나 업로드하면 360° 위젯에 표시됩니다.
+          </p>
         </div>
       )}
 
-      {!compact ? (
-        <p className="pointer-events-none absolute right-3 bottom-2.5 text-[11px] font-medium text-slate-300/80">
-          좌우 드래그 또는 ←/→ 키로 360° 회전
-        </p>
+      {/* Interactive 360° Free-Rotation Scrubber Bar */}
+      {!compact && viewMode === 'model' && isVr360 ? (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="absolute inset-x-3 bottom-2 z-30 flex items-center gap-2.5 rounded-full border border-slate-200/90 bg-white/92 px-3 py-1 shadow-xs backdrop-blur-xs"
+        >
+          <span className="shrink-0 text-[11px] font-bold text-slate-700">
+            360° 회전
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={Math.max(0, turntable.frames.length - 1)}
+            value={frameIndex}
+            aria-label="차량 360도 각도 조절"
+            data-testid="car-360-scrubber"
+            onChange={(e) => {
+              const nextIdx = Number(e.target.value);
+              setFrameIndex(nextIdx);
+              const nextFrame = turntable.frames[nextIdx];
+              if (nextFrame && nextFrame.angleGroup !== activeAngle) {
+                setPrevActiveAngle(nextFrame.angleGroup);
+                onAngleChange(nextFrame.angleGroup);
+              }
+            }}
+            className="h-1.5 flex-1 cursor-pointer accent-sky-600"
+          />
+          <span className="w-10 shrink-0 text-right text-[11px] font-extrabold text-sky-800">
+            {activeFrame?.degree ?? 0}°
+          </span>
+        </div>
+      ) : !compact ? (
+        <div className="pointer-events-none absolute inset-x-3 bottom-2.5 z-30 flex items-center justify-between text-[11px] font-semibold">
+          <span
+            className={
+              isCutoutMode ? 'text-slate-600' : 'text-slate-200/90'
+            }
+          >
+            {viewMode === 'model'
+              ? `${vehicleName} · ${color.nameKo}`
+              : `${vehicleName} · 내 차 등록 사진`}
+          </span>
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+              isCutoutMode
+                ? 'border border-slate-200 bg-white/90 text-slate-700 shadow-xs'
+                : 'bg-slate-950/70 text-slate-200'
+            }`}
+          >
+            <MoveHorizontal className="h-3 w-3 text-sky-600" aria-hidden="true" />
+            좌우 드래그 3D 각도 보기
+          </span>
+        </div>
       ) : null}
     </div>
   );

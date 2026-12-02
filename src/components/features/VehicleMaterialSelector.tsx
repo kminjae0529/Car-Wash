@@ -1,11 +1,16 @@
 'use client';
 
 import { useId, useRef } from 'react';
-import { CarFront, Check, ShieldCheck } from 'lucide-react';
+import { Calendar, CarFront, Check, ExternalLink, ShieldCheck } from 'lucide-react';
 import { ResearchSourceList } from '@/components/features/ResearchSourceList';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { VEHICLE_SEGMENT_LABELS } from '@/components/ui/labels';
+import {
+  buildNaverCarSearchUrl,
+  getVehicleYearVariants,
+  type VehicleYearVariant,
+} from '@/data/vehicle-years';
 import { cn } from '@/lib/cn';
 import type {
   SurfaceMaterial,
@@ -18,7 +23,9 @@ export interface VehicleMaterialSelectorProps {
   materials: readonly SurfaceMaterial[];
   selectedVehicle: VehicleModel;
   selectedMaterialId: SurfaceMaterialId;
+  selectedYearId?: string;
   onVehicleChange: (vehicleId: string) => void;
+  onYearChange?: (variant: VehicleYearVariant) => void;
   onMaterialChange: (materialId: SurfaceMaterialId) => void;
   isUpdating?: boolean;
 }
@@ -28,13 +35,55 @@ export function VehicleMaterialSelector({
   materials,
   selectedVehicle,
   selectedMaterialId,
+  selectedYearId,
   onVehicleChange,
+  onYearChange,
   onMaterialChange,
   isUpdating = false,
 }: VehicleMaterialSelectorProps) {
   const vehicleSelectId = useId();
   const vehicleHintId = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  // Encar-style brand ordering: Korean domestic 6 brands first, then import brands
+  const BRAND_ORDER = [
+    '현대자동차',
+    '기아',
+    '제네시스',
+    '쌍용 (KGM)',
+    '르노코리아',
+    '쉐보레',
+    '메르세데스-벤츠',
+    'BMW',
+    '테슬라',
+  ];
+  const brandList = Array.from(new Set(vehicles.map((v) => v.brand))).sort(
+    (a, b) => {
+      const ia = BRAND_ORDER.indexOf(a);
+      const ib = BRAND_ORDER.indexOf(b);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    },
+  );
+  const selectedBrand = selectedVehicle.brand;
+  const brandVehicles = vehicles.filter((v) => v.brand === selectedBrand);
+  const yearVariants = getVehicleYearVariants(
+    selectedVehicle.id,
+    selectedVehicle.brand,
+    selectedVehicle.modelNameKo,
+    selectedVehicle.generationOrCode,
+  );
+  const activeYearVariant =
+    yearVariants.find((y) => y.id === selectedYearId) ?? yearVariants[0]!;
+
+  const handleBrandSelect = (brand: string) => {
+    if (brand === selectedBrand) {
+      return;
+    }
+    const firstOfBrand = vehicles.find((v) => v.brand === brand);
+    if (firstOfBrand) {
+      onVehicleChange(firstOfBrand.id);
+    }
+  };
 
   const handleMaterialKeyDown = (
     event: React.KeyboardEvent<HTMLButtonElement>,
@@ -71,7 +120,7 @@ export function VehicleMaterialSelector({
   return (
     <Card className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="min-w-0 space-y-2 lg:col-span-5">
+        <div className="min-w-0 space-y-3 lg:col-span-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <CarFront className="h-4 w-4 text-sky-800" aria-hidden="true" />
@@ -79,7 +128,7 @@ export function VehicleMaterialSelector({
                 htmlFor={vehicleSelectId}
                 className="text-sm font-bold text-slate-950"
               >
-                차량 선택
+                1. 제조사 · 2. 차종 · 3. 연식 선택
               </label>
             </div>
             <Badge variant="neutral">
@@ -88,22 +137,143 @@ export function VehicleMaterialSelector({
             </Badge>
           </div>
           <p id={vehicleHintId} className="text-xs text-slate-600">
-            보유 차량을 선택하면 차종별 내·외장 재질 프로필과 오너 인기 순위가
-            자동으로 반영됩니다.
+            제조사를 먼저 고른 뒤 차종을 선택하면 360° 차량 뷰, 내·외장 재질
+            프로필, 오너 인기 순위가 자동으로 반영됩니다.
           </p>
+
+          {/* Step 1: Manufacturer / Brand selector */}
+          <div
+            role="group"
+            aria-label="제조사 선택"
+            data-testid="brand-selector-group"
+            className="flex flex-wrap gap-1.5"
+          >
+            {brandList.map((brand) => {
+              const isActiveBrand = brand === selectedBrand;
+              const count = vehicles.filter((v) => v.brand === brand).length;
+              return (
+                <button
+                  key={brand}
+                  type="button"
+                  data-testid={`brand-btn-${brand}`}
+                  aria-pressed={isActiveBrand}
+                  onClick={() => handleBrandSelect(brand)}
+                  className={cn(
+                    'rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors',
+                    isActiveBrand
+                      ? 'border-slate-950 bg-slate-950 text-white shadow-2xs'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50',
+                  )}
+                >
+                  {brand}{' '}
+                  <span
+                    className={cn(
+                      'ml-0.5 text-[10px]',
+                      isActiveBrand ? 'text-sky-300' : 'text-slate-400',
+                    )}
+                  >
+                    ({count})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Step 2: Models within selected brand */}
+          <div
+            role="group"
+            aria-label={`${selectedBrand} 차종 선택`}
+            data-testid="brand-models-group"
+            className="flex flex-wrap gap-1.5"
+          >
+            {brandVehicles.map((vehicle) => {
+              const isSelectedModel = vehicle.id === selectedVehicle.id;
+              return (
+                <button
+                  key={vehicle.id}
+                  type="button"
+                  data-testid={`model-btn-${vehicle.id}`}
+                  aria-pressed={isSelectedModel}
+                  onClick={() => onVehicleChange(vehicle.id)}
+                  className={cn(
+                    'rounded-xl border-2 px-3 py-1.5 text-xs font-bold transition-colors',
+                    isSelectedModel
+                      ? 'border-sky-700 bg-sky-50 text-sky-950'
+                      : 'border-slate-200 bg-slate-50/70 text-slate-800 hover:border-slate-300 hover:bg-white',
+                  )}
+                >
+                  {vehicle.modelNameKo}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Step 3: Encar-style Model Year / Generation selector */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-slate-700">
+                <Calendar className="h-3.5 w-3.5 text-sky-700" aria-hidden="true" />
+                3. 연식 / 세대 선택
+              </span>
+              <a
+                href={buildNaverCarSearchUrl(activeYearVariant.naverQuery)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline"
+              >
+                네이버 자동차 연식 보기
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            </div>
+            <div
+              role="group"
+              aria-label="연식 및 세대 선택"
+              data-testid="year-selector-group"
+              className="mt-2 flex flex-wrap gap-1.5"
+            >
+              {yearVariants.map((variant) => {
+                const isSelectedYear = variant.id === activeYearVariant.id;
+                return (
+                  <button
+                    key={variant.id}
+                    type="button"
+                    data-testid={`year-btn-${variant.id}`}
+                    aria-pressed={isSelectedYear}
+                    onClick={() => onYearChange?.(variant)}
+                    className={cn(
+                      'rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors',
+                      isSelectedYear
+                        ? 'border-sky-700 bg-sky-700 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300',
+                    )}
+                  >
+                    {variant.yearLabel}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Full grouped select for quick jump & accessibility */}
           <select
             id={vehicleSelectId}
             name="vehicleId"
             value={selectedVehicle.id}
             onChange={(event) => onVehicleChange(event.target.value)}
             aria-describedby={vehicleHintId}
-            className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base font-semibold text-slate-950 shadow-2xs"
+            className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-950 shadow-2xs"
           >
-            {vehicles.map((vehicle) => (
-              <option key={vehicle.id} value={vehicle.id}>
-                {vehicle.brand} {vehicle.modelNameKo} ({vehicle.modelNameEn} ·{' '}
-                {vehicle.generationOrCode})
-              </option>
+            {brandList.map((brand) => (
+              <optgroup key={brand} label={brand}>
+                {vehicles
+                  .filter((v) => v.brand === brand)
+                  .map((vehicle) => (
+                    <option key={vehicle.id} value={vehicle.id}>
+                      {vehicle.brand} {vehicle.modelNameKo} (
+                      {vehicle.modelNameEn} · {vehicle.generationOrCode})
+                    </option>
+                  ))}
+              </optgroup>
             ))}
           </select>
 

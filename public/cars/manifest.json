@@ -1,0 +1,74 @@
+{
+  "hyundai-ioniq-5": {
+    "front": "/cars/hyundai-ioniq-5/front.jpg",
+    "right": "/cars/hyundai-ioniq-5/right.jpg",
+    "rear": "/cars/hyundai-ioniq-5/rear.jpg",
+    "left": "/cars/hyundai-ioniq-5/right.jpg"
+  },
+  "hyundai-avante-cn7": {
+    "front": "/cars/hyundai-avante-cn7/front.jpg",
+    "right": "/cars/hyundai-avante-cn7/right.jpg",
+    "rear": "/cars/hyundai-avante-cn7/rear.jpg",
+    "left": "/cars/hyundai-avante-cn7/right.jpg"
+  },
+  "hyundai-grandeur-gn7": {
+    "front": "/cars/hyundai-grandeur-gn7/front.jpg",
+    "right": "/cars/hyundai-grandeur-gn7/right.jpg",
+    "rear": "/cars/hyundai-grandeur-gn7/rear.jpg",
+    "left": "/cars/hyundai-grandeur-gn7/right.jpg"
+  },
+  "hyundai-santafe-mx5": {
+    "front": "/cars/hyundai-santafe-mx5/front.jpg",
+    "right": "/cars/hyundai-santafe-mx5/right.jpg",
+    "rear": "/cars/hyundai-santafe-mx5/rear.jpg",
+    "left": "/cars/hyundai-santafe-mx5/right.jpg"
+  },
+  "kia-sorento-mq4": {
+    "front": "/cars/kia-sorento-mq4/front.jpg",
+    "right": "/cars/kia-sorento-mq4/right.jpg",
+    "rear": "/cars/kia-sorento-mq4/rear.jpg",
+    "left": "/cars/kia-sorento-mq4/right.jpg"
+  },
+  "kia-ev6": {
+    "front": "/cars/kia-ev6/front.jpg",
+    "right": "/cars/kia-ev6/right.jpg",
+    "rear": "/cars/kia-ev6/rear.jpg",
+    "left": "/cars/kia-ev6/right.jpg"
+  },
+  "kia-carnival-ka4": {
+    "front": "/cars/kia-carnival-ka4/front.jpg",
+    "right": "/cars/kia-carnival-ka4/right.jpg",
+    "rear": "/cars/kia-carnival-ka4/rear.jpg",
+    "left": "/cars/kia-carnival-ka4/right.jpg"
+  },
+  "genesis-g80": {
+    "front": "/cars/genesis-g80/front.jpg",
+    "right": "/cars/genesis-g80/right.jpg",
+    "rear": "/cars/genesis-g80/rear.jpg",
+    "left": "/cars/genesis-g80/right.jpg"
+  },
+  "genesis-gv70": {
+    "front": "/cars/genesis-gv70/front.jpg",
+    "right": "/cars/genesis-gv70/right.jpg",
+    "rear": "/cars/genesis-gv70/rear.jpg",
+    "left": "/cars/genesis-gv70/right.jpg"
+  },
+  "tesla-model-y": {
+    "front": "/cars/tesla-model-y/front.jpg",
+    "right": "/cars/tesla-model-y/right.jpg",
+    "rear": "/cars/tesla-model-y/rear.jpg",
+    "left": "/cars/tesla-model-y/right.jpg"
+  },
+  "bmw-5-series": {
+    "front": "/cars/bmw-5-series/front.jpg",
+    "right": "/cars/bmw-5-series/right.jpg",
+    "rear": "/cars/bmw-5-series/rear.jpg",
+    "left": "/cars/bmw-5-series/right.jpg"
+  },
+  "benz-e-class": {
+    "front": "/cars/benz-e-class/front.jpg",
+    "right": "/cars/benz-e-class/right.jpg",
+    "rear": "/cars/benz-e-class/rear.jpg",
+    "left": "/cars/benz-e-class/right.jpg"
+  }
+}

@@ -8,6 +8,10 @@ import { RecommendationSection } from '@/components/features/RecommendationSecti
 import { UsageGuidePanel } from '@/components/features/UsageGuidePanel';
 import { VehicleMaterialSelector } from '@/components/features/VehicleMaterialSelector';
 import {
+  getVehicleYearVariants,
+  type VehicleYearVariant,
+} from '@/data/vehicle-years';
+import {
   ProductCategorySchema,
   ProductDetailResponseSchema,
   RecommendationResultSchema,
@@ -115,6 +119,9 @@ export function WashGuideWorkspace({
   const [isUpdatingRecs, setIsUpdatingRecs] = useState(false);
   const [isUpdatingRankings, setIsUpdatingRankings] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [selectedYearByVehicle, setSelectedYearByVehicle] = useState<
+    Record<string, VehicleYearVariant>
+  >({});
 
   // Synchronous refs eliminate stale-closure races during rapid sequential updates
   const latestVehicleIdRef = useRef(initialVehicleId);
@@ -632,7 +639,14 @@ export function WashGuideWorkspace({
         materials={catalog.materials}
         selectedVehicle={selectedVehicle}
         selectedMaterialId={materialId}
+        selectedYearId={selectedYearByVehicle[selectedVehicle.id]?.id}
         onVehicleChange={handleVehicleChange}
+        onYearChange={(variant) =>
+          setSelectedYearByVehicle((prev) => ({
+            ...prev,
+            [selectedVehicle.id]: variant,
+          }))
+        }
         onMaterialChange={handleMaterialChange}
         isUpdating={isUpdatingRecs || isUpdatingRankings}
       />
@@ -640,6 +654,20 @@ export function WashGuideWorkspace({
       <MyCarGarageWidget
         vehicle={selectedVehicle}
         materialId={materialId}
+        selectedYearLabel={
+          (
+            selectedYearByVehicle[selectedVehicle.id] ??
+            getVehicleYearVariants(
+              selectedVehicle.id,
+              selectedVehicle.brand,
+              selectedVehicle.modelNameKo,
+              selectedVehicle.generationOrCode,
+            )[0]
+          )?.yearLabel
+        }
+        overridePhotoSrc={
+          selectedYearByVehicle[selectedVehicle.id]?.overridePhotoSrc
+        }
         onRecommendMaterial={(nextMaterial) => {
           if (selectedVehicle.availableMaterials.includes(nextMaterial)) {
             handleMaterialChange(nextMaterial);

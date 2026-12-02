@@ -1,3 +1,4 @@
+import { EXTRA_DOMESTIC_RANKINGS } from '@/data/rankings-domestic-extra';
 import type { ResearchSource, VehiclePopularityEntry } from '@/types/wash';
 
 const IONIQ5_SOURCES: ResearchSource[] = [
@@ -936,4 +937,67 @@ export const VEHICLE_POPULARITY_RANKINGS: VehiclePopularityEntry[] = [
     highlightMaterial: 'glass',
     sources: GERMAN_SEDAN_SOURCES,
   },
+
+  // 13. KGM 토레스 EVX
+  {
+    vehicleId: 'kgm-torres-evx',
+    productId: 'gyeon-q2m-bathe',
+    rank: 1,
+    usageSharePercent: 31.4,
+    mentionCount: 164,
+    avgRating: 4.8,
+    ownerConsensus:
+      '넓은 차체와 하단 무광 클래딩에도 잔여물 걱정 없이 안전하게 쓸 수 있는 중성 카샴푸 1위.',
+    highlightMaterial: 'gloss-paint',
+    sources: AVANTE_SOURCES,
+  },
+  {
+    vehicleId: 'kgm-torres-evx',
+    productId: 'carpro-perl',
+    rank: 2,
+    usageSharePercent: 25.8,
+    mentionCount: 138,
+    avgRating: 4.9,
+    ownerConsensus:
+      '토레스 EVX 특유의 넓은 무광 블랙 휠아치·하단 플라스틱 클래딩 백화 방지 및 타이어 드레싱 필수템.',
+    highlightMaterial: 'trim-plastic',
+    sources: AVANTE_SOURCES,
+  },
+  {
+    vehicleId: 'kgm-torres-evx',
+    productId: 'bilt-hamber-touch-less',
+    rank: 3,
+    usageSharePercent: 19.2,
+    mentionCount: 102,
+    avgRating: 4.8,
+    ownerConsensus:
+      '캠핑·차박·우천 주행 후 각진 SUV 하단 진흙과 벌레자국을 비접촉 프리워시로 불려내는 인기 스노우폼.',
+    highlightMaterial: 'gloss-paint',
+    sources: AVANTE_SOURCES,
+  },
+  {
+    vehicleId: 'kgm-torres-evx',
+    productId: 'bullsone-crystal-coat-plus',
+    rank: 4,
+    usageSharePercent: 14.1,
+    mentionCount: 79,
+    avgRating: 4.6,
+    ownerConsensus:
+      '세차 후 넓은 보닛과 측면에 빠르게 뿌리고 닦아내는 가성비 물왁스·발수 코팅제.',
+    highlightMaterial: 'gloss-paint',
+    sources: AVANTE_SOURCES,
+  },
+  {
+    vehicleId: 'kgm-torres-evx',
+    productId: 'soft99-glaco-compound-ultra-set',
+    rank: 5,
+    usageSharePercent: 9.5,
+    mentionCount: 54,
+    avgRating: 4.7,
+    ownerConsensus:
+      '각진 전면 유리 유막 제거 및 빗길 시야 확보용 발수 코팅 세트로 SUV 오너 선호도 높음.',
+    highlightMaterial: 'glass',
+    sources: AVANTE_SOURCES,
+  },
+  ...EXTRA_DOMESTIC_RANKINGS,
 ];

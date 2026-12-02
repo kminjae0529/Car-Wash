@@ -121,6 +121,47 @@ export function createManualDirtResult(
   };
 }
 
+export function createCustomDirtResult(
+  parts: {
+    dustLevel: number;
+    mudLevel: number;
+    waterSpotLevel: number;
+    bugLevel: number;
+    wheelDustLevel: number;
+  },
+  analyzedAt = new Date().toISOString(),
+): DirtAnalysisResult {
+  const dustLevel = clampScore(parts.dustLevel);
+  const mudLevel = clampScore(parts.mudLevel);
+  const waterSpotLevel = clampScore(parts.waterSpotLevel);
+  const bugLevel = clampScore(parts.bugLevel);
+  const wheelDustLevel = clampScore(parts.wheelDustLevel);
+
+  const overallDirtScore = clampScore(
+    mudLevel * 0.28 +
+      dustLevel * 0.27 +
+      waterSpotLevel * 0.18 +
+      bugLevel * 0.12 +
+      wheelDustLevel * 0.15,
+  );
+  const info = describeDirtStatus(overallDirtScore);
+
+  return {
+    overallDirtScore,
+    cleanlinessScore: 100 - overallDirtScore,
+    statusLabel: info.statusLabel,
+    dustLevel,
+    mudLevel,
+    waterSpotLevel,
+    bugLevel,
+    wheelDustLevel,
+    summary: info.summary,
+    recommendedAction: info.recommendedAction,
+    recommendedMaterialHint: info.recommendedMaterialHint,
+    analyzedAt,
+  };
+}
+
 export function createCleanDirtResult(
   analyzedAt = new Date().toISOString(),
 ): DirtAnalysisResult {

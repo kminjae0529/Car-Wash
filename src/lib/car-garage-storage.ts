@@ -14,20 +14,20 @@ export interface CarColorPreset {
 }
 
 export const CAR_COLOR_PRESETS: readonly CarColorPreset[] = [
-  { id: 'atlas-white', nameKo: '아틀라스 화이트', hex: '#f1f5f9', accentHex: '#cbd5e1' },
-  { id: 'abyss-black', nameKo: '어비스 블랙 펄', hex: '#1e293b', accentHex: '#0f172a' },
+  { id: 'atlas-white', nameKo: '아틀라스 화이트 (순정)', hex: '#f1f5f9', accentHex: '#cbd5e1' },
+  { id: 'abyss-black', nameKo: '어비스 블랙 펄', hex: '#1e242c', accentHex: '#0f1318' },
   {
     id: 'gravity-gold-matte',
     nameKo: '그래비티 골드 매트',
-    hex: '#b8a992',
-    accentHex: '#8d7f6a',
+    hex: '#a89b86',
+    accentHex: '#7d715f',
     isMatteDefault: true,
   },
-  { id: 'ceramic-silver', nameKo: '사이버 그레이', hex: '#94a3b8', accentHex: '#64748b' },
-  { id: 'metallic-grey', nameKo: '티타늄 그레이', hex: '#475569', accentHex: '#334155' },
-  { id: 'deep-blue', nameKo: '인텐스 블루', hex: '#1d4ed8', accentHex: '#1e3a8a' },
-  { id: 'soul-red', nameKo: '크림슨 레드', hex: '#b91c1c', accentHex: '#7f1d1d' },
-  { id: 'sage-green', nameKo: '세이지 그린', hex: '#4d7c6f', accentHex: '#2f5349' },
+  { id: 'ceramic-silver', nameKo: '사이버 그레이', hex: '#9aa3ae', accentHex: '#6c7580' },
+  { id: 'metallic-grey', nameKo: '녹턴 그레이 메탈릭', hex: '#4b525c', accentHex: '#2f353d' },
+  { id: 'deep-blue', nameKo: '미드나잇 블루 펄', hex: '#233d63', accentHex: '#152742' },
+  { id: 'soul-red', nameKo: '버건디 크림슨 펄', hex: '#75252d', accentHex: '#4a151b' },
+  { id: 'sage-green', nameKo: '포레스트 세이지 그린', hex: '#355248', accentHex: '#20362e' },
 ] as const;
 
 export type CarPhotoMap = Partial<Record<CarAngleId, string>>;

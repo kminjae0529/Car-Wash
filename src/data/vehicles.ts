@@ -1,6 +1,7 @@
+import { EXTRA_DOMESTIC_VEHICLES } from '@/data/vehicles-domestic-extra';
 import type { VehicleModel } from '@/types/wash';
 
-export const VEHICLE_MODELS: VehicleModel[] = [
+const CORE_VEHICLE_MODELS: VehicleModel[] = [
   {
     id: 'hyundai-ioniq-5',
     brand: '현대자동차',
@@ -625,4 +626,52 @@ export const VEHICLE_MODELS: VehicleModel[] = [
       },
     ],
   },
+  {
+    id: 'kgm-torres-evx',
+    brand: '쌍용 (KGM)',
+    modelNameKo: '토레스 EVX',
+    modelNameEn: 'KGM Torres EVX',
+    generationOrCode: 'U100',
+    segment: 'ev',
+    availableMaterials: [
+      'gloss-paint',
+      'ppf',
+      'leather',
+      'trim-plastic',
+      'wheels-tires',
+      'glass',
+    ],
+    recommendedDefaultMaterial: 'gloss-paint',
+    surfaceProfile: {
+      paintSummary:
+        '유광 클리어코트(그랜드 화이트, 아이언 메탈, 플래티넘 그레이 등) 및 오프로드 감성 투톤 루프 옵션',
+      trimSummary:
+        '넓은 하단 무광 블랙 플라스틱 클래딩·휠아치 몰딩 및 전면 키네틱 라이팅 블록 아크릴',
+      interiorSummary:
+        '인조·천연 가죽 시트(그레이 투톤·블랙) 및 파노라마 와이드 디스플레이·하이그로시 트림',
+      wheelSummary: '에어로 다이아몬드 컷팅 알로이 휠 (18~20인치)',
+    },
+    vehicleCareNotes: [
+      'SUV 특성상 하단 무광 블랙 플라스틱 클래딩과 휠아치 면적이 넓어 세차 후 백화 예방용 전용 트림 드레싱 관리가 중요합니다.',
+      '차체가 높고 각진 SUV이므로 고압수 프리워시와 폼건으로 루프·하단 진흙을 충분히 불린 뒤 중성 2버킷 세차를 권장합니다.',
+      '전면 키네틱 LED 라이팅 아크릴 부위는 스톤칩·벌레자국이 쌓이기 쉬워 PPF 보호 및 버그 클리너 조기 세척이 유리합니다.',
+    ],
+    sources: [
+      {
+        id: 'src-veh-kgm-torres-1',
+        title: 'KGM 토레스 EVX 공식 제품 소개 및 외장 관리 참고',
+        sourceType: 'manufacturer_spec',
+        publisher: 'KG Mobility',
+        url: 'https://www.kg-mobility.com/kr/product/torres-evx/index.html',
+        verifiedAt: '2026-12-01',
+        excerpt:
+          'KGM 토레스 EVX 외장 클래딩·전기차 차체 구조 및 도장·실내 관리 특성.',
+      },
+    ],
+  },
+];
+
+export const VEHICLE_MODELS: VehicleModel[] = [
+  ...CORE_VEHICLE_MODELS,
+  ...EXTRA_DOMESTIC_VEHICLES,
 ];

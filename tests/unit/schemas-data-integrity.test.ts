@@ -101,8 +101,8 @@ describe('1. Schema Validation & Cardinality', () => {
     expect(materialText('glass')).toMatch(/암모니아|틴팅|썬팅|유막|12시간/);
   });
 
-  it('validates all 12 VehicleModel records, segment coverage, and matte/alcantara options', () => {
-    expect(VEHICLE_MODELS).toHaveLength(12);
+  it('validates all 46 VehicleModel records, segment coverage, and matte/alcantara options', () => {
+    expect(VEHICLE_MODELS).toHaveLength(46);
 
     const coveredSegments = new Set<string>();
     for (const vehicle of VEHICLE_MODELS) {
@@ -148,9 +148,9 @@ describe('1. Schema Validation & Cardinality', () => {
     }
   });
 
-  it('validates all 60 VehiclePopularityEntry records', () => {
+  it('validates all 230 VehiclePopularityEntry records (5 per vehicle)', () => {
     expect(VEHICLE_POPULARITY_RANKINGS.length).toBeGreaterThanOrEqual(60);
-    expect(VEHICLE_POPULARITY_RANKINGS).toHaveLength(60);
+    expect(VEHICLE_POPULARITY_RANKINGS).toHaveLength(VEHICLE_MODELS.length * 5);
 
     for (const entry of VEHICLE_POPULARITY_RANKINGS) {
       VehiclePopularityEntrySchema.parse(entry);
@@ -379,7 +379,7 @@ describe('6. Verified HTTPS URLs & Zero Placeholders', () => {
     for (const src of sources) {
       expect(src.url, `${entityLabel} -> ${src.id}`).toMatch(/^https:\/\//i);
       expect(src.url, `${entityLabel} -> ${src.id}`).not.toMatch(placeholderRegex);
-      expect(src.verifiedAt).toBe('2026-11-30');
+      expect(src.verifiedAt).toMatch(/^2026-(11-30|12-0[12])$/);
       expect(sourceIds.has(src.id)).toBe(false);
       sourceIds.add(src.id);
     }

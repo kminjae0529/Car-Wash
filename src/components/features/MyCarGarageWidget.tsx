@@ -10,6 +10,7 @@ import {
   Palette,
   PictureInPicture2,
   RotateCw,
+  Shuffle,
   Sparkles,
   Trash2,
 } from 'lucide-react';
@@ -20,6 +21,7 @@ import {
 } from '@/components/features/CarSilhouette360';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
+import { describeDirtSymptoms } from '@/lib/car-dirt-renderer';
 import {
   CAR_COLOR_PRESETS,
   getClientGarageSnapshot,
@@ -31,6 +33,7 @@ import {
 import {
   analyzeCarPhotoFile,
   createCleanDirtResult,
+  createCustomDirtResult,
   createManualDirtResult,
   resizeImageFileToDataUrl,
 } from '@/lib/dirt-analyzer';
@@ -43,6 +46,8 @@ import type {
 export interface MyCarGarageWidgetProps {
   vehicle: VehicleModel;
   materialId: SurfaceMaterialId;
+  selectedYearLabel?: string;
+  overridePhotoSrc?: string;
   onRecommendMaterial?: (materialId: SurfaceMaterialId) => void;
 }
 
@@ -63,6 +68,8 @@ const DIRT_PRESETS = [
 export function MyCarGarageWidget({
   vehicle,
   materialId,
+  selectedYearLabel,
+  overridePhotoSrc,
   onRecommendMaterial,
 }: MyCarGarageWidgetProps) {
   const garageState = useSyncExternalStore(
@@ -70,8 +77,9 @@ export function MyCarGarageWidget({
     () => getClientGarageSnapshot(vehicle.id),
     getServerGarageSnapshot,
   );
-  const [activeAngle, setActiveAngle] = useState<CarAngleId>('right');
+  const [activeAngle, setActiveAngle] = useState<CarAngleId>('front');
   const [autoSpin, setAutoSpin] = useState(false);
+  const [dirtSeed, setDirtSeed] = useState(42);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [isFloatingWidgetOpen, setIsFloatingWidgetOpen] = useState(false);
@@ -173,6 +181,7 @@ export function MyCarGarageWidget({
 
   const handleApplyDirtPreset = (score: number) => {
     const nextDirt = createManualDirtResult(score);
+    setDirtSeed((prev) => prev + 17);
     updateGarage((prev) => ({
       ...prev,
       dirt: nextDirt,
@@ -180,8 +189,57 @@ export function MyCarGarageWidget({
     setStatusNotice(
       score === 0
         ? '깨끗한 상태로 초기화되었습니다.'
-        : `오염도 ${score}% 상태가 메인화면 내 차에 적용되었습니다.`,
+        : `오염도 ${score}% 상태가 메인화면 내 차에 임의 오염 패턴으로 적용되었습니다.`,
     );
+  };
+
+  const handleRandomizeDirtPattern = () => {
+    setDirtSeed((prev) => prev + 31);
+    const target = dirt.overallDirtScore > 0 ? dirt.overallDirtScore : 65;
+    const jitter = (base: number, delta: number) =>
+      Math.max(0, Math.min(100, Math.round(base + (Math.random() - 0.5) * delta)));
+    updateGarage((prev) => ({
+      ...prev,
+      dirt: createCustomDirtResult({
+        dustLevel: jitter(target, 35),
+        mudLevel: jitter(target, 45),
+        waterSpotLevel: jitter(target, 40),
+        bugLevel: jitter(target * 0.85, 45),
+        wheelDustLevel: jitter(target, 35),
+      }),
+    }));
+    setStatusNotice('차량에 새로운 임의 오염 패턴(진흙·먼지·물때·벌레·휠분진)을 적용했습니다.');
+  };
+
+  const handleOverallDirtInput = (rawValue: number) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(rawValue || 0)));
+    updateGarage((prev) => ({
+      ...prev,
+      dirt: createManualDirtResult(clamped),
+    }));
+  };
+
+  const handleMetricDirtChange = (
+    field:
+      | 'dustLevel'
+      | 'mudLevel'
+      | 'waterSpotLevel'
+      | 'bugLevel'
+      | 'wheelDustLevel',
+    rawValue: number,
+  ) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(rawValue || 0)));
+    updateGarage((prev) => ({
+      ...prev,
+      dirt: createCustomDirtResult({
+        dustLevel: prev.dirt.dustLevel,
+        mudLevel: prev.dirt.mudLevel,
+        waterSpotLevel: prev.dirt.waterSpotLevel,
+        bugLevel: prev.dirt.bugLevel,
+        wheelDustLevel: prev.dirt.wheelDustLevel,
+        [field]: clamped,
+      }),
+    }));
   };
 
   const { dirt } = garageState;
@@ -203,7 +261,8 @@ export function MyCarGarageWidget({
                 </Badge>
               </div>
               <h2 className="mt-2 text-lg font-extrabold tracking-tight text-slate-950 sm:text-xl">
-                {vehicle.brand} {vehicle.modelNameKo} 내 차 상태 &amp; 360° 위젯
+                {vehicle.brand} {vehicle.modelNameKo}
+                {selectedYearLabel ? ` (${selectedYearLabel})` : ''} 내 차 상태 &amp; 360° 위젯
               </h2>
               <p className="mt-1 text-xs text-slate-600 sm:text-sm">
                 차량 색상·외형을 맞추거나 본인 차량을 4방면(360°)으로 촬영해 띄우고,
@@ -278,7 +337,7 @@ export function MyCarGarageWidget({
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  차종 외형 · 색상
+                  실제 차종 360° 사진
                 </button>
                 <button
                   type="button"
@@ -299,6 +358,7 @@ export function MyCarGarageWidget({
               </div>
 
               <CarSilhouette360
+                vehicleId={vehicle.id}
                 vehicleName={`${vehicle.brand} ${vehicle.modelNameKo}`}
                 segment={vehicle.segment}
                 color={selectedColor}
@@ -308,6 +368,8 @@ export function MyCarGarageWidget({
                 viewMode={garageState.viewMode}
                 photos={garageState.photos}
                 dirt={dirt}
+                dirtSeed={dirtSeed}
+                overridePhotoSrc={overridePhotoSrc}
                 autoSpin={autoSpin}
               />
 
@@ -387,6 +449,20 @@ export function MyCarGarageWidget({
                     </div>
                   ))}
                 </div>
+
+                {/* Detailed visual symptom list showing HOW the car is dirty */}
+                {dirt.overallDirtScore > 0 ? (
+                  <ul className="mt-3 space-y-1 rounded-xl border border-amber-200/80 bg-amber-50/70 p-2.5 text-[11px] text-amber-950">
+                    {describeDirtSymptoms(dirt).map((symptom) => (
+                      <li key={symptom.zone} className="flex items-start gap-1.5">
+                        <span className="mt-1 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-amber-700" />
+                        <span>
+                          <strong>{symptom.zone}:</strong> {symptom.description}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5">
                   <p className="text-xs font-medium text-slate-700">
@@ -491,12 +567,105 @@ export function MyCarGarageWidget({
                       ? '사진 오염도 분석 중...'
                       : '차량 사진 촬영 / 업로드'}
                   </button>
+                  <button
+                    type="button"
+                    onClick={handleRandomizeDirtPattern}
+                    data-testid="dirt-randomize-btn"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-950 transition hover:bg-amber-100"
+                  >
+                    <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
+                    임의 오염 적용
+                  </button>
+                </div>
+
+                {/* Direct overall dirtiness slider + numeric input */}
+                <div className="mt-3 rounded-xl border border-amber-200/90 bg-white/90 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="overall-dirt-slider"
+                      className="text-[11px] font-extrabold text-amber-950"
+                    >
+                      전체 오염도 직접 입력 (0~100%)
+                    </label>
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={dirt.overallDirtScore}
+                        aria-label="전체 오염도 숫자 입력"
+                        data-testid="dirt-overall-number-input"
+                        onChange={(e) =>
+                          handleOverallDirtInput(Number(e.target.value))
+                        }
+                        className="w-14 rounded-lg border border-amber-300 bg-white px-2 py-0.5 text-right text-xs font-extrabold text-slate-950"
+                      />
+                      <span className="text-xs font-bold text-amber-900">%</span>
+                    </div>
+                  </div>
+                  <input
+                    id="overall-dirt-slider"
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={dirt.overallDirtScore}
+                    data-testid="dirt-overall-slider"
+                    onChange={(e) =>
+                      handleOverallDirtInput(Number(e.target.value))
+                    }
+                    className="mt-2 h-2 w-full cursor-pointer accent-amber-700"
+                  />
+
+                  {/* Per-category fine tuning sliders */}
+                  <div className="mt-2.5 grid grid-cols-1 gap-1.5 border-t border-amber-100 pt-2.5">
+                    {(
+                      [
+                        { key: 'dustLevel', label: '먼지', val: dirt.dustLevel },
+                        { key: 'mudLevel', label: '진흙 튐', val: dirt.mudLevel },
+                        {
+                          key: 'waterSpotLevel',
+                          label: '물때',
+                          val: dirt.waterSpotLevel,
+                        },
+                        { key: 'bugLevel', label: '벌레자국', val: dirt.bugLevel },
+                        {
+                          key: 'wheelDustLevel',
+                          label: '휠 분진',
+                          val: dirt.wheelDustLevel,
+                        },
+                      ] as const
+                    ).map((item) => (
+                      <label
+                        key={item.key}
+                        className="flex items-center gap-2 text-[11px] font-semibold text-slate-700"
+                      >
+                        <span className="w-12 shrink-0">{item.label}</span>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={item.val}
+                          data-testid={`dirt-slider-${item.key}`}
+                          onChange={(e) =>
+                            handleMetricDirtChange(
+                              item.key,
+                              Number(e.target.value),
+                            )
+                          }
+                          className="h-1.5 flex-1 cursor-pointer accent-amber-600"
+                        />
+                        <span className="w-8 text-right text-[11px] font-bold text-slate-900">
+                          {item.val}%
+                        </span>
+                      </label>
+                    ))}
+                  </div>
                 </div>
 
                 {/* Quick simulation presets */}
-                <div className="mt-3">
+                <div className="mt-2.5">
                   <p className="text-[11px] font-bold text-amber-900/80">
-                    빠른 상태 체험 / 수동 보정:
+                    빠른 상태 프리셋:
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {DIRT_PRESETS.map((preset) => (
@@ -609,6 +778,7 @@ export function MyCarGarageWidget({
             </button>
           </div>
           <CarSilhouette360
+            vehicleId={vehicle.id}
             vehicleName={`${vehicle.brand} ${vehicle.modelNameKo}`}
             segment={vehicle.segment}
             color={selectedColor}
@@ -618,6 +788,7 @@ export function MyCarGarageWidget({
             viewMode={garageState.viewMode}
             photos={garageState.photos}
             dirt={dirt}
+            dirtSeed={dirtSeed}
             compact
             autoSpin={autoSpin}
           />
