@@ -19,6 +19,7 @@ type SearchParamsRecord = {
   material?: string | string[];
   category?: string | string[];
   product?: string | string[];
+  tab?: string | string[];
 };
 
 function firstParam(value: string | string[] | undefined): string | undefined {
@@ -89,6 +90,15 @@ export default async function HomePage({
     liveOsm: '0',
   });
 
+  const rawTab = firstParam(resolved.tab)?.trim();
+  const initialTab: 'home' | 'products' | 'rankings' | 'carwashes' | 'all' =
+    rawTab === 'products' ||
+    rawTab === 'rankings' ||
+    rawTab === 'carwashes' ||
+    rawTab === 'all'
+      ? rawTab
+      : 'home';
+
   return (
     <WashGuideWorkspace
       catalog={catalog}
@@ -99,6 +109,7 @@ export default async function HomePage({
       initialRankings={initialRankings}
       initialProduct={initialProduct}
       initialCarWashes={initialCarWashes}
+      initialTab={initialTab}
     />
   );
 }

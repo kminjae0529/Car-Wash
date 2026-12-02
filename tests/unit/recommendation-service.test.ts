@@ -21,10 +21,10 @@ import {
 } from '@/types/wash';
 
 describe('catalog-service', () => {
-  it('returns the full catalog of 46 vehicles and 8 materials passing CatalogResponseSchema', () => {
+  it('returns the full catalog of 79 vehicles and 8 materials passing CatalogResponseSchema', () => {
     const catalog = getCatalog();
     const parsed = CatalogResponseSchema.parse(catalog);
-    expect(parsed.vehicles).toHaveLength(46);
+    expect(parsed.vehicles).toHaveLength(79);
     expect(parsed.materials).toHaveLength(8);
     expect(getAllProducts()).toHaveLength(WASH_PRODUCTS.length);
   });

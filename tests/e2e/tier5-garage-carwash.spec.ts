@@ -1,13 +1,19 @@
 import { expect, test } from './helpers';
 
-test.describe('Tier 5 — My Car 360° Garage Widget, Photo Dirtiness & Nearby Car Wash Finder', () => {
-  test('T5-1: Select car color, rotate 360° angles, toggle floating mini widget, and apply dirt + wash complete', async ({
+test.describe('Tier 5 — 4-Tab Menu, My Car Hero Tap-to-Edit, 360° VR, Dirtiness & Car Wash Finder', () => {
+  test('T5-1: Home shows My Car Hero first, tapping car opens editor, color/dirt/wash-complete & floating widget work', async ({
     page,
   }) => {
     await page.goto('/');
 
-    const widget = page.getByTestId('my-car-garage-widget');
-    await expect(widget).toBeVisible();
+    // 4-tab navigation menu renders and Home tab is active by default
+    await expect(page.getByTestId('main-nav-menu')).toBeVisible();
+    await expect(page.getByTestId('my-car-garage-widget')).toBeVisible();
+    await expect(page.getByTestId('car-state-editor-panel')).toHaveCount(0);
+
+    // Tap directly on the car stage to open the editor panel
+    await page.getByTestId('car-360-stage').click();
+    await expect(page.getByTestId('car-state-editor-panel')).toBeVisible();
 
     // Change color swatch
     await page.getByTestId('color-swatch-deep-blue').click();
@@ -25,8 +31,8 @@ test.describe('Tier 5 — My Car 360° Garage Widget, Photo Dirtiness & Nearby C
       );
     }
 
-    // Apply muddy dirt preset -> car gets dirty on main screen
-    await page.getByTestId('dirt-preset-72').click();
+    // Apply dirtiness via numeric input -> car gets dirty on main screen
+    await page.getByTestId('dirt-overall-number-input').fill('72');
     await expect(page.getByTestId('car-360-stage')).toHaveAttribute(
       'data-dirt-score',
       '72',
@@ -48,12 +54,18 @@ test.describe('Tier 5 — My Car 360° Garage Widget, Photo Dirtiness & Nearby C
     );
   });
 
-  test('T5-2: Upload 4-angle photo to 360° widget and analyze uploaded car dirt photo', async ({
+  test('T5-2: Upload 4-angle photo to 360° widget, analyze dirt photo, and verify Kia Stinger 18-frame 360° VR', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/?vehicle=kia-stinger');
 
-    // 1x1 brown pixel PNG buffer for synthetic photo upload
+    // Verify Kia Stinger (discontinued popular) has 18-frame 360° VR scrubber
+    await expect(page.getByTestId('car-360-scrubber')).toBeVisible();
+
+    // Open editor via toggle button
+    await page.getByTestId('toggle-car-editor-btn').click();
+    await expect(page.getByTestId('car-state-editor-panel')).toBeVisible();
+
     const pngBase64 =
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN48+bNfwAIrgN/2e3rVwAAAABJRU5ErkJggg==';
     const buffer = Buffer.from(pngBase64, 'base64');
@@ -81,10 +93,13 @@ test.describe('Tier 5 — My Car 360° Garage Widget, Photo Dirtiness & Nearby C
     await expect(page.getByTestId('garage-mode-photos')).toContainText('(1/4)');
   });
 
-  test('T5-3: Nearby car wash finder filters hand/automatic wash, sorts by rating, and switches regions', async ({
+  test('T5-3: Car Washes menu tab filters hand/automatic wash, sorts by rating, and switches regions', async ({
     page,
   }) => {
     await page.goto('/');
+
+    // Navigate to Car Washes menu tab
+    await page.getByTestId('nav-tab-carwashes').click();
 
     const section = page.getByTestId('nearby-car-wash-section');
     await expect(section).toBeVisible();

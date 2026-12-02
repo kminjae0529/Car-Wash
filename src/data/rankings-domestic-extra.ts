@@ -1,20 +1,23 @@
 import { EXTRA_DOMESTIC_VEHICLES } from '@/data/vehicles-domestic-extra';
+import { EXPANDED_ALL_VEHICLES } from '@/data/vehicles-expanded-all';
 import type { ResearchSource, VehiclePopularityEntry } from '@/types/wash';
 
 const DOMESTIC_COMMUNITY_SOURCES: ResearchSource[] = [
   {
     id: 'src-rank-domestic-comm-1',
-    title: '국산차 오너 동호회·디테일링 포럼 세차용품 선호 집계',
+    title: '국산·수입 오너 동호회·디테일링 포럼 세차용품 선호 집계',
     sourceType: 'community_forum',
     publisher: '오토그루밍 / 다나와 리뷰 집계',
     url: 'https://www.hyundai.com/kr/ko/e',
     verifiedAt: '2026-12-01',
-    excerpt: '현대·기아·쌍용(KGM) 국산차 오너들의 중성 카샴푸, 프리워시, 트림·유리·실내 케어 인기 용품.',
+    excerpt: '제조사별 현행·단종 인기 차종 오너들의 중성 카샴푸, 프리워시, 휠·트림·유리·실내 케어 인기 용품.',
   },
 ];
 
-export const EXTRA_DOMESTIC_RANKINGS: VehiclePopularityEntry[] =
-  EXTRA_DOMESTIC_VEHICLES.flatMap((vehicle) => {
+export const EXTRA_DOMESTIC_RANKINGS: VehiclePopularityEntry[] = [
+  ...EXTRA_DOMESTIC_VEHICLES,
+  ...EXPANDED_ALL_VEHICLES,
+].flatMap((vehicle) => {
     const isSuvOrRv = vehicle.segment === 'suv' || vehicle.segment === 'rv';
     const isMatteCapable = vehicle.availableMaterials.includes('matte-paint');
 

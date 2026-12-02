@@ -957,7 +957,8 @@ export async function gotoWorkspace(
   page: Page,
   query?: Record<string, string>,
 ): Promise<void> {
-  const url = query ? `/?${new URLSearchParams(query).toString()}` : '/';
+  const params = new URLSearchParams({ tab: 'all', ...(query ?? {}) });
+  const url = `/?${params.toString()}`;
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('main')).toBeVisible();
   await expect(page.getByRole('heading').first()).toBeVisible();

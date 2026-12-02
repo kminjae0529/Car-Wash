@@ -45,7 +45,7 @@ export function VehicleMaterialSelector({
   const vehicleHintId = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  // Encar-style brand ordering: Korean domestic 6 brands first, then import brands
+  // Encar-style brand ordering: Korean domestic 6 brands first, then import 6 brands
   const BRAND_ORDER = [
     '현대자동차',
     '기아',
@@ -55,7 +55,10 @@ export function VehicleMaterialSelector({
     '쉐보레',
     '메르세데스-벤츠',
     'BMW',
+    '아우디',
     '테슬라',
+    '볼보',
+    '포르쉐',
   ];
   const brandList = Array.from(new Set(vehicles.map((v) => v.brand))).sort(
     (a, b) => {

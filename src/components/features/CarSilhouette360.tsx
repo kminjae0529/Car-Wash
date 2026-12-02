@@ -46,6 +46,9 @@ export interface CarSilhouette360Props {
   dirt: DirtAnalysisResult;
   dirtSeed?: number;
   overridePhotoSrc?: string;
+  onCarTap?: () => void;
+  onQuickUploadPhoto?: () => void;
+  isEditorOpen?: boolean;
   compact?: boolean;
   autoSpin?: boolean;
 }
@@ -62,10 +65,15 @@ export function CarSilhouette360({
   dirt,
   dirtSeed = 42,
   overridePhotoSrc,
+  onCarTap,
+  onQuickUploadPhoto,
+  isEditorOpen = false,
   compact = false,
   autoSpin = false,
 }: CarSilhouette360Props) {
   const dragStartXRef = useRef<number | null>(null);
+  const pointerDownXRef = useRef<number | null>(null);
+  const movedPixelsRef = useRef<number>(0);
   const dirtCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -167,6 +175,8 @@ export function CarSilhouette360({
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     dragStartXRef.current = event.clientX;
+    pointerDownXRef.current = event.clientX;
+    movedPixelsRef.current = 0;
     setIsDragging(true);
     event.currentTarget.setPointerCapture(event.pointerId);
   };
@@ -174,6 +184,12 @@ export function CarSilhouette360({
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (dragStartXRef.current === null) {
       return;
+    }
+    if (pointerDownXRef.current !== null) {
+      movedPixelsRef.current = Math.max(
+        movedPixelsRef.current,
+        Math.abs(event.clientX - pointerDownXRef.current),
+      );
     }
     const deltaX = event.clientX - dragStartXRef.current;
     if (viewMode === 'model' && !isVr360) {
@@ -196,10 +212,16 @@ export function CarSilhouette360({
   };
 
   const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    const wasTap =
+      pointerDownXRef.current !== null && movedPixelsRef.current < 6;
     dragStartXRef.current = null;
+    pointerDownXRef.current = null;
     setIsDragging(false);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    if (wasTap && onCarTap) {
+      onCarTap();
     }
   };
 
@@ -472,16 +494,42 @@ export function CarSilhouette360({
           ) : null}
         </div>
       ) : (
-        <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center text-slate-300">
-          <Camera className="h-8 w-8 text-sky-400/80" aria-hidden="true" />
-          <p className="text-xs font-semibold sm:text-sm">
-            {ANGLE_LABELS_KO[activeAngle]} 본인 차량 사진이 아직 등록되지 않았습니다.
+        <div className="flex h-full flex-col items-center justify-center gap-2.5 bg-gradient-to-b from-slate-50 via-white to-slate-100 px-5 text-center text-slate-700">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
+            <Camera className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <p className="text-xs font-extrabold text-slate-900 sm:text-sm">
+            {viewMode === 'photos'
+              ? `${ANGLE_LABELS_KO[activeAngle]} 본인 차량 사진이 아직 등록되지 않았습니다.`
+              : `${vehicleName} — 공식 360° 이미지 미제공 모델`}
           </p>
-          <p className="text-[11px] text-slate-400">
-            오른쪽 4방면 사진 슬롯에서 촬영하거나 업로드하면 360° 위젯에 표시됩니다.
+          <p className="max-w-sm text-[11px] leading-relaxed text-slate-500">
+            단종 인기 차종 또는 공식 360° 미제공 모델입니다. 본인 차량 사진을
+            직접 촬영하거나 업로드해 나만의 360° 가라지를 완성해 보세요!
           </p>
+          {onQuickUploadPhoto ? (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={onQuickUploadPhoto}
+              data-testid="stage-quick-upload-btn"
+              className="mt-1 inline-flex items-center gap-1.5 rounded-xl bg-sky-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-sky-800"
+            >
+              <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+              내 차 사진 직접 촬영 / 업로드
+            </button>
+          ) : null}
         </div>
       )}
+
+      {/* Tap-to-edit floating hint badge on top-right */}
+      {!compact && onCarTap ? (
+        <div className="pointer-events-none absolute top-3 right-3 z-30">
+          <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-white/92 px-2.5 py-1 text-[11px] font-bold text-sky-900 shadow-xs backdrop-blur-xs">
+            {isEditorOpen ? '상태 수정 닫기 (터치)' : '차량 터치 → 내 차 상태 수정'}
+          </span>
+        </div>
+      ) : null}
 
       {/* Interactive 360° Free-Rotation Scrubber Bar */}
       {!compact && viewMode === 'model' && isVr360 ? (

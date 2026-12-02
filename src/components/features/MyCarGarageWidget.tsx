@@ -83,8 +83,10 @@ export function MyCarGarageWidget({
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [isFloatingWidgetOpen, setIsFloatingWidgetOpen] = useState(false);
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
 
   const dirtInputRef = useRef<HTMLInputElement | null>(null);
+  const quickPhotoInputRef = useRef<HTMLInputElement | null>(null);
 
   const updateGarage = (
     updater: (prev: VehicleGarageState) => VehicleGarageState,
@@ -273,6 +275,20 @@ export function MyCarGarageWidget({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                onClick={() => setIsEditorOpen((prev) => !prev)}
+                aria-expanded={isEditorOpen}
+                data-testid="toggle-car-editor-btn"
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                  isEditorOpen
+                    ? 'border-sky-700 bg-sky-700 text-white shadow-xs'
+                    : 'border-sky-300 bg-sky-50 text-sky-950 hover:bg-sky-100'
+                }`}
+              >
+                <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+                {isEditorOpen ? '상태 수정 닫기' : '내 차 상태 수정'}
+              </button>
+              <button
+                type="button"
                 onClick={() => setAutoSpin((prev) => !prev)}
                 aria-pressed={autoSpin}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
@@ -314,9 +330,26 @@ export function MyCarGarageWidget({
             </div>
           ) : null}
 
-          <div className="mt-5 grid gap-6 lg:grid-cols-12">
-            {/* Left: 360° Interactive Viewer */}
-            <div className="space-y-3 lg:col-span-7">
+          {/* Hidden quick photo input for non-OEM / discontinued models */}
+          <input
+            ref={quickPhotoInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={(e) => {
+              setIsEditorOpen(true);
+              void handleUploadAnglePhoto(activeAngle, e);
+            }}
+            className="sr-only"
+          />
+
+          <div
+            className={`mt-5 grid gap-6 ${
+              isEditorOpen ? 'lg:grid-cols-12' : 'grid-cols-1'
+            }`}
+          >
+            {/* Left / Center Hero: 360° Interactive Viewer */}
+            <div className={`space-y-3 ${isEditorOpen ? 'lg:col-span-7' : ''}`}>
               {/* View mode switcher */}
               <div
                 role="tablist"
@@ -370,6 +403,9 @@ export function MyCarGarageWidget({
                 dirt={dirt}
                 dirtSeed={dirtSeed}
                 overridePhotoSrc={overridePhotoSrc}
+                onCarTap={() => setIsEditorOpen((prev) => !prev)}
+                onQuickUploadPhoto={() => quickPhotoInputRef.current?.click()}
+                isEditorOpen={isEditorOpen}
                 autoSpin={autoSpin}
               />
 
@@ -484,8 +520,12 @@ export function MyCarGarageWidget({
               </div>
             </div>
 
-            {/* Right: Color Customizer + Photo Dirt Analyzer + 4-Angle Photo Capture */}
-            <div className="space-y-4 lg:col-span-5">
+            {/* Right: Expandable Car State Editor (opens when tapping the car or button) */}
+            {isEditorOpen ? (
+              <div
+                data-testid="car-state-editor-panel"
+                className="space-y-4 lg:col-span-5"
+              >
               {/* 1. Vehicle Color Selection */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
                 <div className="flex items-center justify-between">
@@ -748,6 +788,7 @@ export function MyCarGarageWidget({
                 </div>
               </div>
             </div>
+            ) : null}
           </div>
         </Card>
       </section>

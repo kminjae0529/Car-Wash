@@ -1,4 +1,5 @@
 import { EXTRA_DOMESTIC_VEHICLES } from '@/data/vehicles-domestic-extra';
+import { EXPANDED_ALL_VEHICLES } from '@/data/vehicles-expanded-all';
 import type { VehicleModel } from '@/types/wash';
 
 const CORE_VEHICLE_MODELS: VehicleModel[] = [
@@ -674,4 +675,5 @@ const CORE_VEHICLE_MODELS: VehicleModel[] = [
 export const VEHICLE_MODELS: VehicleModel[] = [
   ...CORE_VEHICLE_MODELS,
   ...EXTRA_DOMESTIC_VEHICLES,
+  ...EXPANDED_ALL_VEHICLES,
 ];

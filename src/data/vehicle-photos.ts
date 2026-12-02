@@ -67,7 +67,7 @@ const KIA_VR18_IDS = new Set([
   'kia-ev9',
 ]);
 
-// KGM (6) & Mercedes-Benz (1): 18-frame official 360° VR transparent PNGs (20°/step)
+// KGM (6), Mercedes-Benz (1), Naver 360 VR (Stinger, Mohave): 18-frame official 360° VR PNGs
 const STANDARD_VR18_IDS = new Set([
   'kgm-torres',
   'kgm-torres-evx',
@@ -76,6 +76,8 @@ const STANDARD_VR18_IDS = new Set([
   'kgm-musso',
   'kgm-musso-ev',
   'benz-e-class',
+  'kia-stinger',
+  'kia-mohave',
 ]);
 
 // Vehicles with Naver Car official transparent PNGs
@@ -93,12 +95,24 @@ const NAVER_STUDIO_MAP: Readonly<Record<string, string>> = {
 // Vehicles with single clean uniform white-studio cutout (where OEM site has no public 360° VR)
 const SINGLE_STUDIO_IDS = new Set([
   'kia-niro',
+  'kia-k7',
+  'kia-k3',
+  'hyundai-veloster-n',
   'kgm-korando',
   'kgm-rexton',
   'genesis-g80',
   'genesis-gv70',
+  'genesis-gv80',
+  'genesis-gv60',
   'tesla-model-y',
+  'tesla-model-3',
   'bmw-5-series',
+  'bmw-3-series',
+  'benz-s-class',
+  'benz-c-class',
+  'audi-a6',
+  'porsche-cayenne',
+  'porsche-taycan',
 ]);
 
 export function angleIdToFrameIndex(
