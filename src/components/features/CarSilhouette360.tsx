@@ -33,6 +33,84 @@ export const ANGLE_LABELS_KO: Record<CarAngleId, string> = {
   left: '좌측면 (270°)',
 };
 
+export type DirtMetricKey =
+  | 'dustLevel'
+  | 'mudLevel'
+  | 'waterSpotLevel'
+  | 'bugLevel'
+  | 'wheelDustLevel';
+
+export interface DirtZoneMeta {
+  key: DirtMetricKey;
+  zoneKo: string;
+  shortLabel: string;
+  preferredAngle: CarAngleId;
+  coords: Record<CarAngleId, { x: number; y: number }>;
+}
+
+export const DIRT_ZONE_METAS: readonly DirtZoneMeta[] = [
+  {
+    key: 'bugLevel',
+    zoneKo: '전면 범퍼 · 그릴',
+    shortLabel: '벌레자국',
+    preferredAngle: 'front',
+    coords: {
+      front: { x: 46, y: 62 },
+      right: { x: 24, y: 58 },
+      rear: { x: 50, y: 56 },
+      left: { x: 76, y: 58 },
+    },
+  },
+  {
+    key: 'mudLevel',
+    zoneKo: '하단 도어 · 스커트',
+    shortLabel: '진흙 튐',
+    preferredAngle: 'right',
+    coords: {
+      front: { x: 28, y: 71 },
+      right: { x: 50, y: 69 },
+      rear: { x: 72, y: 71 },
+      left: { x: 50, y: 69 },
+    },
+  },
+  {
+    key: 'wheelDustLevel',
+    zoneKo: '휠 · 타이어',
+    shortLabel: '휠 분진',
+    preferredAngle: 'right',
+    coords: {
+      front: { x: 72, y: 70 },
+      right: { x: 72, y: 70 },
+      rear: { x: 28, y: 70 },
+      left: { x: 28, y: 70 },
+    },
+  },
+  {
+    key: 'waterSpotLevel',
+    zoneKo: '유리 · 루프',
+    shortLabel: '물때',
+    preferredAngle: 'front',
+    coords: {
+      front: { x: 50, y: 34 },
+      right: { x: 48, y: 34 },
+      rear: { x: 50, y: 35 },
+      left: { x: 52, y: 34 },
+    },
+  },
+  {
+    key: 'dustLevel',
+    zoneKo: '보닛 · 도장 전체',
+    shortLabel: '먼지',
+    preferredAngle: 'front',
+    coords: {
+      front: { x: 55, y: 48 },
+      right: { x: 36, y: 49 },
+      rear: { x: 50, y: 48 },
+      left: { x: 64, y: 49 },
+    },
+  },
+] as const;
+
 export interface CarSilhouette360Props {
   vehicleId: string;
   vehicleName: string;
@@ -46,6 +124,9 @@ export interface CarSilhouette360Props {
   dirt: DirtAnalysisResult;
   dirtSeed?: number;
   overridePhotoSrc?: string;
+  highlightedDirtKey?: DirtMetricKey | null;
+  showDirtMarkers?: boolean;
+  onSelectDirtZone?: (key: DirtMetricKey) => void;
   onCarTap?: () => void;
   onQuickUploadPhoto?: () => void;
   isEditorOpen?: boolean;
@@ -65,6 +146,9 @@ export function CarSilhouette360({
   dirt,
   dirtSeed = 42,
   overridePhotoSrc,
+  highlightedDirtKey = null,
+  showDirtMarkers = true,
+  onSelectDirtZone,
   onCarTap,
   onQuickUploadPhoto,
   isEditorOpen = false,
@@ -385,7 +469,7 @@ export function CarSilhouette360({
           ? 'bg-gradient-to-b from-white via-slate-50 to-slate-100/90'
           : 'bg-slate-900'
       } ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} ${
-        compact ? 'h-40' : 'h-72 sm:h-84'
+        compact ? 'h-24' : 'h-72 sm:h-84'
       }`}
     >
       {/* Top-left Angle & Dirt Status Badges */}
@@ -491,6 +575,71 @@ export function CarSilhouette360({
                 background: `linear-gradient(to top, rgba(68, 44, 24, ${(dirt.mudLevel / 100) * 0.65}) 0%, rgba(148, 134, 112, ${(dirt.dustLevel / 100) * 0.35}) 50%, transparent 100%)`,
               }}
             />
+          ) : null}
+
+          {/* Interactive Dirt Zone Hotspot Markers showing WHERE the car is dirty */}
+          {!compact && showDirtMarkers ? (
+            <div
+              aria-label="차량 오염 부위 표시"
+              data-testid="dirt-zone-markers-layer"
+              className="pointer-events-none absolute inset-0 z-25"
+            >
+              {DIRT_ZONE_METAS.map((zone) => {
+                const value = dirt[zone.key];
+                const isHighlighted = highlightedDirtKey === zone.key;
+                if (value < 15 && !isHighlighted) {
+                  return null;
+                }
+                const pos = zone.coords[activeAngle];
+                const isSevere = value >= 60;
+                return (
+                  <button
+                    key={zone.key}
+                    type="button"
+                    data-testid={`dirt-zone-marker-${zone.key}`}
+                    data-highlighted={isHighlighted ? 'true' : 'false'}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectDirtZone?.(zone.key);
+                    }}
+                    style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
+                    className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 transition-transform ${
+                      isHighlighted ? 'z-30 scale-110' : 'z-20 hover:scale-105'
+                    }`}
+                  >
+                    <span className="relative flex items-center gap-1">
+                      <span
+                        className={`relative flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border-2 border-white shadow-md ${
+                          isHighlighted
+                            ? 'bg-rose-600'
+                            : isSevere
+                              ? 'bg-amber-600'
+                              : 'bg-amber-500'
+                        }`}
+                      >
+                        <span
+                          className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-70 ${
+                            isHighlighted ? 'bg-rose-500' : 'bg-amber-500'
+                          }`}
+                        />
+                      </span>
+                      <span
+                        className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-extrabold shadow-sm backdrop-blur-xs ${
+                          isHighlighted
+                            ? 'border-rose-500 bg-rose-600 text-white'
+                            : isSevere
+                              ? 'border-amber-700/80 bg-amber-900/90 text-amber-50'
+                              : 'border-amber-300 bg-white/95 text-amber-950'
+                        }`}
+                      >
+                        {zone.zoneKo} · {zone.shortLabel} {value}%
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           ) : null}
         </div>
       ) : (

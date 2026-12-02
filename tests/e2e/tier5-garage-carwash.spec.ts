@@ -31,20 +31,28 @@ test.describe('Tier 5 — 4-Tab Menu, My Car Hero Tap-to-Edit, 360° VR, Dirtine
       );
     }
 
-    // Apply dirtiness via numeric input -> car gets dirty on main screen
+    // Floating mini car widget is visible by default across the app
+    await expect(page.getByTestId('floating-car-widget')).toBeVisible();
+
+    // Apply dirtiness via numeric input -> car gets dirty & dirt zone markers appear on the car
     await page.getByTestId('dirt-overall-number-input').fill('72');
     await expect(page.getByTestId('car-360-stage')).toHaveAttribute(
       'data-dirt-score',
       '72',
     );
     await expect(page.getByTestId('car-dirt-badge')).toContainText('오염도 72%');
-
-    // Open floating mini widget
-    await page.getByTestId('toggle-floating-widget-btn').click();
-    await expect(page.getByTestId('floating-car-widget')).toBeVisible();
+    await expect(page.getByTestId('dirt-zone-marker-mudLevel')).toBeVisible();
+    await expect(page.getByTestId('dirt-zone-marker-bugLevel')).toBeVisible();
     await expect(page.getByTestId('car-dirt-badge-compact')).toContainText(
       '오염도 72%',
     );
+
+    // Toggle floating mini widget off and back on
+    await page.getByTestId('toggle-floating-widget-btn').click();
+    await expect(page.getByTestId('floating-car-widget')).toHaveCount(0);
+    await expect(page.getByTestId('reopen-mini-widget-btn')).toBeVisible();
+    await page.getByTestId('reopen-mini-widget-btn').click();
+    await expect(page.getByTestId('floating-car-widget')).toBeVisible();
 
     // Wash complete resets dirt back to 0
     await page.getByTestId('wash-complete-btn').click();

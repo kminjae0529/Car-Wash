@@ -5,8 +5,10 @@ import {
   Camera,
   CheckCircle2,
   Droplets,
+  Eye,
+  EyeOff,
   ImagePlus,
-  Minimize2,
+  MapPin,
   Palette,
   PictureInPicture2,
   RotateCw,
@@ -18,6 +20,8 @@ import {
   ANGLE_LABELS_KO,
   ANGLE_ORDER,
   CarSilhouette360,
+  DIRT_ZONE_METAS,
+  type DirtMetricKey,
 } from '@/components/features/CarSilhouette360';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
@@ -48,6 +52,10 @@ export interface MyCarGarageWidgetProps {
   materialId: SurfaceMaterialId;
   selectedYearLabel?: string;
   overridePhotoSrc?: string;
+  isFloatingWidgetOpen?: boolean;
+  onToggleFloatingWidget?: () => void;
+  isEditorOpen?: boolean;
+  onToggleEditor?: (open?: boolean) => void;
   onRecommendMaterial?: (materialId: SurfaceMaterialId) => void;
 }
 
@@ -70,6 +78,10 @@ export function MyCarGarageWidget({
   materialId,
   selectedYearLabel,
   overridePhotoSrc,
+  isFloatingWidgetOpen: controlledFloatingOpen,
+  onToggleFloatingWidget,
+  isEditorOpen: controlledEditorOpen,
+  onToggleEditor,
   onRecommendMaterial,
 }: MyCarGarageWidgetProps) {
   const garageState = useSyncExternalStore(
@@ -82,8 +94,36 @@ export function MyCarGarageWidget({
   const [dirtSeed, setDirtSeed] = useState(42);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
-  const [isFloatingWidgetOpen, setIsFloatingWidgetOpen] = useState(false);
-  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [internalFloatingOpen, setInternalFloatingOpen] = useState(true);
+  const [internalEditorOpen, setInternalEditorOpen] = useState(false);
+  const [highlightedDirtKey, setHighlightedDirtKey] =
+    useState<DirtMetricKey | null>(null);
+  const [showDirtMarkers, setShowDirtMarkers] = useState(true);
+
+  const isFloatingWidgetOpen =
+    controlledFloatingOpen !== undefined
+      ? controlledFloatingOpen
+      : internalFloatingOpen;
+  const toggleFloatingWidget = () => {
+    if (onToggleFloatingWidget) {
+      onToggleFloatingWidget();
+    } else {
+      setInternalFloatingOpen((prev) => !prev);
+    }
+  };
+
+  const isEditorOpen =
+    controlledEditorOpen !== undefined
+      ? controlledEditorOpen
+      : internalEditorOpen;
+  const setEditorOpen = (next: boolean | ((prev: boolean) => boolean)) => {
+    const resolved = typeof next === 'function' ? next(isEditorOpen) : next;
+    if (onToggleEditor) {
+      onToggleEditor(resolved);
+    } else {
+      setInternalEditorOpen(resolved);
+    }
+  };
 
   const dirtInputRef = useRef<HTMLInputElement | null>(null);
   const quickPhotoInputRef = useRef<HTMLInputElement | null>(null);
@@ -275,7 +315,7 @@ export function MyCarGarageWidget({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setIsEditorOpen((prev) => !prev)}
+                onClick={() => setEditorOpen((prev) => !prev)}
                 aria-expanded={isEditorOpen}
                 data-testid="toggle-car-editor-btn"
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
@@ -286,6 +326,24 @@ export function MyCarGarageWidget({
               >
                 <Palette className="h-3.5 w-3.5" aria-hidden="true" />
                 {isEditorOpen ? '상태 수정 닫기' : '내 차 상태 수정'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowDirtMarkers((prev) => !prev)}
+                aria-pressed={showDirtMarkers}
+                data-testid="toggle-dirt-markers-btn"
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                  showDirtMarkers
+                    ? 'border-amber-300 bg-amber-50 text-amber-950'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                {showDirtMarkers ? (
+                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                오염 위치 표시
               </button>
               <button
                 type="button"
@@ -305,7 +363,7 @@ export function MyCarGarageWidget({
               </button>
               <button
                 type="button"
-                onClick={() => setIsFloatingWidgetOpen((prev) => !prev)}
+                onClick={toggleFloatingWidget}
                 aria-pressed={isFloatingWidgetOpen}
                 data-testid="toggle-floating-widget-btn"
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
@@ -315,7 +373,7 @@ export function MyCarGarageWidget({
                 }`}
               >
                 <PictureInPicture2 className="h-3.5 w-3.5" aria-hidden="true" />
-                {isFloatingWidgetOpen ? '미니 위젯 닫기' : '미니 위젯 띄우기'}
+                {isFloatingWidgetOpen ? '미니 위젯 숨기기' : '미니 위젯 띄우기'}
               </button>
             </div>
           </div>
@@ -337,7 +395,7 @@ export function MyCarGarageWidget({
             accept="image/*"
             capture="environment"
             onChange={(e) => {
-              setIsEditorOpen(true);
+              setEditorOpen(true);
               void handleUploadAnglePhoto(activeAngle, e);
             }}
             className="sr-only"
@@ -403,7 +461,13 @@ export function MyCarGarageWidget({
                 dirt={dirt}
                 dirtSeed={dirtSeed}
                 overridePhotoSrc={overridePhotoSrc}
-                onCarTap={() => setIsEditorOpen((prev) => !prev)}
+                highlightedDirtKey={highlightedDirtKey}
+                showDirtMarkers={showDirtMarkers}
+                onSelectDirtZone={(key) => {
+                  setHighlightedDirtKey((prev) => (prev === key ? null : key));
+                  setEditorOpen(true);
+                }}
+                onCarTap={() => setEditorOpen((prev) => !prev)}
                 onQuickUploadPhoto={() => quickPhotoInputRef.current?.click()}
                 isEditorOpen={isEditorOpen}
                 autoSpin={autoSpin}
@@ -464,26 +528,54 @@ export function MyCarGarageWidget({
                   className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full accent-amber-600"
                 />
 
-                <div className="mt-3 grid grid-cols-5 gap-1.5 text-center">
-                  {[
-                    { label: '먼지', val: dirt.dustLevel },
-                    { label: '진흙', val: dirt.mudLevel },
-                    { label: '물때', val: dirt.waterSpotLevel },
-                    { label: '벌레', val: dirt.bugLevel },
-                    { label: '휠분진', val: dirt.wheelDustLevel },
-                  ].map((metric) => (
-                    <div
-                      key={metric.label}
-                      className="rounded-lg border border-slate-200 bg-white px-1.5 py-1.5"
-                    >
-                      <p className="text-[10px] font-semibold text-slate-500">
-                        {metric.label}
-                      </p>
-                      <p className="text-xs font-extrabold text-slate-900">
-                        {metric.val}%
-                      </p>
-                    </div>
-                  ))}
+                <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+                  {DIRT_ZONE_METAS.map((zone) => {
+                    const val = dirt[zone.key];
+                    const isFocused = highlightedDirtKey === zone.key;
+                    return (
+                      <button
+                        key={zone.key}
+                        type="button"
+                        data-testid={`dirt-summary-zone-${zone.key}`}
+                        onClick={() => {
+                          const next = isFocused ? null : zone.key;
+                          setHighlightedDirtKey(next);
+                          if (next) {
+                            setShowDirtMarkers(true);
+                            setActiveAngle(zone.preferredAngle);
+                          }
+                        }}
+                        className={`rounded-xl border px-2 py-1.5 text-left transition ${
+                          isFocused
+                            ? 'border-rose-500 bg-rose-50 ring-1 ring-rose-300'
+                            : val >= 40
+                              ? 'border-amber-300 bg-amber-50/70 hover:bg-amber-50'
+                              : 'border-slate-200 bg-white hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[10px] font-bold text-slate-500">
+                            {zone.shortLabel}
+                          </span>
+                          <span
+                            className={`text-xs font-extrabold ${
+                              isFocused
+                                ? 'text-rose-700'
+                                : val >= 50
+                                  ? 'text-amber-800'
+                                  : 'text-slate-900'
+                            }`}
+                          >
+                            {val}%
+                          </span>
+                        </div>
+                        <p className="mt-0.5 flex items-center gap-0.5 truncate text-[10px] font-semibold text-slate-600">
+                          <MapPin className="h-2.5 w-2.5 shrink-0 text-amber-600" aria-hidden="true" />
+                          {zone.zoneKo}
+                        </p>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {/* Detailed visual symptom list showing HOW the car is dirty */}
@@ -656,49 +748,82 @@ export function MyCarGarageWidget({
                     className="mt-2 h-2 w-full cursor-pointer accent-amber-700"
                   />
 
-                  {/* Per-category fine tuning sliders */}
-                  <div className="mt-2.5 grid grid-cols-1 gap-1.5 border-t border-amber-100 pt-2.5">
-                    {(
-                      [
-                        { key: 'dustLevel', label: '먼지', val: dirt.dustLevel },
-                        { key: 'mudLevel', label: '진흙 튐', val: dirt.mudLevel },
-                        {
-                          key: 'waterSpotLevel',
-                          label: '물때',
-                          val: dirt.waterSpotLevel,
-                        },
-                        { key: 'bugLevel', label: '벌레자국', val: dirt.bugLevel },
-                        {
-                          key: 'wheelDustLevel',
-                          label: '휠 분진',
-                          val: dirt.wheelDustLevel,
-                        },
-                      ] as const
-                    ).map((item) => (
-                      <label
-                        key={item.key}
-                        className="flex items-center gap-2 text-[11px] font-semibold text-slate-700"
-                      >
-                        <span className="w-12 shrink-0">{item.label}</span>
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          value={item.val}
-                          data-testid={`dirt-slider-${item.key}`}
-                          onChange={(e) =>
-                            handleMetricDirtChange(
-                              item.key,
-                              Number(e.target.value),
+                  {/* Per-zone dirt sliders with explicit car part location & spotlight */}
+                  <div className="mt-2.5 space-y-2 border-t border-amber-100 pt-2.5">
+                    <p className="flex items-center gap-1 text-[11px] font-bold text-amber-900">
+                      <MapPin className="h-3 w-3 text-amber-700" aria-hidden="true" />
+                      오염 부위별 상세 조절 (항목 선택 시 차량 위 위치 표시)
+                    </p>
+                    {DIRT_ZONE_METAS.map((zone) => {
+                      const val = dirt[zone.key];
+                      const isFocused = highlightedDirtKey === zone.key;
+                      return (
+                        <div
+                          key={zone.key}
+                          onMouseEnter={() => setHighlightedDirtKey(zone.key)}
+                          onMouseLeave={() =>
+                            setHighlightedDirtKey((prev) =>
+                              prev === zone.key ? null : prev,
                             )
                           }
-                          className="h-1.5 flex-1 cursor-pointer accent-amber-600"
-                        />
-                        <span className="w-8 text-right text-[11px] font-bold text-slate-900">
-                          {item.val}%
-                        </span>
-                      </label>
-                    ))}
+                          className={`rounded-lg border px-2 py-1.5 transition ${
+                            isFocused
+                              ? 'border-rose-400 bg-rose-50/70'
+                              : 'border-amber-100 bg-amber-50/30'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHighlightedDirtKey(zone.key);
+                                setShowDirtMarkers(true);
+                                setActiveAngle(zone.preferredAngle);
+                              }}
+                              className="inline-flex items-center gap-1 font-extrabold text-slate-800 hover:text-rose-700"
+                            >
+                              <span
+                                className={`inline-block h-2 w-2 rounded-full ${
+                                  isFocused
+                                    ? 'bg-rose-600'
+                                    : val >= 40
+                                      ? 'bg-amber-600'
+                                      : 'bg-slate-300'
+                                }`}
+                              />
+                              <span>{zone.zoneKo}</span>
+                              <span className="font-semibold text-slate-500">
+                                ({zone.shortLabel})
+                              </span>
+                            </button>
+                            <span className="font-extrabold text-slate-900">
+                              {val}%
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            value={val}
+                            aria-label={`${zone.zoneKo} ${zone.shortLabel} 오염도`}
+                            data-testid={`dirt-slider-${zone.key}`}
+                            onFocus={() => {
+                              setHighlightedDirtKey(zone.key);
+                              setShowDirtMarkers(true);
+                            }}
+                            onChange={(e) => {
+                              setHighlightedDirtKey(zone.key);
+                              setShowDirtMarkers(true);
+                              handleMetricDirtChange(
+                                zone.key,
+                                Number(e.target.value),
+                              );
+                            }}
+                            className="mt-1 h-1.5 w-full cursor-pointer accent-amber-600"
+                          />
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -792,65 +917,6 @@ export function MyCarGarageWidget({
           </div>
         </Card>
       </section>
-
-      {/* Floating Compact 360° Mini Widget */}
-      {isFloatingWidgetOpen ? (
-        <aside
-          aria-label="내 차 360도 미니 위젯"
-          data-testid="floating-car-widget"
-          className="fixed right-4 bottom-4 z-50 w-72 rounded-2xl border border-slate-300 bg-white p-3 shadow-2xl sm:w-80"
-        >
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate text-xs font-extrabold text-slate-950">
-                {vehicle.modelNameKo} · 360° 위젯
-              </p>
-              <p className="text-[11px] font-semibold text-slate-600">
-                청결도 {dirt.cleanlinessScore}% ({dirt.statusLabel})
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsFloatingWidgetOpen(false)}
-              aria-label="미니 위젯 닫기"
-              className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
-            >
-              <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-          <CarSilhouette360
-            vehicleId={vehicle.id}
-            vehicleName={`${vehicle.brand} ${vehicle.modelNameKo}`}
-            segment={vehicle.segment}
-            color={selectedColor}
-            materialId={materialId}
-            activeAngle={activeAngle}
-            onAngleChange={setActiveAngle}
-            viewMode={garageState.viewMode}
-            photos={garageState.photos}
-            dirt={dirt}
-            dirtSeed={dirtSeed}
-            compact
-            autoSpin={autoSpin}
-          />
-          <div className="mt-2 grid grid-cols-4 gap-1">
-            {ANGLE_ORDER.map((angle) => (
-              <button
-                key={angle}
-                type="button"
-                onClick={() => setActiveAngle(angle)}
-                className={`rounded-lg py-1 text-[10px] font-bold ${
-                  activeAngle === angle
-                    ? 'bg-sky-600 text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                {SHORT_ANGLE_LABELS[angle]}
-              </button>
-            ))}
-          </div>
-        </aside>
-      ) : null}
     </>
   );
 }

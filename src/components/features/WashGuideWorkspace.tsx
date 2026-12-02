@@ -10,6 +10,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { MyCarGarageWidget } from '@/components/features/MyCarGarageWidget';
+import { MyCarMiniWidget } from '@/components/features/MyCarMiniWidget';
 import { NearbyCarWashFinder } from '@/components/features/NearbyCarWashFinder';
 import { PopularityRankingSection } from '@/components/features/PopularityRankingSection';
 import { RecommendationSection } from '@/components/features/RecommendationSection';
@@ -138,6 +139,8 @@ export function WashGuideWorkspace({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<WorkspaceTabId>(initialTab);
   const [isHomeVehiclePickerOpen, setIsHomeVehiclePickerOpen] = useState(false);
+  const [isFloatingWidgetOpen, setIsFloatingWidgetOpen] = useState(true);
+  const [isCarEditorOpen, setIsCarEditorOpen] = useState(false);
   const [selectedYearByVehicle, setSelectedYearByVehicle] = useState<
     Record<string, VehicleYearVariant>
   >({});
@@ -628,7 +631,7 @@ export function WashGuideWorkspace({
   return (
     <main
       id="main-content"
-      className="mx-auto max-w-7xl space-y-6 px-4 py-5 sm:px-6 sm:py-7 lg:px-8"
+      className="mx-auto max-w-7xl space-y-6 px-4 pt-5 pb-44 sm:px-6 sm:pt-7 lg:px-8"
     >
       {/* Top App Header & 4-Tab Navigation Menu */}
       <header className="sticky top-2 z-40 rounded-3xl border border-slate-200/90 bg-white/95 px-4 py-3.5 shadow-sm backdrop-blur-md sm:px-6">
@@ -707,6 +710,16 @@ export function WashGuideWorkspace({
             }
             overridePhotoSrc={
               selectedYearByVehicle[selectedVehicle.id]?.overridePhotoSrc
+            }
+            isFloatingWidgetOpen={isFloatingWidgetOpen}
+            onToggleFloatingWidget={() =>
+              setIsFloatingWidgetOpen((prev) => !prev)
+            }
+            isEditorOpen={isCarEditorOpen}
+            onToggleEditor={(open) =>
+              setIsCarEditorOpen((prev) =>
+                open !== undefined ? open : !prev,
+              )
             }
             onRecommendMaterial={(nextMaterial) => {
               if (selectedVehicle.availableMaterials.includes(nextMaterial)) {
@@ -886,6 +899,23 @@ export function WashGuideWorkspace({
           />
         </div>
       ) : null}
+
+      {/* Persistent Floating Mini Car Widget (visible across all menu tabs) */}
+      <MyCarMiniWidget
+        vehicle={selectedVehicle}
+        materialId={materialId}
+        overridePhotoSrc={
+          selectedYearByVehicle[selectedVehicle.id]?.overridePhotoSrc
+        }
+        isOpen={isFloatingWidgetOpen}
+        onClose={() => setIsFloatingWidgetOpen(false)}
+        onOpen={() => setIsFloatingWidgetOpen(true)}
+        onEditMyCar={() => {
+          setActiveTab('home');
+          setIsCarEditorOpen(true);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
     </main>
   );
 }
