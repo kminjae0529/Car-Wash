@@ -473,34 +473,46 @@ export function CarSilhouette360({
       }`}
     >
       {/* Top-left Angle & Dirt Status Badges */}
-      <div className="pointer-events-none absolute top-3 left-3 z-30 flex flex-wrap items-center gap-1.5">
-        <span
-          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold backdrop-blur-xs ${
-            isCutoutMode
-              ? 'border border-slate-200 bg-white/90 text-slate-800 shadow-xs'
-              : 'bg-slate-950/75 text-slate-100'
-          }`}
-        >
-          <RotateCw className="h-3 w-3 text-sky-600" aria-hidden="true" />
-          {isVr360 ? `360° VR · ${displayAngleLabel}` : displayAngleLabel}
-        </span>
+      <div
+        className={`pointer-events-none absolute z-30 flex flex-wrap items-center gap-1 ${
+          compact ? 'top-1.5 left-1.5' : 'top-3 left-3 gap-1.5'
+        }`}
+      >
+        {!compact ? (
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold backdrop-blur-xs ${
+              isCutoutMode
+                ? 'border border-slate-200 bg-white/90 text-slate-800 shadow-xs'
+                : 'bg-slate-950/75 text-slate-100'
+            }`}
+          >
+            <RotateCw className="h-3 w-3 text-sky-600" aria-hidden="true" />
+            {isVr360 ? `360° VR · ${displayAngleLabel}` : displayAngleLabel}
+          </span>
+        ) : null}
         {dirt.overallDirtScore > 0 ? (
           <span
             data-testid={compact ? 'car-dirt-badge-compact' : 'car-dirt-badge'}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-bold backdrop-blur-xs ${
+            className={`rounded-full font-bold backdrop-blur-xs ${
+              compact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-[11px]'
+            } ${
               dirt.overallDirtScore > 65
                 ? 'bg-amber-700 text-white'
                 : 'bg-amber-100 text-amber-950'
             }`}
           >
-            오염도 {dirt.overallDirtScore}% · {dirt.statusLabel}
+            {compact
+              ? `오염도 ${dirt.overallDirtScore}%`
+              : `오염도 ${dirt.overallDirtScore}% · ${dirt.statusLabel}`}
           </span>
         ) : (
           <span
             data-testid={compact ? 'car-dirt-badge-compact' : 'car-dirt-badge'}
-            className="rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white"
+            className={`rounded-full bg-emerald-600 font-bold text-white ${
+              compact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-[11px]'
+            }`}
           >
-            청결도 100% · 깨끗함
+            {compact ? '청결 100%' : '청결도 100% · 깨끗함'}
           </span>
         )}
       </div>
