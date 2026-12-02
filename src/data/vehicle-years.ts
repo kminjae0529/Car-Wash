@@ -53,8 +53,7 @@ const CUSTOM_YEAR_VARIANTS: Readonly<Record<string, readonly VehicleYearVariant[
     {
       id: '2024-2026',
       yearLabel: '2024~2026년형 (더 뉴)',
-      generationNote: '네이버 공식 PNG',
-      overridePhotoSrc: '/cars/naver/renault-qm6-2025.png',
+      generationNote: '360° VR (18프레임)',
       naverQuery: '2025 르노 QM6',
     },
     {

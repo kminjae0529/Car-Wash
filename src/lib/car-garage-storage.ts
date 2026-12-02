@@ -1,7 +1,18 @@
-import { createCleanDirtResult } from '@/lib/dirt-analyzer';
 import {
+  findFrameIndexForAngle,
+  getVehicleTurntableData,
+} from '@/data/vehicle-photos';
+import { getVehicleColorPresets } from '@/data/vehicle-colors';
+import {
+  createCleanDirtResult,
+  describeDirtStatus,
+  getPartDirtLevels,
+} from '@/lib/dirt-analyzer';
+import {
+  CarPartIdSchema,
   DirtAnalysisResultSchema,
   type CarAngleId,
+  type CarPartId,
   type DirtAnalysisResult,
 } from '@/types/wash';
 
@@ -40,7 +51,22 @@ export interface VehicleGarageState {
   lastDirtPhotoPreview?: string;
 }
 
+export type MiniWidgetDockPosition = 'top' | 'bottom';
+
+export interface GarageViewState {
+  activeAngle: CarAngleId;
+  frameIndex: number;
+  studioTiltDeg: number;
+  autoSpin: boolean;
+  dirtSeed: number;
+  selectedPart: CarPartId;
+  dockPosition: MiniWidgetDockPosition;
+}
+
 const STORAGE_PREFIX = 'car_wash_garage_v1:';
+const VIEW_STORAGE_PREFIX = 'car_wash_garage_view_v1:';
+const DOCK_STORAGE_KEY = 'car_wash_garage_dock_v1';
+
 const SERVER_DEFAULT_SNAPSHOT: VehicleGarageState = Object.freeze({
   colorId: 'atlas-white',
   viewMode: 'model',
@@ -48,7 +74,18 @@ const SERVER_DEFAULT_SNAPSHOT: VehicleGarageState = Object.freeze({
   dirt: createCleanDirtResult('2026-12-01T00:00:00.000Z'),
 });
 
+const SERVER_DEFAULT_VIEW_SNAPSHOT: GarageViewState = Object.freeze({
+  activeAngle: 'front',
+  frameIndex: 0,
+  studioTiltDeg: 0,
+  autoSpin: false,
+  dirtSeed: 42,
+  selectedPart: 'hood',
+  dockPosition: 'bottom',
+});
+
 const snapshotCache = new Map<string, VehicleGarageState>();
+const viewSnapshotCache = new Map<string, GarageViewState>();
 const listeners = new Set<() => void>();
 
 function notifyListeners() {
@@ -68,6 +105,24 @@ export function getServerGarageSnapshot(): VehicleGarageState {
   return SERVER_DEFAULT_SNAPSHOT;
 }
 
+export function getServerGarageViewSnapshot(): GarageViewState {
+  return SERVER_DEFAULT_VIEW_SNAPSHOT;
+}
+
+function normalizeLoadedDirt(dirt: DirtAnalysisResult): DirtAnalysisResult {
+  const partDirt = getPartDirtLevels(dirt);
+  if (dirt.partDirt && dirt.recommendedCategoryHint) {
+    return dirt;
+  }
+  const info = describeDirtStatus(dirt.overallDirtScore, partDirt);
+  return {
+    ...dirt,
+    partDirt,
+    recommendedCategoryHint:
+      dirt.recommendedCategoryHint ?? info.recommendedCategoryHint,
+  };
+}
+
 export function getClientGarageSnapshot(vehicleId: string): VehicleGarageState {
   const cached = snapshotCache.get(vehicleId);
   if (cached) {
@@ -83,10 +138,158 @@ export function updateClientGarageState(
   updater: (prev: VehicleGarageState) => VehicleGarageState,
 ): void {
   const current = getClientGarageSnapshot(vehicleId);
-  const next = updater(current);
+  const rawNext = updater(current);
+  const next: VehicleGarageState = {
+    ...rawNext,
+    dirt: normalizeLoadedDirt(rawNext.dirt),
+  };
   snapshotCache.set(vehicleId, next);
   saveVehicleGarageState(vehicleId, next);
   notifyListeners();
+}
+
+function loadGlobalDockPosition(): MiniWidgetDockPosition {
+  if (typeof window === 'undefined') {
+    return 'bottom';
+  }
+  try {
+    const saved = window.localStorage.getItem(DOCK_STORAGE_KEY);
+    return saved === 'top' ? 'top' : 'bottom';
+  } catch {
+    return 'bottom';
+  }
+}
+
+function saveGlobalDockPosition(pos: MiniWidgetDockPosition): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.localStorage.setItem(DOCK_STORAGE_KEY, pos);
+  } catch {
+    // Ignore storage failures in restricted contexts
+  }
+}
+
+function loadVehicleGarageViewState(vehicleId: string): GarageViewState {
+  const turntable = getVehicleTurntableData(vehicleId);
+  const defaultFrame =
+    turntable.frames[turntable.defaultFrameIndex] ?? turntable.frames[0];
+  const baseState: GarageViewState = {
+    activeAngle: defaultFrame?.angleGroup ?? 'front',
+    frameIndex: turntable.defaultFrameIndex,
+    studioTiltDeg: 0,
+    autoSpin: false,
+    dirtSeed: 42,
+    selectedPart: 'hood',
+    dockPosition: loadGlobalDockPosition(),
+  };
+
+  if (typeof window === 'undefined') {
+    return baseState;
+  }
+
+  try {
+    const raw = window.localStorage.getItem(`${VIEW_STORAGE_PREFIX}${vehicleId}`);
+    if (!raw) {
+      return baseState;
+    }
+    const parsed = JSON.parse(raw) as Partial<GarageViewState>;
+    const validPart = CarPartIdSchema.safeParse(parsed.selectedPart);
+    const validSeed =
+      typeof parsed.dirtSeed === 'number' && Number.isFinite(parsed.dirtSeed)
+        ? Math.max(1, Math.round(parsed.dirtSeed))
+        : baseState.dirtSeed;
+
+    return {
+      ...baseState,
+      dirtSeed: validSeed,
+      selectedPart: validPart.success ? validPart.data : baseState.selectedPart,
+      dockPosition: loadGlobalDockPosition(),
+    };
+  } catch {
+    return baseState;
+  }
+}
+
+function saveVehicleGarageViewState(
+  vehicleId: string,
+  state: GarageViewState,
+): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.localStorage.setItem(
+      `${VIEW_STORAGE_PREFIX}${vehicleId}`,
+      JSON.stringify({
+        dirtSeed: state.dirtSeed,
+        selectedPart: state.selectedPart,
+      }),
+    );
+  } catch {
+    // Ignore quota errors for lightweight view prefs
+  }
+}
+
+export function getClientGarageViewSnapshot(vehicleId: string): GarageViewState {
+  const cached = viewSnapshotCache.get(vehicleId);
+  if (cached) {
+    return cached;
+  }
+  const loaded = loadVehicleGarageViewState(vehicleId);
+  viewSnapshotCache.set(vehicleId, loaded);
+  return loaded;
+}
+
+export function updateClientGarageViewState(
+  vehicleId: string,
+  updater: (prev: GarageViewState) => GarageViewState,
+): void {
+  const current = getClientGarageViewSnapshot(vehicleId);
+  const next = updater(current);
+  viewSnapshotCache.set(vehicleId, next);
+  saveVehicleGarageViewState(vehicleId, next);
+
+  if (next.dockPosition !== current.dockPosition) {
+    saveGlobalDockPosition(next.dockPosition);
+    for (const [id, entry] of viewSnapshotCache.entries()) {
+      if (id !== vehicleId && entry.dockPosition !== next.dockPosition) {
+        viewSnapshotCache.set(id, {
+          ...entry,
+          dockPosition: next.dockPosition,
+        });
+      }
+    }
+  }
+
+  notifyListeners();
+}
+
+const STUDIO_TILT_BY_ANGLE: Record<CarAngleId, number> = {
+  front: 0,
+  right: 12,
+  rear: -14,
+  left: -10,
+};
+
+export function setGarageViewAngle(
+  vehicleId: string,
+  angle: CarAngleId,
+): void {
+  const turntable = getVehicleTurntableData(vehicleId);
+  const isVr360 = turntable.mode === 'vr360' && turntable.frames.length > 1;
+  const nextFrameIndex = isVr360
+    ? findFrameIndexForAngle(turntable.frames, angle)
+    : turntable.defaultFrameIndex;
+  const nextTilt = isVr360 ? 0 : STUDIO_TILT_BY_ANGLE[angle];
+
+  updateClientGarageViewState(vehicleId, (prev) => ({
+    ...prev,
+    activeAngle: angle,
+    frameIndex: nextFrameIndex,
+    studioTiltDeg: nextTilt,
+  }));
 }
 
 export function createDefaultGarageState(): VehicleGarageState {
@@ -108,9 +311,11 @@ export function loadVehicleGarageState(vehicleId: string): VehicleGarageState {
       return createDefaultGarageState();
     }
     const parsed = JSON.parse(raw) as Partial<VehicleGarageState>;
-    const validColor = CAR_COLOR_PRESETS.some((c) => c.id === parsed.colorId)
+    const vehicleColors = getVehicleColorPresets(vehicleId);
+    const defaultColorId = vehicleColors[0]?.id ?? 'atlas-white';
+    const validColor = vehicleColors.some((c) => c.id === parsed.colorId)
       ? (parsed.colorId as string)
-      : 'atlas-white';
+      : defaultColorId;
     const viewMode = parsed.viewMode === 'photos' ? 'photos' : 'model';
     const parsedDirt = DirtAnalysisResultSchema.safeParse(parsed.dirt);
     const photos: CarPhotoMap = {};
@@ -132,7 +337,9 @@ export function loadVehicleGarageState(vehicleId: string): VehicleGarageState {
       colorId: validColor,
       viewMode,
       photos,
-      dirt: parsedDirt.success ? parsedDirt.data : createCleanDirtResult(),
+      dirt: parsedDirt.success
+        ? normalizeLoadedDirt(parsedDirt.data)
+        : createCleanDirtResult(),
       lastDirtPhotoPreview,
     };
   } catch {

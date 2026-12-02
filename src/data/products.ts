@@ -16,6 +16,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '1:500 고농축 희석비와 깔끔한 헹굼력',
     ],
     priceRangeKrw: '25,000원 ~ 35,000원 (500ml)',
+    imageUrl: '/products/carpro-reset.png',
+    paintToneFit: ['all', 'dark', 'light', 'matte', 'coated'],
+    paintMatchReason: '유리막·세라믹 코팅층 및 유광(블랙·화이트)·무광·PPF 전 색상에 잔여물 없이 안전하게 유지세정합니다.',
     compatibleMaterials: [
       {
         materialId: 'gloss-paint',
@@ -156,6 +159,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '무광 도장·유광 도장·PPF 모두 제조사 공식 안전 인증',
     ],
     priceRangeKrw: '22,000원 ~ 30,000원 (500ml)',
+    imageUrl: '/products/gyeon-q2m-bathe.webp',
+    paintToneFit: ['all', 'dark', 'light', 'matte', 'coated'],
+    paintMatchReason: '고윤활 젤 포뮬러가 스월마크가 도드라지는 다크 도장부터 무광·화이트 도장까지 스크래치 없이 세정합니다.',
     compatibleMaterials: [
       {
         materialId: 'gloss-paint',
@@ -294,6 +300,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '버킷 희석(1:500) 또는 미트 소량 직투 사용 가능',
     ],
     priceRangeKrw: '28,000원 ~ 38,000원 (500ml)',
+    imageUrl: '/products/gyeon-q2m-bathe-plus.webp',
+    paintToneFit: ['light', 'dark', 'coated'],
+    paintMatchReason: '유광 도장·유리막 코팅 발수 부스트에 적합하며, 어두운 유광 도장은 SiO2 얼룩 방지를 위해 한 판넬씩 즉시 헹굼이 필요합니다.',
     compatibleMaterials: [
       {
         materialId: 'gloss-paint',
@@ -442,6 +451,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '기존 왁스 및 코팅층을 벗겨내지 않고 선명한 유광 마감',
     ],
     priceRangeKrw: '10,000원 ~ 16,000원 (1L)',
+    imageUrl: '/products/sonax-gloss-shampoo.webp',
+    paintToneFit: ['light', 'dark'],
+    paintMatchReason: '약산성 세정력으로 화이트·실버 등 밝은 유광 도장의 미네랄 물때와 일상 오염 제거에 강점이 있습니다.',
     compatibleMaterials: [
       {
         materialId: 'gloss-paint',
@@ -584,6 +596,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '버킷 세차(128:1) 및 폼캐논(5:1) 모두 지원',
     ],
     priceRangeKrw: '18,000원 ~ 28,000원 (1.89L)',
+    imageUrl: '/products/meguiars-gold-class.webp',
+    paintToneFit: ['dark', 'all'],
+    paintMatchReason: '광택 컨디셔너가 어비스 블랙·딥블루·버건디 같은 어두운 유광 도장의 리플렉션과 깊은 색감을 살려줍니다.',
     compatibleMaterials: [
       {
         materialId: 'gloss-paint',
@@ -726,6 +741,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '부담 없는 가격과 풍성한 거품으로 입문자·세단 오너에게 높은 인기',
     ],
     priceRangeKrw: '8,000원 ~ 13,000원 (1L)',
+    imageUrl: '/products/bullsone-new-crystal-bubble.jpg',
+    paintToneFit: ['all', 'light', 'dark'],
+    paintMatchReason: '부드러운 중성 거품으로 유광 데일리 차량의 가벼운 먼지를 부담 없이 세정하며 기존 왁스·코팅층을 보호합니다.',
     compatibleMaterials: [
       {
         materialId: 'gloss-paint',
@@ -858,6 +876,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '기존 왁스 및 유리막 코팅층을 해치지 않는 중성 세정력',
     ],
     priceRangeKrw: '16,000원 ~ 22,000원 (500ml)',
+    imageUrl: '/products/glossbro-bubble-bomb.jpg',
+    paintToneFit: ['dark', 'light', 'coated'],
+    paintMatchReason: '고밀도 쿠션 거품이 미트 마찰을 줄여 블랙·메탈릭 유광 도장의 미세 스월마크를 억제합니다.',
     compatibleMaterials: [
       {
         materialId: 'gloss-paint',
@@ -999,6 +1020,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '풍부한 거품 윤활력으로 무광 표면의 스크래치 예방',
     ],
     priceRangeKrw: '22,000원 ~ 30,000원 (473ml)',
+    imageUrl: '/products/chemical-guys-meticulous-matte.jpg',
+    paintToneFit: ['matte'],
+    paintMatchReason: '광택제·왁스·실리콘을 배제해 그래비티 골드 매트 등 순정 무광 도장과 스텔스 PPF의 무광 질감을 그대로 유지합니다.',
     compatibleMaterials: [
       {
         materialId: 'matte-paint',
@@ -1146,6 +1170,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '온수 혼합 폼캐논 및 버킷 세차 모두 탁월한 세정력',
     ],
     priceRangeKrw: '35,000원 ~ 48,000원 (355ml)',
+    imageUrl: '/products/dr-beasleys-matte-body-wash.webp',
+    paintToneFit: ['matte'],
+    paintMatchReason: '순정 무광·새틴 도장 및 무광 랩핑 전용 pH 균형 워시로 얼룩이나 번들거림 없이 세정합니다.',
     compatibleMaterials: [
       {
         materialId: 'matte-paint',
@@ -1292,6 +1319,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '유광 PPF와 무광(스텔스) PPF 및 기존 세라믹 코팅 모두 안전',
     ],
     priceRangeKrw: '32,000원 ~ 42,000원 (500ml)',
+    imageUrl: '/products/gyeon-q2m-ppf-wash.webp',
+    paintToneFit: ['light', 'matte', 'coated', 'all'],
+    paintMatchReason: '유광·무광 PPF 필름과 화이트·밝은 도장의 철분 오염 및 황변 예방을 동시에 돕는 3-in-1 전용 워시입니다.',
     compatibleMaterials: [
       {
         materialId: 'ppf',
@@ -1439,6 +1469,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '무광 도장(아이오닉 5·EV6·G80/GV70)과 스텔스 PPF 모두 최적',
     ],
     priceRangeKrw: '28,000원 ~ 36,000원 (400ml)',
+    imageUrl: '/products/gyeon-q2m-cure-matte.webp',
+    paintToneFit: ['matte'],
+    paintMatchReason: '번들거림이나 얼룩 없이 무광 도장과 무광 PPF 표면에 순정 질감 그대로 발수·방오 보호막을 형성합니다.',
     compatibleMaterials: [
       {
         materialId: 'matte-paint',
@@ -1561,6 +1594,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '간편한 스프레이 후 십자 교차 도포 및 즉시 버핑 방식',
     ],
     priceRangeKrw: '38,000원 ~ 52,000원 (473ml)',
+    imageUrl: '/products/xpel-ceramic-boost.webp',
+    paintToneFit: ['coated', 'light', 'dark'],
+    paintMatchReason: '유광 PPF 탑코트와 세라믹 코팅 도장의 발수력·슬릭감을 보강해 오염 고착과 황변을 지연시킵니다.',
     compatibleMaterials: [
       {
         materialId: 'ppf',
@@ -1677,6 +1713,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '심한 오염 시 Green Star를 소량 혼합해 알칼리 액티브폼 확장 가능',
     ],
     priceRangeKrw: '24,000원 ~ 32,000원 (1L)',
+    imageUrl: '/products/koch-chemie-gsf.webp',
+    paintToneFit: ['all', 'dark', 'light', 'matte', 'coated'],
+    paintMatchReason: 'pH 중성 스노우폼으로 유광·무광·코팅 전 도장의 굵은 먼지를 비접촉 불림 세정해 스월 발생을 줄입니다.',
     compatibleMaterials: [
       {
         materialId: 'gloss-paint',
@@ -1820,6 +1859,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       'SUV·RV·겨울철 염화칼슘 및 하부 흙탕물 프리워시에 탁월',
     ],
     priceRangeKrw: '29,000원 ~ 38,000원 (1L)',
+    imageUrl: '/products/bilt-hamber-touch-less.webp',
+    paintToneFit: ['light', 'dark', 'coated'],
+    paintMatchReason: '강력한 생분해 프리워시로 야외 주행 후 진흙·도로 유막·벌레 사체를 미트 접촉 전에 불려냅니다.',
     compatibleMaterials: [
       {
         materialId: 'gloss-paint',
@@ -1962,6 +2004,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '폼랜스(1:8~1:20) 및 일반 카샴푸 겸용 활용 가능',
     ],
     priceRangeKrw: '18,000원 ~ 25,000원 (500ml)',
+    imageUrl: '/products/fireball-snow-foam.png',
+    paintToneFit: ['all', 'dark', 'light', 'coated'],
+    paintMatchReason: '쫀쫀한 중성 스노우폼이 도장면에 오래 머물러 블랙·유광 도장의 본세차 전 모래 입자를 안전하게 분리합니다.',
     compatibleMaterials: [
       {
         materialId: 'gloss-paint',
@@ -2094,6 +2139,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '희석비에 따라 린스리스(1:256), 퀵디테일러/워터리스(1:16), 클레이루브(1:64) 3가지 활용',
     ],
     priceRangeKrw: '25,000원 ~ 35,000원 (946ml)',
+    imageUrl: '/products/optimum-no-rinse.webp',
+    paintToneFit: ['all', 'dark', 'light', 'coated'],
+    paintMatchReason: '폴리머 캡슐화 기술로 고압수 없이도 유광·코팅 도장과 유리를 스크래치 위험 낮게 린스리스 세정합니다.',
     compatibleMaterials: [
       {
         materialId: 'gloss-paint',
@@ -2257,6 +2305,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       'PPF 위 박힌 경미한 철분도 안전하게 분해 가능(단, 건조 엄금)',
     ],
     priceRangeKrw: '25,000원 ~ 34,000원 (500ml)',
+    imageUrl: '/products/carpro-ironx.png',
+    paintToneFit: ['light', 'all', 'coated'],
+    paintMatchReason: '화이트·실버 밝은 도장에서 특히 눈에 띄는 브레이크 철분(녹 점)을 중성 보라색 반응으로 안전하게 녹여냅니다.',
     compatibleMaterials: [
       {
         materialId: 'gloss-paint',
@@ -2407,6 +2458,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '알로이·도장·다이아몬드 컷팅·크롬·아노다이징 휠 및 볼트 부식 안전',
     ],
     priceRangeKrw: '16,000원 ~ 23,000원 (500ml)',
+    imageUrl: '/products/sonax-wheel-cleaner-full-effect.webp',
+    paintToneFit: ['all'],
+    paintMatchReason: '무산성 철분 반응 포뮬러로 도장 인접 휠·캘리퍼 주변의 고착된 브레이크 분진을 안전하게 분해합니다.',
     compatibleMaterials: [
       {
         materialId: 'wheels-tires',
@@ -2546,6 +2600,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '브레이크 로터 녹 방지용 부식 억제제 함유',
     ],
     priceRangeKrw: '19,000원 ~ 28,000원 (946ml)',
+    imageUrl: '/products/ps-brake-buster.webp',
+    paintToneFit: ['all'],
+    paintMatchReason: '풍성한 폼으로 휠 분진과 타이어 갈변을 동시에 세정하며 부식 억제제가 포함되어 휠 표면을 보호합니다.',
     compatibleMaterials: [
       {
         materialId: 'wheels-tires',
@@ -2682,6 +2739,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '원액 그대로 바로 분사하는 간편한 사용성',
     ],
     priceRangeKrw: '14,000원 ~ 20,000원 (500ml)',
+    imageUrl: '/products/glossbro-blood-iron.jpg',
+    paintToneFit: ['light', 'all', 'coated'],
+    paintMatchReason: '도장면과 휠에 박힌 철분 입자를 중성 반응으로 제거해 밝은 도장 톤을 깨끗하게 회복시켜 줍니다.',
     compatibleMaterials: [
       {
         materialId: 'gloss-paint',
@@ -2813,6 +2873,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '도장면 슬릭감과 유리막 레이어링 광택 부여',
     ],
     priceRangeKrw: '13,000원 ~ 19,000원 (500ml)',
+    imageUrl: '/products/bullsone-crystal-coat-plus.jpg',
+    paintToneFit: ['light', 'dark', 'coated'],
+    paintMatchReason: '세차 후 간편 분사만으로 유광 도장에 유리막 광택과 발수 피막을 더해 일상 오염 고착을 줄입니다.',
     compatibleMaterials: [
       {
         materialId: 'gloss-paint',
@@ -2929,6 +2992,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '건식 도포 및 습식(불렛 타이거 등 지원 라인업 1:1 희석) 작업 대응',
     ],
     priceRangeKrw: '19,000원 ~ 26,000원 (500ml)',
+    imageUrl: '/products/the-class-bullet.jpg',
+    paintToneFit: ['dark', 'coated'],
+    paintMatchReason: '어비스 블랙·딥블루 등 어두운 유광 도장에서 젖은 듯한 딥 글로스(Wet Look)와 높은 슬릭감을 극대화합니다.',
     compatibleMaterials: [
       {
         materialId: 'gloss-paint',
@@ -3061,6 +3127,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '유광 도장 및 유광 PPF 위에 견고한 폴리머 보호막 형성',
     ],
     priceRangeKrw: '15,000원 ~ 22,000원 (750ml)',
+    imageUrl: '/products/sonax-bsd.jpg',
+    paintToneFit: ['light', 'dark', 'coated'],
+    paintMatchReason: '강력한 초발수 비딩과 방오 지속력으로 야외 주차 화이트·유광 차량의 빗물 얼룩과 먼지 안착을 줄입니다.',
     compatibleMaterials: [
       {
         materialId: 'gloss-paint',
@@ -3179,6 +3248,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '도장·유광 PPF·휠까지 동시에 즉각적인 발수 비딩과 광택 부여',
     ],
     priceRangeKrw: '24,000원 ~ 34,000원 (500ml)',
+    imageUrl: '/products/gyeon-q2m-wetcoat.webp',
+    paintToneFit: ['light', 'dark', 'coated'],
+    paintMatchReason: '젖은 유광 도장·PPF·휠에 분사 후 고압수 헹굼만으로 즉시 SiO2 발수 코팅층을 형성합니다.',
     compatibleMaterials: [
       {
         materialId: 'gloss-paint',
@@ -3313,6 +3385,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '유광 도장, 휠, 차체 하단 유광 플라스틱 트림에 폭넓게 활용 가능',
     ],
     priceRangeKrw: '18,000원 ~ 26,000원 (473ml)',
+    imageUrl: '/products/turtle-wax-ceramic-spray.webp',
+    paintToneFit: ['dark', 'light', 'coated'],
+    paintMatchReason: '고내구 SiO2 하이브리드 폴리머가 유광 도장의 워터스팟·자외선 변색을 예방하고 선명한 광택을 유지합니다.',
     compatibleMaterials: [
       {
         materialId: 'gloss-paint',
@@ -3441,6 +3516,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '그랜저 GN7/G80/GV70 나파가죽 및 테슬라 화이트 비건 시트 동호회 추천 최상위권',
     ],
     priceRangeKrw: '42,000원 ~ 58,000원 (세트)',
+    imageUrl: '/products/gyeon-leather-cleaner-coat-set.webp',
+    paintToneFit: ['matte', 'all'],
+    paintMatchReason: '번들거림 없이 순정 가죽 본연의 매트한 질감을 복원하고 데일리 이염 방지 코팅을 제공합니다.',
     compatibleMaterials: [
       {
         materialId: 'leather',
@@ -3574,6 +3652,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       'BMW·벤츠·제네시스 나파/베르나스카/아티코 가죽 오너들의 정석 프리미엄 세트',
     ],
     priceRangeKrw: '55,000원 ~ 75,000원 (세트)',
+    imageUrl: '/products/colourlock-leather-care-set.jpg',
+    paintToneFit: ['light', 'matte', 'all'],
+    paintMatchReason: '화이트·베이지·나파 가죽 시트의 청바지 이염과 마찰 마모를 예방하는 프리미엄 가죽 케어 세트입니다.',
     compatibleMaterials: [
       {
         materialId: 'leather',
@@ -3702,6 +3783,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '부드러운 폼 완제품으로 수분 과포화 방지',
     ],
     priceRangeKrw: '18,000원 ~ 26,000원 (400ml)',
+    imageUrl: '/products/sonax-leather-alcantara-care.webp',
+    paintToneFit: ['matte', 'all'],
+    paintMatchReason: '흘러내리지 않는 폼 타입으로 타공 통풍시트와 알칸타라 스티어링·내장재의 땀·유분을 안전하게 세정합니다.',
     compatibleMaterials: [
       {
         materialId: 'alcantara',
@@ -3839,6 +3923,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '부드러운 브러시로 거품을 내어 닦는 딥클렌징 전용',
     ],
     priceRangeKrw: '22,000원 ~ 30,000원 (500ml)',
+    imageUrl: '/products/carpro-inside.png',
+    paintToneFit: ['all'],
+    paintMatchReason: '실내 가죽·알칸타라·도어 트림의 묵은 손때와 유분을 순하게 분해해 쾌적한 실내 컨디션을 유지합니다.',
     compatibleMaterials: [
       {
         materialId: 'leather',
@@ -3971,6 +4058,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '수성 SiO2 베이스로 기름진 번들거림이나 먼지 흡착이 적은 순정 새틴/매트 마감',
     ],
     priceRangeKrw: '22,000원 ~ 30,000원 (500ml)',
+    imageUrl: '/products/carpro-perl.png',
+    paintToneFit: ['matte', 'dark', 'all'],
+    paintMatchReason: '무광 외장 플라스틱 가니쉬와 타이어 사이드월을 번들거림 없이 진한 블랙 새틴 톤으로 복원·자외선 차단합니다.',
     compatibleMaterials: [
       {
         materialId: 'wheels-tires',
@@ -4122,6 +4212,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '대시보드·스티어링 휠·가죽·알칸타라(타월 분사) 가벼운 데일리 관리 올인원',
     ],
     priceRangeKrw: '20,000원 ~ 28,000원 (500ml)',
+    imageUrl: '/products/gyeon-q2m-interior-detailer.webp',
+    paintToneFit: ['all'],
+    paintMatchReason: '실내 피아노 블랙 하이그로시·디스플레이·트림의 지문과 먼지를 자국 없이 위생적으로 데일리 케어합니다.',
     compatibleMaterials: [
       {
         materialId: 'trim-plastic',
@@ -4240,6 +4333,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '원액(RTU)부터 1:1, 데일리 2:1/3:1 희석까지 뛰어난 가성비와 거품 세정력',
     ],
     priceRangeKrw: '19,000원 ~ 28,000원 (946ml)',
+    imageUrl: '/products/ps-xpress-interior-cleaner.webp',
+    paintToneFit: ['all'],
+    paintMatchReason: '실내 전 부위에 잔여물과 끈적임 없이 가볍고 빠르게 오염을 제거하는 범용 인테리어 클리너입니다.',
     compatibleMaterials: [
       {
         materialId: 'leather',
@@ -4379,6 +4475,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '2단계 불소계 Ultra Glaco 일체형 펠트로 빈틈없는 고내구 발수층 형성',
     ],
     priceRangeKrw: '24,000원 ~ 34,000원 (세트)',
+    imageUrl: '/products/soft99-glaco-compound-ultra-set.jpg',
+    paintToneFit: ['all'],
+    paintMatchReason: '전면·측면 유리의 묵은 유막을 말끔히 벗겨낸 뒤 불소계 초발수 코팅으로 우천 시 시야를 확보합니다.',
     compatibleMaterials: [
       {
         materialId: 'glass',
@@ -4521,6 +4620,9 @@ export const WASH_PRODUCTS: WashProduct[] = [
       '빠른 증발력으로 한 번의 2타월 버핑만으로 맑은 시야 확보',
     ],
     priceRangeKrw: '14,000원 ~ 22,000원 (500ml)',
+    imageUrl: '/products/gyeon-glass-stoner-invisible.png',
+    paintToneFit: ['all'],
+    paintMatchReason: '무암모니아 포뮬러로 전면 썬팅(틴팅) 필름 손상이나 보라색 변색 없이 맑고 투명한 유리 시야를 유지합니다.',
     compatibleMaterials: [
       {
         materialId: 'glass',

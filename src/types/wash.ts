@@ -57,6 +57,33 @@ export type DilutionType = z.infer<typeof DilutionTypeSchema>;
 export const GuideDifficultySchema = z.enum(['초급', '중급', '상급']);
 export type GuideDifficulty = z.infer<typeof GuideDifficultySchema>;
 
+export const PAINT_TONE_FITS = ['all', 'dark', 'light', 'matte', 'coated'] as const;
+export const PaintToneFitSchema = z.enum(PAINT_TONE_FITS);
+export type PaintToneFit = z.infer<typeof PaintToneFitSchema>;
+
+export const CAR_PART_IDS = [
+  'hood',
+  'wheel',
+  'tire',
+  'door',
+  'glass',
+  'bumper',
+  'roof',
+] as const;
+export const CarPartIdSchema = z.enum(CAR_PART_IDS);
+export type CarPartId = z.infer<typeof CarPartIdSchema>;
+
+export const PartDirtLevelsSchema = z.object({
+  hood: z.number().min(0).max(100),
+  wheel: z.number().min(0).max(100),
+  tire: z.number().min(0).max(100),
+  door: z.number().min(0).max(100),
+  glass: z.number().min(0).max(100),
+  bumper: z.number().min(0).max(100),
+  roof: z.number().min(0).max(100),
+});
+export type PartDirtLevels = z.infer<typeof PartDirtLevelsSchema>;
+
 function isValidCalendarDate(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) {
@@ -266,6 +293,9 @@ export const WashProductSchema = z
     phLevel: z.string().trim().min(1),
     keyFeatures: z.array(z.string().trim().min(1)).min(1),
     priceRangeKrw: z.string().trim().min(1),
+    imageUrl: z.string().trim().min(1).optional(),
+    paintToneFit: z.array(PaintToneFitSchema).optional(),
+    paintMatchReason: z.string().trim().min(1).optional(),
     compatibleMaterials: z.array(CompatibleMaterialEntrySchema).min(1),
     incompatibleMaterials: z.array(IncompatibleMaterialEntrySchema),
     suitableVehicleSegments: z.array(VehicleSegmentSchema).min(1),
@@ -513,6 +543,8 @@ export const DirtAnalysisResultSchema = z.object({
   summary: z.string().trim().min(1),
   recommendedAction: z.string().trim().min(1),
   recommendedMaterialHint: SurfaceMaterialIdSchema,
+  recommendedCategoryHint: ProductCategorySchema.optional(),
+  partDirt: PartDirtLevelsSchema.optional(),
   analyzedAt: z.string().trim().min(1),
 });
 export type DirtAnalysisResult = z.infer<typeof DirtAnalysisResultSchema>;

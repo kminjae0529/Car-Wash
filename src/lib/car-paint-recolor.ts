@@ -1,12 +1,32 @@
 /**
  * Photorealistic automotive body-paint-only pixel recolorer.
- * Preserves front grilles (chrome slats / honeycomb mesh), alloy wheels,
- * black tires, tinted windows, headlights, badges, and taillights while
- * recoloring only smooth painted body panels with metallic clearcoat shading.
+ * Automatically detects the OEM vehicle's base paint profile (white/silver,
+ * dark/black, or chromatic/colored), preserves anti-aliased edges and soft
+ * ground shadows, protects cabin glass, rubber tires, alloy wheels, grilles,
+ * and colored lights/emblems without hole-punching body seams, and applies
+ * hue-preserving clearcoat tone-mapping.
  */
 
+export type BasePaintType = 'white-silver' | 'dark-black' | 'chromatic';
+
+export interface BasePaintProfile {
+  type: BasePaintType;
+  medianBodyLum: number;
+  p15BodyLum: number;
+  p85BodyLum: number;
+  dominantHueDeg: number | null;
+  dominantSat: number;
+  bounds: {
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+  };
+}
+
 const recolorCache = new Map<string, string>();
-const MAX_CACHE_ENTRIES = 120;
+const profileUrlCache = new Map<string, BasePaintProfile>();
+const MAX_CACHE_ENTRIES = 240;
 
 export function parseHexRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '').trim();
@@ -22,12 +42,182 @@ export function parseHexRgb(hex: string): [number, number, number] {
   return [r, g, b];
 }
 
+function clamp(val: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, val));
+}
+
 function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = Math.max(
-    0,
-    Math.min(1, (x - edge0) / Math.max(0.0001, edge1 - edge0)),
-  );
+  const t = clamp((x - edge0) / Math.max(0.0001, edge1 - edge0), 0, 1);
   return t * t * (3 - 2 * t);
+}
+
+function rgbToHsvInfo(
+  r: number,
+  g: number,
+  b: number,
+): { lum: number; sat: number; hueDeg: number } {
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  const maxC = Math.max(r, g, b);
+  const minC = Math.min(r, g, b);
+  const delta = maxC - minC;
+  const sat = maxC === 0 ? 0 : delta / maxC;
+
+  let hueDeg = 0;
+  if (delta > 0) {
+    if (maxC === r) {
+      hueDeg = 60 * (((g - b) / delta) % 6);
+    } else if (maxC === g) {
+      hueDeg = 60 * ((b - r) / delta + 2);
+    } else {
+      hueDeg = 60 * ((r - g) / delta + 4);
+    }
+    if (hueDeg < 0) {
+      hueDeg += 360;
+    }
+  }
+  return { lum, sat, hueDeg };
+}
+
+function circularHueDistance(a: number, b: number): number {
+  const diff = Math.abs(a - b) % 360;
+  return Math.min(diff, 360 - diff);
+}
+
+/**
+ * Samples opaque foreground pixels in the body band to classify whether the
+ * source OEM vehicle image is white/silver, dark/black, or chromatic (e.g. red).
+ */
+export function detectBasePaintProfile(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+): BasePaintProfile {
+  let minX = width;
+  let maxX = -1;
+  let minY = height;
+  let maxY = -1;
+
+  const stride = Math.max(1, Math.floor(Math.max(width, height) / 360));
+  for (let y = 0; y < height; y += stride) {
+    for (let x = 0; x < width; x += stride) {
+      const a = rgba[(y * width + x) * 4 + 3] ?? 0;
+      if (a >= 200) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  if (maxX <= minX || maxY <= minY) {
+    minX = 0;
+    maxX = Math.max(1, width - 1);
+    minY = 0;
+    maxY = Math.max(1, height - 1);
+  }
+
+  const boxW = Math.max(1, maxX - minX);
+  const boxH = Math.max(1, maxY - minY);
+
+  const lumBins = new Uint32Array(64);
+  const hueWeightBins = new Float64Array(36);
+  let sampleCount = 0;
+  let chromaticCount = 0;
+  let satSum = 0;
+
+  for (let y = minY; y <= maxY; y += stride) {
+    const relY = (y - minY) / boxH;
+    if (relY < 0.16 || relY > 0.8) continue;
+    for (let x = minX; x <= maxX; x += stride) {
+      const relX = (x - minX) / boxW;
+      if (relX < 0.06 || relX > 0.94) continue;
+
+      const o = (y * width + x) * 4;
+      const a = rgba[o + 3] ?? 0;
+      if (a < 220) continue;
+
+      const r = rgba[o] ?? 0;
+      const g = rgba[o + 1] ?? 0;
+      const b = rgba[o + 2] ?? 0;
+      const chromaDelta = Math.max(r, g, b) - Math.min(r, g, b);
+      const { lum, sat, hueDeg } = rgbToHsvInfo(r, g, b);
+
+      sampleCount += 1;
+      const bin = clamp(Math.floor(lum * 63.99), 0, 63);
+      lumBins[bin] = (lumBins[bin] ?? 0) + 1;
+
+      if (sat >= 0.24 && chromaDelta >= 28 && lum >= 0.12) {
+        chromaticCount += 1;
+        satSum += sat;
+        const hBin = Math.floor(hueDeg / 10) % 36;
+        hueWeightBins[hBin] = (hueWeightBins[hBin] ?? 0) + sat;
+      }
+    }
+  }
+
+  const percentileLum = (p: number): number => {
+    if (sampleCount === 0) return 0.5;
+    const target = sampleCount * p;
+    let acc = 0;
+    for (let i = 0; i < 64; i += 1) {
+      acc += lumBins[i] ?? 0;
+      if (acc >= target) {
+        return (i + 0.5) / 64;
+      }
+    }
+    return 0.95;
+  };
+
+  const p15BodyLum = percentileLum(0.15);
+  const medianBodyLum = percentileLum(0.5);
+  const p75BodyLum = percentileLum(0.75);
+  const p85BodyLum = percentileLum(0.85);
+
+  const chromaticRatio = sampleCount > 0 ? chromaticCount / sampleCount : 0;
+
+  let dominantHueDeg: number | null = null;
+  if (chromaticRatio >= 0.18 && chromaticCount > 0) {
+    let bestBin = 0;
+    let bestWeight = -1;
+    for (let i = 0; i < 36; i += 1) {
+      const w = hueWeightBins[i] ?? 0;
+      if (w > bestWeight) {
+        bestWeight = w;
+        bestBin = i;
+      }
+    }
+    // Smooth circular centroid around peak bin ±1
+    let sinAcc = 0;
+    let cosAcc = 0;
+    for (let d = -1; d <= 1; d += 1) {
+      const idx = (bestBin + d + 36) % 36;
+      const w = hueWeightBins[idx] ?? 0;
+      const rad = ((idx * 10 + 5) * Math.PI) / 180;
+      sinAcc += Math.sin(rad) * w;
+      cosAcc += Math.cos(rad) * w;
+    }
+    let avgDeg = (Math.atan2(sinAcc, cosAcc) * 180) / Math.PI;
+    if (avgDeg < 0) avgDeg += 360;
+    dominantHueDeg = avgDeg;
+  }
+
+  let type: BasePaintType = 'white-silver';
+  if (dominantHueDeg !== null) {
+    type = 'chromatic';
+  } else if (p75BodyLum < 0.36) {
+    type = 'dark-black';
+  }
+
+  return {
+    type,
+    medianBodyLum,
+    p15BodyLum,
+    p85BodyLum,
+    dominantHueDeg,
+    dominantSat: chromaticCount > 0 ? satSum / chromaticCount : 0,
+    bounds: { minX, maxX, minY, maxY },
+  };
 }
 
 /**
@@ -38,9 +228,13 @@ export function applyBodyPaintRecolor(
   width: number,
   height: number,
   targetHex: string,
-  options: { isMatte?: boolean } = {},
+  options: { isMatte?: boolean; baseProfile?: BasePaintProfile } = {},
 ): Uint8ClampedArray {
   const out = new Uint8ClampedArray(rgba);
+  if (width <= 0 || height <= 0) {
+    return out;
+  }
+
   const [tr, tg, tb] = parseHexRgb(targetHex);
   const trN = tr / 255;
   const tgN = tg / 255;
@@ -48,159 +242,347 @@ export function applyBodyPaintRecolor(
   const targetLum = 0.299 * trN + 0.587 * tgN + 0.114 * tbN;
   const isMatte = Boolean(options.isMatte);
 
-  // Step 1: Precompute luminance map & dark-cavity mask (tires, grille mesh openings, dark glass)
+  const profile =
+    options.baseProfile ?? detectBasePaintProfile(rgba, width, height);
+  const { minX, maxX, minY, maxY } = profile.bounds;
+  const boxW = Math.max(1, maxX - minX);
+  const boxH = Math.max(1, maxY - minY);
+
+  // Precompute luminance, dark-rubber, and enclosed alloy-rim masks
   const total = width * height;
   const lumMap = new Float32Array(total);
-  const isDarkCavity = new Uint8Array(total);
+  const isDarkRubber = new Uint8Array(total);
+  const isRimPixel = new Uint8Array(total);
 
   for (let i = 0; i < total; i += 1) {
     const o = i * 4;
-    if ((rgba[o + 3] ?? 0) < 24) {
+    const alpha = rgba[o + 3] ?? 0;
+    if (alpha < 120) {
       lumMap[i] = -1;
       continue;
     }
-    const lum =
-      (0.299 * (rgba[o] ?? 0) +
-        0.587 * (rgba[o + 1] ?? 0) +
-        0.114 * (rgba[o + 2] ?? 0)) /
-      255;
+    const r = rgba[o] ?? 0;
+    const g = rgba[o + 1] ?? 0;
+    const b = rgba[o + 2] ?? 0;
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
     lumMap[i] = lum;
-    if (lum < 0.23) {
-      isDarkCavity[i] = 1;
+    if (alpha >= 180 && lum < 0.16) {
+      isDarkRubber[i] = 1;
     }
   }
 
-  // Step 2: Detect alloy wheel rims & front grille chrome/mesh cavities
-  const wheelBandStartY = Math.floor(height * 0.52);
-  const rimSpanX = Math.max(8, Math.floor(width * 0.068));
-  const rimSpanY = Math.max(6, Math.floor(height * 0.09));
-  const grilleRadius = Math.max(4, Math.floor(width * 0.008));
+  // Tight cardinal search radii for enclosed alloy wheel rims (never catches bumpers!)
+  const rimSpanX = clamp(Math.floor(boxW * 0.044), 5, 36);
+  const rimSpanY = clamp(Math.floor(boxH * 0.1), 5, 32);
+  const rimBandStartY = Math.max(0, Math.floor(minY + boxH * 0.5));
+  const rimBandEndY = Math.min(height - 1, Math.ceil(minY + boxH * 0.96));
+
+  for (let y = rimBandStartY; y <= rimBandEndY; y += 1) {
+    const relY = (y - minY) / boxH;
+    for (let x = minX; x <= maxX; x += 1) {
+      const idx = y * width + x;
+      const lum = lumMap[idx] ?? -1;
+      if (lum < 0.18) continue;
+      const o = idx * 4;
+      const r = rgba[o] ?? 0;
+      const g = rgba[o + 1] ?? 0;
+      const b = rgba[o + 2] ?? 0;
+      const maxC = Math.max(r, g, b);
+      const minC = Math.min(r, g, b);
+      const sat = maxC === 0 ? 0 : (maxC - minC) / maxC;
+      if (sat >= 0.16) continue;
+
+      let darkLeft = false;
+      let darkRight = false;
+      let darkTop = false;
+      let darkBottom = false;
+
+      for (let dx = 3; dx <= rimSpanX; dx += 3) {
+        if (
+          !darkLeft &&
+          x - dx >= 0 &&
+          isDarkRubber[y * width + (x - dx)] === 1
+        ) {
+          darkLeft = true;
+        }
+        if (
+          !darkRight &&
+          x + dx < width &&
+          isDarkRubber[y * width + (x + dx)] === 1
+        ) {
+          darkRight = true;
+        }
+      }
+      if (darkLeft && darkRight) {
+        for (let dy = 3; dy <= rimSpanY; dy += 3) {
+          if (
+            !darkTop &&
+            y - dy >= 0 &&
+            isDarkRubber[(y - dy) * width + x] === 1
+          ) {
+            darkTop = true;
+          }
+          if (
+            !darkBottom &&
+            y + dy < height &&
+            isDarkRubber[(y + dy) * width + x] === 1
+          ) {
+            darkBottom = true;
+          }
+        }
+      }
+      if (darkLeft && darkRight && darkTop && (darkBottom || relY >= 0.72)) {
+        isRimPixel[idx] = 1;
+      }
+    }
+  }
+
+  const tireExpandRadius = clamp(Math.floor(boxH * 0.045), 4, 18);
+  const tireProbeStep = Math.max(2, Math.floor(tireExpandRadius / 3));
+
+  // Relative luminance normalization range calibrated to detected OEM base paint
+  const shadeLow =
+    profile.type === 'dark-black'
+      ? 0.025
+      : profile.type === 'chromatic'
+        ? Math.max(0.05, profile.p15BodyLum * 0.55)
+        : Math.max(0.22, profile.p15BodyLum * 0.74);
+  const shadeHigh =
+    profile.type === 'dark-black'
+      ? Math.max(0.28, profile.p85BodyLum * 0.92)
+      : Math.max(shadeLow + 0.18, profile.p85BodyLum * 1.04);
 
   for (let y = 0; y < height; y += 1) {
-    const ny = y / Math.max(1, height);
+    const relY = (y - minY) / boxH;
     for (let x = 0; x < width; x += 1) {
       const idx = y * width + x;
       const lum = lumMap[idx] ?? -1;
       if (lum < 0) continue;
 
+      if (isRimPixel[idx] === 1) continue;
+
       const o = idx * 4;
+      const alpha = rgba[o + 3] ?? 0;
+      // Smoothly attenuate semi-transparent fringes and soft ground shadows
+      const alphaWeight = smoothstep(140, 235, alpha);
+      if (alphaWeight <= 0.01) continue;
+
       const r = rgba[o] ?? 0;
       const g = rgba[o + 1] ?? 0;
       const b = rgba[o + 2] ?? 0;
+      const { sat, hueDeg } = rgbToHsvInfo(r, g, b);
+      const relX = (x - minX) / boxW;
 
-      const maxC = Math.max(r, g, b);
-      const minC = Math.min(r, g, b);
-      const sat = maxC === 0 ? 0 : (maxC - minC) / maxC;
-
-      // 1) Exclude dark tires, black grilles, dark tinted windows & deep shadows
-      const lumWeight = smoothstep(0.22, 0.39, lum);
+      // 1) Base-profile-aware luminance inclusion
+      let lumWeight = 1;
+      if (profile.type === 'white-silver') {
+        const lowEdge = clamp(profile.p15BodyLum * 0.36, 0.15, 0.22);
+        const highEdge = clamp(profile.p15BodyLum * 0.65, 0.28, 0.36);
+        lumWeight = smoothstep(lowEdge, highEdge, lum);
+      } else if (profile.type === 'chromatic') {
+        const matchesHue =
+          profile.dominantHueDeg !== null &&
+          sat >= 0.16 &&
+          circularHueDistance(hueDeg, profile.dominantHueDeg) <= 46;
+        lumWeight = matchesHue
+          ? smoothstep(0.02, 0.08, lum)
+          : smoothstep(0.24, 0.42, lum);
+      } else {
+        // dark-black OEM paint: include glossy dark clearcoat panels while keeping deep intake vents dark
+        lumWeight = smoothstep(0.02, 0.06, lum);
+      }
       if (lumWeight <= 0.01) continue;
 
-      // 2) Exclude colored lights & badges (red taillights, amber turn signals, blue emblems)
-      const satWeight = 1 - smoothstep(0.13, 0.24, sat);
-      if (satWeight <= 0.01) continue;
+      // 2) Chroma / colored-part preservation (taillights, turn signals, badges, tow hooks)
+      let chromaWeight = 1;
+      if (profile.type === 'chromatic' && profile.dominantHueDeg !== null) {
+        const hueDist = circularHueDistance(hueDeg, profile.dominantHueDeg);
+        if (sat >= 0.18 && hueDist > 46) {
+          chromaWeight = 1 - smoothstep(0.18, 0.34, sat);
+        }
+      } else if (profile.type === 'dark-black') {
+        const isWarmAccent = hueDeg >= 325 || hueDeg <= 58;
+        const isCoolSkyReflection =
+          hueDeg >= 180 && hueDeg <= 265 && sat < 0.52;
+        if (isWarmAccent && sat > 0.16) {
+          chromaWeight = 1 - smoothstep(0.16, 0.3, sat);
+        } else if (!isCoolSkyReflection) {
+          chromaWeight = 1 - smoothstep(0.22, 0.42, sat);
+        }
+      } else {
+        chromaWeight = 1 - smoothstep(0.14, 0.28, sat);
+      }
+      if (chromaWeight <= 0.01) continue;
 
-      // 3) Exclude upper cabin window reflections (cool bluish-grey tint in upper 44%)
+      // 3) Smooth cabin glass preservation (never slices white/silver roofs or dark hoods!)
       let glassWeight = 1;
-      if (ny < 0.44 && b > r + 6 && lum < 0.74) {
-        glassWeight = 0.06;
-      }
-
-      // 4) Exclude front grille chrome/mesh slats, vents, headlights & badges:
-      //    Smooth painted body panels have low local luminance variance and are NOT
-      //    interleaved with dark cavity openings on both sides or high-frequency contrast.
-      let grilleWeight = 1;
-      if (ny > 0.34 && ny < 0.84) {
-        let darkNeighbors = 0;
-        let sampleCount = 0;
-        let diffSum = 0;
-
-        for (let dy = -grilleRadius; dy <= grilleRadius; dy += 2) {
-          const sy = y + dy;
-          if (sy < 0 || sy >= height) continue;
-          for (let dx = -grilleRadius; dx <= grilleRadius; dx += 2) {
-            const sx = x + dx;
-            if (sx < 0 || sx >= width) continue;
-            const nIdx = sy * width + sx;
-            const nLum = lumMap[nIdx] ?? -1;
-            if (nLum < 0) continue;
-            sampleCount += 1;
-            if (isDarkCavity[nIdx] === 1) {
-              darkNeighbors += 1;
-            }
-            diffSum += Math.abs(nLum - lum);
+      if (
+        relY >= 0.07 &&
+        relY <= 0.42 &&
+        relX >= 0.14 &&
+        relX <= 0.86
+      ) {
+        if (profile.type === 'white-silver') {
+          if (lum < 0.56) {
+            glassWeight = smoothstep(0.42, 0.58, lum);
+          } else if ((b > r + 6 || g > r + 5) && lum < 0.7 && relY <= 0.38) {
+            glassWeight = 0.06;
           }
-        }
-
-        if (sampleCount > 0) {
-          const darkRatio = darkNeighbors / sampleCount;
-          const avgLocalContrast = diffSum / sampleCount;
-          // Grille mesh / chrome slats sit right next to dark cavities with sharp contrast
-          if (darkRatio >= 0.22 || (darkRatio >= 0.1 && avgLocalContrast >= 0.16)) {
-            grilleWeight = 0;
-          } else if (darkRatio > 0.06 && avgLocalContrast > 0.11) {
-            grilleWeight = 1 - smoothstep(0.06, 0.22, darkRatio);
+        } else if (profile.type === 'chromatic') {
+          // Neutral/dark cabin glass on colored cars stays untouched
+          if (sat < 0.18 && relY >= 0.09 && relY <= 0.39) {
+            glassWeight = smoothstep(0.62, 0.82, lum);
+          }
+        } else {
+          // Smoothly tapered 2D window-zone attenuation on dark-black cars (zero hard borders)
+          const vertBand =
+            smoothstep(0.08, 0.12, relY) * (1 - smoothstep(0.23, 0.29, relY));
+          const horizBand =
+            smoothstep(0.16, 0.24, relX) * (1 - smoothstep(0.76, 0.84, relX));
+          const windowMask = vertBand * horizBand;
+          if (windowMask > 0.01 && lum >= 0.12 && lum <= 0.48 && sat < 0.18) {
+            glassWeight = 1 - windowMask * 0.9;
           }
         }
       }
-      if (grilleWeight <= 0.01) continue;
+      if (glassWeight <= 0.01) continue;
 
-      // 5) Exclude metallic silver alloy wheel rims enclosed by dark rubber tires
-      let wheelWeight = 1;
-      if (y >= wheelBandStartY) {
-        let darkLeft = false;
-        let darkRight = false;
-        let darkTop = false;
-        let darkBottom = false;
-
-        for (let dx = 4; dx <= rimSpanX; dx += 4) {
-          if (!darkLeft && x - dx >= 0 && isDarkCavity[y * width + (x - dx)] === 1) {
-            darkLeft = true;
+      // 4) Protect horizontal chrome grille bars (tight vertical sandwich ONLY inside grille region)
+      let grilleChromeWeight = 1;
+      if (
+        relY >= 0.4 &&
+        relY <= 0.72 &&
+        relX >= 0.26 &&
+        relX <= 0.74 &&
+        lum > 0.55 &&
+        sat < 0.14
+      ) {
+        let darkAbove = false;
+        let darkBelow = false;
+        for (let dy = 1; dy <= 4; dy += 1) {
+          if (
+            !darkAbove &&
+            y - dy >= 0 &&
+            isDarkRubber[(y - dy) * width + x] === 1
+          ) {
+            darkAbove = true;
           }
-          if (!darkRight && x + dx < width && isDarkCavity[y * width + (x + dx)] === 1) {
-            darkRight = true;
+          if (
+            !darkBelow &&
+            y + dy < height &&
+            isDarkRubber[(y + dy) * width + x] === 1
+          ) {
+            darkBelow = true;
           }
         }
-        if (darkLeft && darkRight) {
-          for (let dy = 4; dy <= rimSpanY; dy += 4) {
-            if (!darkTop && y - dy >= 0 && isDarkCavity[(y - dy) * width + x] === 1) {
-              darkTop = true;
-            }
-            if (!darkBottom && y + dy < height && isDarkCavity[(y + dy) * width + x] === 1) {
-              darkBottom = true;
+        if (darkAbove && darkBelow) {
+          grilleChromeWeight = 0.08;
+        }
+      }
+
+      // 5) On dark-black OEM cars, preserve black rubber tires around detected alloy rims
+      let tireWeight = 1;
+      if (
+        profile.type === 'dark-black' &&
+        relY >= 0.52 &&
+        lum < 0.16 &&
+        sat < 0.16
+      ) {
+        if (relY >= 0.88 && lum < 0.13) {
+          tireWeight = 0.08;
+        } else {
+          let nearRim = false;
+          for (
+            let dy = -tireExpandRadius;
+            dy <= tireExpandRadius && !nearRim;
+            dy += tireProbeStep
+          ) {
+            const sy = y + dy;
+            if (sy < rimBandStartY || sy > rimBandEndY) continue;
+            for (
+              let dx = -tireExpandRadius;
+              dx <= tireExpandRadius;
+              dx += tireProbeStep
+            ) {
+              const sx = x + dx;
+              if (sx < minX || sx > maxX) continue;
+              if (
+                dx * dx + dy * dy <= tireExpandRadius * tireExpandRadius &&
+                isRimPixel[sy * width + sx] === 1
+              ) {
+                nearRim = true;
+                break;
+              }
             }
           }
-        }
-        if (darkLeft && darkRight && (darkTop || darkBottom)) {
-          wheelWeight = 0;
+          if (nearRim) {
+            tireWeight = 0.06;
+          }
         }
       }
 
       const paintMask =
-        lumWeight * satWeight * glassWeight * grilleWeight * wheelWeight;
+        alphaWeight *
+        lumWeight *
+        chromaWeight *
+        glassWeight *
+        grilleChromeWeight *
+        tireWeight;
       if (paintMask <= 0.01) continue;
 
-      // Photorealistic OEM metallic clearcoat tone-mapping
-      const normShade = Math.max(0, Math.min(1, (lum - 0.18) / 0.78));
-      const metallicCurve = Math.pow(normShade, targetLum < 0.3 ? 1.25 : 1.08);
-      const baseGain = 0.22 + metallicCurve * 1.18;
+      // 6) Hue-preserving clearcoat tone-mapping (zero asymmetric 255 channel clipping!)
+      const relLum = clamp(
+        (lum - shadeLow) / Math.max(0.05, shadeHigh - shadeLow),
+        0,
+        1,
+      );
+      const tone = Math.pow(
+        relLum,
+        isMatte ? 0.88 : targetLum < 0.25 ? 1.18 : 1.0,
+      );
 
-      let paintedR = tr * baseGain;
-      let paintedG = tg * baseGain;
-      let paintedB = tb * baseGain;
+      let shade: number;
+      if (targetLum > 0.65) {
+        shade = 0.58 + tone * 0.46;
+      } else if (targetLum >= 0.25) {
+        shade = 0.36 + tone * 0.7;
+      } else {
+        shade = 0.18 + tone * 0.86;
+      }
 
-      const specular = isMatte
-        ? smoothstep(0.86, 0.99, lum) * 0.14
-        : Math.pow(smoothstep(0.68, 0.98, lum), 1.6) *
-          (targetLum < 0.3 ? 0.52 : 0.42);
+      let paintedR = tr * shade;
+      let paintedG = tg * shade;
+      let paintedB = tb * shade;
 
-      paintedR = Math.min(255, paintedR + specular * (255 - paintedR));
-      paintedG = Math.min(255, paintedG + specular * (255 - paintedG));
-      paintedB = Math.min(255, paintedB + specular * (255 - paintedB));
+      // Uniform peak scaling prevents channel clipping hue shifts on bright targets
+      const maxPainted = Math.max(paintedR, paintedG, paintedB);
+      if (maxPainted > 255) {
+        const scale = 255 / maxPainted;
+        paintedR *= scale;
+        paintedG *= scale;
+        paintedB *= scale;
+      }
 
-      out[o] = Math.round(r * (1 - paintMask) + paintedR * paintMask);
-      out[o + 1] = Math.round(g * (1 - paintMask) + paintedG * paintMask);
-      out[o + 2] = Math.round(b * (1 - paintMask) + paintedB * paintMask);
+      const spec = isMatte
+        ? smoothstep(0.8, 0.99, relLum) * 0.11
+        : Math.pow(smoothstep(0.72, 0.99, relLum), 1.6) *
+          (targetLum < 0.25 ? 0.36 : 0.26);
+
+      paintedR = paintedR + spec * (255 - paintedR);
+      paintedG = paintedG + spec * (255 - paintedG);
+      paintedB = paintedB + spec * (255 - paintedB);
+
+      out[o] = clamp(Math.round(r * (1 - paintMask) + paintedR * paintMask), 0, 255);
+      out[o + 1] = clamp(
+        Math.round(g * (1 - paintMask) + paintedG * paintMask),
+        0,
+        255,
+      );
+      out[o + 2] = clamp(
+        Math.round(b * (1 - paintMask) + paintedB * paintMask),
+        0,
+        255,
+      );
     }
   }
 
@@ -209,6 +591,52 @@ export function applyBodyPaintRecolor(
 
 export function getCachedRecoloredUrl(cacheKey: string): string | undefined {
   return recolorCache.get(cacheKey);
+}
+
+/**
+ * Checks whether an image requires body-paint recoloring for the requested
+ * color preset (always true for non-atlas-white, and ALSO true for atlas-white
+ * when the OEM vehicle base paint is dark/black or chromatic!).
+ */
+export function needsBodyPaintRecolorForImage(
+  img: HTMLImageElement,
+  colorId: string,
+): boolean {
+  if (colorId !== 'atlas-white') {
+    return true;
+  }
+  const srcKey = img.currentSrc || img.src;
+  const cachedProfile = srcKey ? profileUrlCache.get(srcKey) : undefined;
+  if (cachedProfile) {
+    return cachedProfile.type !== 'white-silver';
+  }
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  if (w === 0 || h === 0 || typeof document === 'undefined') {
+    return false;
+  }
+  try {
+    const sampleW = Math.min(240, w);
+    const sampleH = Math.max(1, Math.round((h / w) * sampleW));
+    const canvas = document.createElement('canvas');
+    canvas.width = sampleW;
+    canvas.height = sampleH;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return false;
+    ctx.drawImage(img, 0, 0, sampleW, sampleH);
+    const data = ctx.getImageData(0, 0, sampleW, sampleH).data;
+    const profile = detectBasePaintProfile(data, sampleW, sampleH);
+    if (srcKey) {
+      if (profileUrlCache.size >= MAX_CACHE_ENTRIES) {
+        const first = profileUrlCache.keys().next().value;
+        if (first) profileUrlCache.delete(first);
+      }
+      profileUrlCache.set(srcKey, profile);
+    }
+    return profile.type !== 'white-silver';
+  } catch {
+    return false;
+  }
 }
 
 export function recolorCarImageToDataUrl(
@@ -238,8 +666,20 @@ export function recolorCarImageToDataUrl(
 
   ctx.drawImage(img, 0, 0, w, h);
   const imageData = ctx.getImageData(0, 0, w, h);
+  const profile = detectBasePaintProfile(imageData.data, w, h);
+
+  const srcKey = img.currentSrc || img.src;
+  if (srcKey) {
+    if (profileUrlCache.size >= MAX_CACHE_ENTRIES) {
+      const first = profileUrlCache.keys().next().value;
+      if (first) profileUrlCache.delete(first);
+    }
+    profileUrlCache.set(srcKey, profile);
+  }
+
   const recolored = applyBodyPaintRecolor(imageData.data, w, h, targetHex, {
     isMatte,
+    baseProfile: profile,
   });
   imageData.data.set(recolored);
   ctx.putImageData(imageData, 0, 0);

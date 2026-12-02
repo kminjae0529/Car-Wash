@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ArrowUpRight, BookOpen, Star, Trophy } from 'lucide-react';
+import { ProductImage } from '@/components/features/ProductImage';
 import { ResearchSourceList } from '@/components/features/ResearchSourceList';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
@@ -112,7 +113,7 @@ export function PopularityRankingSection({
               <li key={`${rankings.vehicle.id}-${entry.product.id}`}>
                 <Card as="article" highlighted={isActive} className="space-y-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-start gap-3">
+                    <div className="flex min-w-0 flex-1 items-start gap-3">
                       <span
                         className={cn(
                           'inline-flex h-10 min-w-12 shrink-0 items-center justify-center gap-1 rounded-xl px-2.5 text-sm font-extrabold',
@@ -129,7 +130,15 @@ export function PopularityRankingSection({
                         <span>{entry.displayRank}위</span>
                       </span>
 
-                      <div className="min-w-0">
+                      <ProductImage
+                        src={entry.product.imageUrl}
+                        alt={`${entry.product.brand} ${entry.product.nameKo} 제품 사진`}
+                        category={entry.product.category}
+                        className="h-20 w-20 shrink-0 sm:h-24 sm:w-24"
+                        sizes="96px"
+                      />
+
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge variant="info">
                             {entry.product.categoryLabelKo}

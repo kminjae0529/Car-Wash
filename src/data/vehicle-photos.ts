@@ -9,10 +9,47 @@ export interface TurntableFrame {
   isCutout: boolean;
 }
 
+export interface TurntableCalibration {
+  zeroDegreeFrameIndex: number;
+  spinDirection: 1 | -1;
+  defaultFrameIndex: number;
+}
+
 export interface VehicleTurntableData {
   mode: 'vr360' | 'studio3d';
   frames: TurntableFrame[];
   defaultFrameIndex: number;
+  calibration?: TurntableCalibration;
+}
+
+const TARGET_DEGREE_BY_ANGLE: Record<CarAngleId, number> = {
+  front: 0,
+  right: 90,
+  rear: 180,
+  left: 270,
+};
+
+function normalizeDegree(deg: number): number {
+  const rounded = Math.round(((deg % 360) + 360) % 360);
+  return rounded === 360 ? 0 : rounded;
+}
+
+function angularDistanceDeg(a: number, b: number): number {
+  const diff = Math.abs(normalizeDegree(a) - normalizeDegree(b));
+  return Math.min(diff, 360 - diff);
+}
+
+function computeCalibratedDegree(
+  index: number,
+  totalFrames: number,
+  calibration: Pick<TurntableCalibration, 'zeroDegreeFrameIndex' | 'spinDirection'>,
+): number {
+  const stepDeg = 360 / Math.max(1, totalFrames);
+  const raw =
+    (index - calibration.zeroDegreeFrameIndex) *
+    calibration.spinDirection *
+    stepDeg;
+  return normalizeDegree(raw);
 }
 
 function getAngleGroupForDegree(deg: number): CarAngleId {
@@ -67,7 +104,7 @@ const KIA_VR18_IDS = new Set([
   'kia-ev9',
 ]);
 
-// KGM (6), Mercedes-Benz (1), Naver 360 VR (Stinger, Mohave): 18-frame official 360° VR PNGs
+// KGM (7), Mercedes-Benz (1), Naver 360 VR (Stinger, Mohave, G90, QM6, Ioniq 5 N, K9): 18-frame official 360° VR PNGs
 const STANDARD_VR18_IDS = new Set([
   'kgm-torres',
   'kgm-torres-evx',
@@ -75,21 +112,39 @@ const STANDARD_VR18_IDS = new Set([
   'kgm-actyon',
   'kgm-musso',
   'kgm-musso-ev',
+  'kgm-rexton',
   'benz-e-class',
   'kia-stinger',
   'kia-mohave',
+  'kia-k9',
+  'genesis-g90',
+  'renault-qm6',
+  'hyundai-ioniq-5-n',
 ]);
 
 // Vehicles with Naver Car official transparent PNGs
 const NAVER_STUDIO_MAP: Readonly<Record<string, string>> = {
   'renault-grand-koleos': '/cars/naver/renault-grand-koleos-2025.png',
-  'renault-qm6': '/cars/naver/renault-qm6-2025.png',
   'renault-arkana': '/cars/naver/renault-arkana-2025.png',
   'renault-sm6': '/cars/naver/renault-sm6-2024.png',
+  'renault-sm5': '/cars/naver/renault-sm5.png',
   'chevrolet-trax': '/cars/naver/chevrolet-trax-2025.png',
   'chevrolet-trailblazer': '/cars/naver/chevrolet-trailblazer-2025.png',
+  'chevrolet-spark': '/cars/naver/chevrolet-spark.png',
   'genesis-g70': '/cars/naver/genesis-g70-2025.png',
-  'genesis-g90': '/cars/naver/genesis-g90-2025.png',
+  'hyundai-nexo': '/cars/naver/hyundai-nexo-2027.png',
+  'hyundai-genesis-coupe': '/cars/naver/hyundai-genesis-coupe.png',
+  'hyundai-i30': '/cars/naver/hyundai-i30.png',
+  'kia-tasman': '/cars/naver/kia-tasman-2026.png',
+  'volvo-xc60': '/cars/naver/volvo-xc60-2026.png',
+  'volvo-xc90': '/cars/naver/volvo-xc90-2027.png',
+  'bmw-x3': '/cars/naver/bmw-x3.png',
+  'bmw-x5': '/cars/naver/bmw-x5-2027.png',
+  'bmw-m3': '/cars/naver/bmw-m3.png',
+  'benz-glc': '/cars/naver/benz-glc-2027.png',
+  'benz-cls': '/cars/naver/benz-cls.png',
+  'audi-q5': '/cars/naver/audi-q5-2026.png',
+  'tesla-model-s': '/cars/naver/tesla-model-s-2025.png',
 };
 
 // Vehicles with single clean uniform white-studio cutout (where OEM site has no public 360° VR)
@@ -99,11 +154,12 @@ const SINGLE_STUDIO_IDS = new Set([
   'kia-k3',
   'hyundai-veloster-n',
   'kgm-korando',
-  'kgm-rexton',
   'genesis-g80',
   'genesis-gv70',
   'genesis-gv80',
   'genesis-gv60',
+  'chevrolet-malibu',
+  'chevrolet-camaro',
   'tesla-model-y',
   'tesla-model-3',
   'bmw-5-series',
@@ -115,26 +171,129 @@ const SINGLE_STUDIO_IDS = new Set([
   'porsche-taycan',
 ]);
 
+const HYUNDAI_DEFAULT_CALIBRATION: TurntableCalibration = {
+  zeroDegreeFrameIndex: 18,
+  spinDirection: -1,
+  defaultFrameIndex: 0,
+};
+
+const HYUNDAI_CALIBRATION_OVERRIDES: Readonly<Record<string, TurntableCalibration>> = {
+  'hyundai-tucson': {
+    zeroDegreeFrameIndex: 19,
+    spinDirection: -1,
+    defaultFrameIndex: 0,
+  },
+  'hyundai-ioniq-6': {
+    zeroDegreeFrameIndex: 18.7,
+    spinDirection: -1,
+    defaultFrameIndex: 0,
+  },
+};
+
+const KIA_VR18_CALIBRATION: TurntableCalibration = {
+  zeroDegreeFrameIndex: 13.5,
+  spinDirection: -1,
+  defaultFrameIndex: 13,
+};
+
+const STANDARD_VR18_CALIBRATION_MAP: Readonly<Record<string, TurntableCalibration>> = {
+  'kgm-torres': { zeroDegreeFrameIndex: 2, spinDirection: 1, defaultFrameIndex: 0 },
+  'kgm-torres-evx': { zeroDegreeFrameIndex: 2, spinDirection: 1, defaultFrameIndex: 0 },
+  'kgm-actyon': { zeroDegreeFrameIndex: 2, spinDirection: 1, defaultFrameIndex: 0 },
+  'kgm-musso-ev': { zeroDegreeFrameIndex: 2, spinDirection: 1, defaultFrameIndex: 0 },
+  'kgm-tivoli': { zeroDegreeFrameIndex: 1.5, spinDirection: 1, defaultFrameIndex: 0 },
+  'kgm-musso': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
+  'benz-e-class': { zeroDegreeFrameIndex: 0, spinDirection: 1, defaultFrameIndex: 2 },
+  'kia-stinger': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
+  'kia-mohave': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
+  'kia-k9': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
+  'genesis-g90': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
+  'renault-qm6': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
+  'hyundai-ioniq-5-n': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
+  'kgm-rexton': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
+};
+
+const SINGLE_STUDIO_DEGREE_OVERRIDES: Readonly<Record<string, number>> = {
+  'tesla-model-3': 320,
+  'bmw-5-series': 60,
+  'audi-a6': 40,
+  'genesis-gv80': 55,
+};
+
+export function getTurntableCalibration(
+  vehicleId: string,
+): TurntableCalibration | null {
+  if (HYUNDAI_VR20_IDS.has(vehicleId)) {
+    return (
+      HYUNDAI_CALIBRATION_OVERRIDES[vehicleId] ?? HYUNDAI_DEFAULT_CALIBRATION
+    );
+  }
+  if (KIA_VR18_IDS.has(vehicleId)) {
+    return KIA_VR18_CALIBRATION;
+  }
+  if (STANDARD_VR18_IDS.has(vehicleId)) {
+    return (
+      STANDARD_VR18_CALIBRATION_MAP[vehicleId] ?? {
+        zeroDegreeFrameIndex: 0,
+        spinDirection: 1,
+        defaultFrameIndex: 0,
+      }
+    );
+  }
+  return null;
+}
+
+export function findNearestFrameIndexForDegree(
+  frames: readonly TurntableFrame[],
+  targetDegree: number,
+): number {
+  if (frames.length <= 1) return 0;
+  let bestIdx = 0;
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const frame of frames) {
+    const dist = angularDistanceDeg(frame.degree, targetDegree);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestIdx = frame.index;
+    }
+  }
+  return bestIdx;
+}
+
+export function findFrameIndexForAngle(
+  frames: readonly TurntableFrame[],
+  angle: CarAngleId,
+): number {
+  return findNearestFrameIndexForDegree(frames, TARGET_DEGREE_BY_ANGLE[angle]);
+}
+
 export function angleIdToFrameIndex(
   angle: CarAngleId,
   totalFrames: number,
+  vehicleId?: string,
 ): number {
   if (totalFrames <= 1) return 0;
+  if (vehicleId) {
+    const data = getVehicleTurntableData(vehicleId);
+    if (data.frames.length > 0) {
+      return findFrameIndexForAngle(data.frames, angle);
+    }
+  }
   if (totalFrames === 20) {
-    // Hyundai VR20: 0=0° front, 2=36° front-quarter, 5=90° right, 10=180° rear, 15=270° left
+    // Default Hyundai VR20 calibrated indices: 18=0° front, 13=90° right, 8=180° rear, 3=270° left
     switch (angle) {
       case 'front':
-        return 2;
+        return 18;
       case 'right':
-        return 5;
+        return 13;
       case 'rear':
-        return 10;
+        return 8;
       case 'left':
-        return 15;
+        return 3;
     }
   }
   if (totalFrames === 18) {
-    // Kia VR18 sequence starts at driver-side (idx 0): 13=front, 9=right, 4=rear, 0=left
+    // Default Kia VR18 calibrated indices: 13=10° front, 9=90° right, 4=190° rear, 0=270° left
     switch (angle) {
       case 'front':
         return 13;
@@ -161,8 +320,10 @@ export function angleIdToFrameIndex(
 
 export function getVehicleTurntableData(vehicleId: string): VehicleTurntableData {
   if (HYUNDAI_VR20_IDS.has(vehicleId)) {
+    const calibration =
+      HYUNDAI_CALIBRATION_OVERRIDES[vehicleId] ?? HYUNDAI_DEFAULT_CALIBRATION;
     const frames: TurntableFrame[] = Array.from({ length: 20 }, (_, idx) => {
-      const deg = idx * 18;
+      const deg = computeCalibratedDegree(idx, 20, calibration);
       return {
         index: idx,
         degree: deg,
@@ -175,14 +336,15 @@ export function getVehicleTurntableData(vehicleId: string): VehicleTurntableData
     return {
       mode: 'vr360',
       frames,
-      defaultFrameIndex: 2,
+      defaultFrameIndex: calibration.defaultFrameIndex,
+      calibration,
     };
   }
 
   if (KIA_VR18_IDS.has(vehicleId)) {
+    const calibration = KIA_VR18_CALIBRATION;
     const frames: TurntableFrame[] = Array.from({ length: 18 }, (_, idx) => {
-      // Shift degree label so idx 13 (front) = 0°
-      const deg = (((idx - 13) * 20) % 360 + 360) % 360;
+      const deg = computeCalibratedDegree(idx, 18, calibration);
       return {
         index: idx,
         degree: deg,
@@ -195,13 +357,20 @@ export function getVehicleTurntableData(vehicleId: string): VehicleTurntableData
     return {
       mode: 'vr360',
       frames,
-      defaultFrameIndex: 13,
+      defaultFrameIndex: calibration.defaultFrameIndex,
+      calibration,
     };
   }
 
   if (STANDARD_VR18_IDS.has(vehicleId)) {
+    const calibration =
+      STANDARD_VR18_CALIBRATION_MAP[vehicleId] ?? {
+        zeroDegreeFrameIndex: 0,
+        spinDirection: 1 as const,
+        defaultFrameIndex: 0,
+      };
     const frames: TurntableFrame[] = Array.from({ length: 18 }, (_, idx) => {
-      const deg = (idx * 20) % 360;
+      const deg = computeCalibratedDegree(idx, 18, calibration);
       return {
         index: idx,
         degree: deg,
@@ -214,7 +383,8 @@ export function getVehicleTurntableData(vehicleId: string): VehicleTurntableData
     return {
       mode: 'vr360',
       frames,
-      defaultFrameIndex: vehicleId === 'benz-e-class' ? 2 : 0,
+      defaultFrameIndex: calibration.defaultFrameIndex,
+      calibration,
     };
   }
 
@@ -225,7 +395,7 @@ export function getVehicleTurntableData(vehicleId: string): VehicleTurntableData
       frames: [
         {
           index: 0,
-          degree: 45,
+          degree: 320,
           labelKo: '네이버 공식 스튜디오 뷰',
           angleGroup: 'front',
           src: naverSrc,
@@ -238,14 +408,15 @@ export function getVehicleTurntableData(vehicleId: string): VehicleTurntableData
 
   if (SINGLE_STUDIO_IDS.has(vehicleId)) {
     const src = `/cars/${vehicleId}/studio_framed.png`;
+    const deg = SINGLE_STUDIO_DEGREE_OVERRIDES[vehicleId] ?? 45;
     return {
       mode: 'studio3d',
       frames: [
         {
           index: 0,
-          degree: 45,
+          degree: deg,
           labelKo: '공식 스튜디오 뷰',
-          angleGroup: 'front',
+          angleGroup: getAngleGroupForDegree(deg),
           src,
           isCutout: true,
         },

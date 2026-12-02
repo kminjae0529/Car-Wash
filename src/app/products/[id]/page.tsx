@@ -12,6 +12,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { DilutionCalculator } from '@/components/features/DilutionCalculator';
+import { ProductImage } from '@/components/features/ProductImage';
 import { ResearchSourceList } from '@/components/features/ResearchSourceList';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
@@ -74,28 +75,48 @@ export default async function ProductDetailPage({
       </div>
 
       <Card as="section" className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="info">{product.categoryLabelKo}</Badge>
-          <Badge variant="neutral">pH {product.phLevel}</Badge>
-          <Badge variant="accent">
-            세차 순서 #{product.usageSummary.sequenceOrder} (
-            {product.usageSummary.washStage})
-          </Badge>
-          <Badge variant="neutral">
-            <Clock className="h-3.5 w-3.5" aria-hidden="true" />약{' '}
-            {product.usageDetail.estimatedMinutes}분 ·{' '}
-            {product.usageDetail.difficulty}
-          </Badge>
-        </div>
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+          <ProductImage
+            src={product.imageUrl}
+            alt={`${product.brand} ${product.nameKo} 제품 사진`}
+            category={product.category}
+            className="h-48 w-full shrink-0 sm:h-48 sm:w-48"
+            sizes="(max-width: 640px) 100vw, 192px"
+            priority
+          />
 
-        <div className="min-w-0">
-          <p className="text-sm font-bold text-slate-600">{product.brand}</p>
-          <h1 className="mt-1 break-words text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
-            {product.nameKo}
-          </h1>
-          <p className="mt-1 break-words text-sm font-medium text-slate-600">
-            {product.name} · 참고 가격대 {product.priceRangeKrw}
-          </p>
+          <div className="min-w-0 flex-1 space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="info">{product.categoryLabelKo}</Badge>
+              <Badge variant="neutral">pH {product.phLevel}</Badge>
+              <Badge variant="accent">
+                세차 순서 #{product.usageSummary.sequenceOrder} (
+                {product.usageSummary.washStage})
+              </Badge>
+              <Badge variant="neutral">
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />약{' '}
+                {product.usageDetail.estimatedMinutes}분 ·{' '}
+                {product.usageDetail.difficulty}
+              </Badge>
+            </div>
+
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-slate-600">{product.brand}</p>
+              <h1 className="mt-1 break-words text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+                {product.nameKo}
+              </h1>
+              <p className="mt-1 break-words text-sm font-medium text-slate-600">
+                {product.name} · 참고 가격대 {product.priceRangeKrw}
+              </p>
+            </div>
+
+            {product.paintMatchReason ? (
+              <p className="rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-sky-950 break-words sm:text-sm">
+                <span className="font-bold">도장면 맞춤 추천 포인트: </span>
+                {product.paintMatchReason}
+              </p>
+            ) : null}
+          </div>
         </div>
 
         <div className="grid gap-4 border-t border-slate-200 pt-4 sm:grid-cols-2">
