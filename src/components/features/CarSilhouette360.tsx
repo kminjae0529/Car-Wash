@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, MoveHorizontal, RotateCw } from 'lucide-react';
+import { CarWashEffectCanvas } from '@/components/features/CarWashEffectCanvas';
 import {
   angleIdToFrameIndex,
   findFrameIndexForAngle,
@@ -1053,7 +1054,7 @@ export function CarSilhouette360({
         </div>
       )}
 
-      {/* Automatic Car Wash Waterfall, Foam & Shine Reveal Overlay */}
+      {/* Organic Waterfall, Snow-Foam Bubbles, Splash Droplets & Diamond Sparkle Canvas */}
       {isWashing && !compact ? (
         <div
           key={`carwash-overlay-${washSequenceId}`}
@@ -1061,35 +1062,10 @@ export function CarSilhouette360({
           data-testid="car-wash-animation-overlay"
           className="pointer-events-none absolute inset-0 z-35 overflow-hidden rounded-2xl"
         >
-          {/* High-pressure water curtain pouring from top to bottom */}
-          <div className="animate-carwash-curtain absolute inset-0 bg-gradient-to-b from-sky-300/35 via-cyan-200/25 to-white/10" />
+          <CarWashEffectCanvas sequenceId={washSequenceId} durationMs={2500} />
 
-          {/* Sweeping Automatic Car Wash Nozzle Gantry Bar + Snow Foam Edge */}
-          <div className="animate-carwash-gantry absolute inset-x-0 z-20">
-            {/* Upper water spray mist trailing above the nozzle */}
-            <div className="h-14 w-full bg-gradient-to-b from-transparent via-sky-200/35 to-sky-300/65" />
-            {/* Metallic wash gantry nozzle bar */}
-            <div className="relative flex h-2.5 w-full items-center justify-around bg-gradient-to-r from-slate-600 via-sky-300 to-slate-600 shadow-[0_2px_14px_rgba(14,165,233,0.7)]">
-              {Array.from({ length: 9 }).map((_, idx) => (
-                <span
-                  key={idx}
-                  className="h-2 w-2 rounded-full bg-white shadow-[0_0_8px_#38bdf8]"
-                />
-              ))}
-            </div>
-            {/* Foamy rinse wave right beneath the water jet */}
-            <div className="h-7 w-full bg-gradient-to-b from-white/95 via-sky-100/75 to-transparent blur-[1px]" />
-          </div>
-
-          {/* Post-wash clean clearcoat diagonal shine sweep */}
-          <div className="animate-carwash-shine absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/80 to-transparent opacity-0" />
-
-          {/* Live wash status pill */}
-          <div className="absolute right-3 bottom-12 z-30">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-600/95 px-3 py-1 text-xs font-extrabold text-white shadow-lg backdrop-blur-xs">
-              💧 자동세차 고압수 헹굼 중...
-            </span>
-          </div>
+          {/* Post-rinse diagonal clearcoat gloss sweep */}
+          <div className="animate-carwash-shine absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/75 to-transparent opacity-0" />
         </div>
       ) : null}
 

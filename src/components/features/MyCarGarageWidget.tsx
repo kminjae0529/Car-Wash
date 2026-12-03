@@ -264,7 +264,7 @@ export function MyCarGarageWidget({
     washTimerRef.current = window.setTimeout(() => {
       setIsWashing(false);
       washTimerRef.current = null;
-    }, 2450);
+    }, 2550);
 
     updateGarage((prev) => ({
       ...prev,
