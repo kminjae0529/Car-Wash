@@ -104,7 +104,7 @@ const KIA_VR18_IDS = new Set([
   'kia-ev9',
 ]);
 
-// KGM (7), Mercedes-Benz (1), Genesis (6), Naver 360 VR (Stinger, Mohave, K9, QM6, Ioniq 5 N): 18-frame official 360° VR PNGs
+// KGM (7), Mercedes-Benz (1), Genesis (6), Naver 360 VR (Stinger, Mohave, K9, EV4, QM6, Ioniq 5 N, Audi A4/A7): 18-frame official 360° VR PNGs
 const STANDARD_VR18_IDS = new Set([
   'kgm-torres',
   'kgm-torres-evx',
@@ -117,6 +117,7 @@ const STANDARD_VR18_IDS = new Set([
   'kia-stinger',
   'kia-mohave',
   'kia-k9',
+  'kia-ev4',
   'genesis-g70',
   'genesis-g80',
   'genesis-g90',
@@ -125,6 +126,8 @@ const STANDARD_VR18_IDS = new Set([
   'genesis-gv80',
   'renault-qm6',
   'hyundai-ioniq-5-n',
+  'audi-a4',
+  'audi-a7',
 ]);
 
 // Vehicles with Naver Car official transparent PNGs
@@ -136,19 +139,52 @@ const NAVER_STUDIO_MAP: Readonly<Record<string, string>> = {
   'chevrolet-trax': '/cars/naver/chevrolet-trax-2025.png',
   'chevrolet-trailblazer': '/cars/naver/chevrolet-trailblazer-2025.png',
   'chevrolet-spark': '/cars/naver/chevrolet-spark.png',
+  'chevrolet-colorado': '/cars/naver/chevrolet-colorado.png',
+  'chevrolet-traverse': '/cars/naver/chevrolet-traverse.png',
+  'chevrolet-tahoe': '/cars/naver/chevrolet-tahoe.png',
   'hyundai-nexo': '/cars/naver/hyundai-nexo-2027.png',
   'hyundai-genesis-coupe': '/cars/naver/hyundai-genesis-coupe.png',
   'hyundai-i30': '/cars/naver/hyundai-i30.png',
+  'hyundai-porter2': '/cars/naver/hyundai-porter2.png',
   'kia-tasman': '/cars/naver/kia-tasman-2026.png',
+  'genesis-gv80-coupe': '/cars/naver/genesis-gv80-coupe.png',
   'volvo-xc60': '/cars/naver/volvo-xc60-2026.png',
   'volvo-xc90': '/cars/naver/volvo-xc90-2027.png',
+  'volvo-xc40': '/cars/naver/volvo-xc40.png',
+  'volvo-ex30': '/cars/naver/volvo-ex30.png',
+  'volvo-s60': '/cars/naver/volvo-s60.png',
+  'volvo-s90': '/cars/naver/volvo-s90.png',
+  'volvo-v60': '/cars/naver/volvo-v60.png',
+  'bmw-7-series': '/cars/naver/bmw-7-series.png',
+  'bmw-4-series': '/cars/naver/bmw-4-series.png',
+  'bmw-x1': '/cars/naver/bmw-x1.png',
   'bmw-x3': '/cars/naver/bmw-x3.png',
   'bmw-x5': '/cars/naver/bmw-x5-2027.png',
+  'bmw-x6': '/cars/naver/bmw-x6.png',
+  'bmw-x7': '/cars/naver/bmw-x7.png',
+  'bmw-i5': '/cars/naver/bmw-i5.png',
   'bmw-m3': '/cars/naver/bmw-m3.png',
+  'benz-a-class': '/cars/naver/benz-a-class.png',
+  'benz-cla': '/cars/naver/benz-cla.png',
   'benz-glc': '/cars/naver/benz-glc-2027.png',
+  'benz-gle': '/cars/naver/benz-gle.png',
+  'benz-gls': '/cars/naver/benz-gls.png',
+  'benz-g-class': '/cars/naver/benz-g-class.png',
+  'benz-eqe': '/cars/naver/benz-eqe.png',
   'benz-cls': '/cars/naver/benz-cls.png',
+  'audi-a8': '/cars/naver/audi-a8.png',
+  'audi-q3': '/cars/naver/audi-q3.png',
+  'audi-q4-etron': '/cars/naver/audi-q4-etron.png',
   'audi-q5': '/cars/naver/audi-q5-2026.png',
+  'audi-q7': '/cars/naver/audi-q7.png',
+  'audi-q8': '/cars/naver/audi-q8.png',
+  'porsche-911': '/cars/naver/porsche-911.png',
+  'porsche-panamera': '/cars/naver/porsche-panamera.png',
+  'porsche-macan': '/cars/naver/porsche-macan.png',
+  'porsche-718': '/cars/naver/porsche-718.png',
   'tesla-model-s': '/cars/naver/tesla-model-s-2025.png',
+  'tesla-model-x': '/cars/naver/tesla-model-x.png',
+  'tesla-cybertruck': '/cars/naver/tesla-cybertruck.png',
 };
 
 // Vehicles with single clean uniform white-studio cutout (where OEM site has no public 360° VR)
@@ -207,6 +243,7 @@ const STANDARD_VR18_CALIBRATION_MAP: Readonly<Record<string, TurntableCalibratio
   'kia-stinger': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
   'kia-mohave': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
   'kia-k9': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
+  'kia-ev4': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
   'genesis-g70': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
   'genesis-g80': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
   'genesis-g90': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
@@ -216,6 +253,8 @@ const STANDARD_VR18_CALIBRATION_MAP: Readonly<Record<string, TurntableCalibratio
   'renault-qm6': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
   'hyundai-ioniq-5-n': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
   'kgm-rexton': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
+  'audi-a4': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
+  'audi-a7': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
 };
 
 const SINGLE_STUDIO_DEGREE_OVERRIDES: Readonly<Record<string, number>> = {

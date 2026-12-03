@@ -27,12 +27,12 @@ const ProductDetailSuccessSchema = createApiSuccessSchema(
 const RankingSuccessSchema = createApiSuccessSchema(VehicleRankingResultSchema);
 
 describe('API route handlers', () => {
-  it('GET /api/catalog returns 200 with 79 vehicles and 8 materials', async () => {
+  it('GET /api/catalog returns 200 with 115 vehicles and 8 materials', async () => {
     const res = await getCatalogRoute();
     expect(res.status).toBe(200);
     const body: unknown = await res.json();
     const parsed = CatalogSuccessSchema.parse(body);
-    expect(parsed.data.vehicles).toHaveLength(79);
+    expect(parsed.data.vehicles).toHaveLength(115);
     expect(parsed.data.materials).toHaveLength(8);
   });
 

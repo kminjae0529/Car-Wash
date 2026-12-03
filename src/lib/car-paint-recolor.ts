@@ -205,7 +205,7 @@ export function detectBasePaintProfile(
   let type: BasePaintType = 'white-silver';
   if (dominantHueDeg !== null) {
     type = 'chromatic';
-  } else if (p75BodyLum < 0.36) {
+  } else if (p75BodyLum < 0.42 || medianBodyLum < 0.32) {
     type = 'dark-black';
   }
 
@@ -484,12 +484,12 @@ export function applyBodyPaintRecolor(
       let tireWeight = 1;
       if (
         profile.type === 'dark-black' &&
-        relY >= 0.52 &&
-        lum < 0.16 &&
-        sat < 0.16
+        relY >= 0.5 &&
+        lum < 0.24 &&
+        sat < 0.18
       ) {
-        if (relY >= 0.88 && lum < 0.13) {
-          tireWeight = 0.08;
+        if (relY >= 0.84 && lum < 0.2) {
+          tireWeight = 0.04;
         } else {
           let nearRim = false;
           for (
@@ -516,7 +516,7 @@ export function applyBodyPaintRecolor(
             }
           }
           if (nearRim) {
-            tireWeight = 0.06;
+            tireWeight = 0.04;
           }
         }
       }

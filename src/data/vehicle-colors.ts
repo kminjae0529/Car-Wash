@@ -171,8 +171,9 @@ const VEHICLE_OEM_COLORS: Readonly<Record<string, readonly CarColorPreset[]>> = 
   'hyundai-veloster-n': [C.perfBlue, C.atlasWhite, C.abyssBlack, C.ultimateRed, C.nocturneGreyMatte],
   'hyundai-genesis-coupe': [C.atlasWhite, C.abyssBlack, C.ultimateRed, C.dynamicYellow, C.lucidBlue],
   'hyundai-i30': [C.atlasWhite, C.abyssBlack, C.ultimateRed, C.lucidBlue, C.curatedSilver],
+  'hyundai-porter2': [C.creamyWhite, C.curatedSilver, C.denimBlue],
 
-  // 기아 (18)
+  // 기아 (19)
   'kia-morning': [C.snowWhite, C.auroraBlack, C.milkyBeige, C.aquaMint, C.steelGrey, C.aventurineGreen],
   'kia-ray': [C.snowWhite, C.auroraBlack, C.milkyBeige, C.aquaMint, C.steelGrey],
   'kia-k5': [C.snowWhite, C.auroraBlack, C.interstellarGrey, C.wolfGrey, C.yachtBlue, C.runwayRed],
@@ -184,6 +185,7 @@ const VEHICLE_OEM_COLORS: Readonly<Record<string, readonly CarColorPreset[]>> = 
   'kia-sorento-mq4': [C.snowWhite, C.auroraBlack, C.interstellarGrey, C.gravityBlue, C.volcanicSand, C.cityscapeGreen],
   'kia-carnival-ka4': [C.snowWhite, C.auroraBlack, C.pantheraMetal, C.ivorySilverMatte, C.gravityBlue],
   'kia-ev3': [C.snowWhite, C.auroraBlack, C.ivorySilverMatte, C.aventurineGreen, C.steelGrey],
+  'kia-ev4': [C.snowWhite, C.auroraBlack, C.ivorySilverMatte, C.wolfGrey, C.yachtBlue, C.aventurineGreen],
   'kia-ev6': [C.snowWhite, C.auroraBlack, C.moonscapeMatte, C.runwayRed, C.yachtBlue, C.wolfGrey],
   'kia-ev9': [C.snowWhite, C.auroraBlack, C.ivorySilverMatte, C.pantheraMetal, C.gravityBlue, C.aventurineGreen],
   'kia-tasman': [C.snowWhite, C.auroraBlack, C.tanBeige, C.interstellarGrey, C.cityscapeGreen, C.runwayRed],
@@ -192,13 +194,14 @@ const VEHICLE_OEM_COLORS: Readonly<Record<string, readonly CarColorPreset[]>> = 
   'kia-k7': [C.snowWhite, C.auroraBlack, C.steelGrey, C.gravityBlue, C.pantheraMetal],
   'kia-k3': [C.snowWhite, C.auroraBlack, C.steelGrey, C.runwayRed, C.gravityBlue],
 
-  // 제네시스 (6) — 360° VR 원본이 비크 블랙이므로 기본 색상을 비크 블랙으로 매칭
+  // 제네시스 (7) — 360° VR 원본이 비크 블랙이므로 기본 색상을 비크 블랙으로 매칭
   'genesis-g70': [C.vikBlack, C.uyuniWhite, C.makaluGrey, C.tasmanBlue, C.maunaRed, C.savileSilver],
   'genesis-g80': [C.vikBlack, C.uyuniWhite, C.makaluGrey, C.makaluGreyMatte, C.savileSilver, C.tasmanBlue, C.storrGreen],
   'genesis-g90': [C.vikBlack, C.uyuniWhite, C.makaluGrey, C.savileSilver, C.tasmanBlue, C.storrGreen],
   'genesis-gv60': [C.vikBlack, C.uyuniWhite, C.hanaumaMint, C.savileSilver, C.makaluGreyMatte, C.maunaRed],
   'genesis-gv70': [C.vikBlack, C.uyuniWhite, C.makaluGrey, C.makaluGreyMatte, C.savileSilver, C.storrGreen, C.maunaRed],
   'genesis-gv80': [C.vikBlack, C.uyuniWhite, C.makaluGrey, C.makaluGreyMatte, C.storrGreen, C.savileSilver, C.tasmanBlue],
+  'genesis-gv80-coupe': [C.uyuniWhite, C.vikBlack, C.makaluGreyMatte, C.tasmanBlue, C.maunaRed, C.storrGreen],
 
   // 쌍용 (KGM) (8)
   'kgm-torres': [C.grandWhite, C.spaceBlack, C.ironMetal, C.forestGreen, C.dandyBlue, C.latteGreige],
@@ -217,41 +220,74 @@ const VEHICLE_OEM_COLORS: Readonly<Record<string, readonly CarColorPreset[]>> = 
   'renault-sm6': [C.cloudPearl, C.metallicBlack, C.urbanGrey, C.waveBlue],
   'renault-sm5': [C.cloudPearl, C.metallicBlack, C.urbanGrey],
 
-  // 쉐보레 (5)
+  // 쉐보레 (8)
   'chevrolet-trax': [C.pureWhite, C.modernBlack, C.sterlingGrey, C.pistachioKhaki, C.milanoRed],
   'chevrolet-trailblazer': [C.pureWhite, C.modernBlack, C.sterlingGrey, C.pistachioKhaki, C.riversideBlue],
+  'chevrolet-colorado': [C.pureWhite, C.modernBlack, C.sterlingGrey, C.milanoRed, C.riversideBlue],
+  'chevrolet-traverse': [C.pureWhite, C.modernBlack, C.sterlingGrey, C.milanoRed],
+  'chevrolet-tahoe': [C.pureWhite, C.modernBlack, C.sterlingGrey],
   'chevrolet-malibu': [C.pureWhite, C.modernBlack, C.sterlingGrey, C.riversideBlue],
   'chevrolet-spark': [C.pureWhite, C.modernBlack, C.milanoRed, C.riversideBlue, C.pistachioKhaki],
   'chevrolet-camaro': [C.pureWhite, C.modernBlack, C.milanoRed, C.riversideBlue, C.shockYellow],
 
-  // 메르세데스-벤츠 (5)
+  // 메르세데스-벤츠 (11)
+  'benz-a-class': [C.polarWhite, C.obsidianBlack, C.graphiteGrey, C.hightechSilver, C.nauticBlue],
+  'benz-cla': [C.polarWhite, C.obsidianBlack, C.graphiteGrey, C.hightechSilver, C.nauticBlue],
   'benz-c-class': [C.polarWhite, C.obsidianBlack, C.graphiteGrey, C.hightechSilver, C.nauticBlue],
   'benz-e-class': [C.polarWhite, C.obsidianBlack, C.graphiteGrey, C.hightechSilver, C.nauticBlue, C.verdeSilver],
   'benz-s-class': [C.polarWhite, C.obsidianBlack, C.graphiteGrey, C.hightechSilver, C.nauticBlue, C.seleniteMagno],
   'benz-glc': [C.polarWhite, C.obsidianBlack, C.graphiteGrey, C.hightechSilver, C.nauticBlue],
+  'benz-gle': [C.polarWhite, C.obsidianBlack, C.graphiteGrey, C.hightechSilver, C.seleniteMagno],
+  'benz-gls': [C.obsidianBlack, C.polarWhite, C.graphiteGrey, C.hightechSilver, C.seleniteMagno],
+  'benz-g-class': [C.obsidianBlack, C.polarWhite, C.seleniteMagno, C.graphiteGrey, C.nauticBlue],
+  'benz-eqe': [C.obsidianBlack, C.polarWhite, C.hightechSilver, C.seleniteMagno, C.nauticBlue],
   'benz-cls': [C.polarWhite, C.obsidianBlack, C.graphiteGrey, C.hightechSilver, C.seleniteMagno],
 
-  // BMW (5)
+  // BMW (11)
   'bmw-3-series': [C.alpineWhite, C.blackSapphire, C.brooklynGrey, C.tanzaniteBlue, C.fireRed],
+  'bmw-4-series': [C.alpineWhite, C.blackSapphire, C.brooklynGrey, C.tanzaniteBlue, C.fireRed],
   'bmw-5-series': [C.alpineWhite, C.blackSapphire, C.brooklynGrey, C.oxideGrey, C.tanzaniteBlue, C.frozenPureGrey],
+  'bmw-7-series': [C.blackSapphire, C.alpineWhite, C.oxideGrey, C.tanzaniteBlue, C.frozenPureGrey],
+  'bmw-x1': [C.alpineWhite, C.blackSapphire, C.brooklynGrey, C.tanzaniteBlue],
   'bmw-x3': [C.alpineWhite, C.blackSapphire, C.brooklynGrey, C.tanzaniteBlue, C.oxideGrey],
   'bmw-x5': [C.alpineWhite, C.blackSapphire, C.brooklynGrey, C.tanzaniteBlue, C.frozenPureGrey],
+  'bmw-x6': [C.blackSapphire, C.alpineWhite, C.brooklynGrey, C.frozenPureGrey, C.tanzaniteBlue],
+  'bmw-x7': [C.blackSapphire, C.alpineWhite, C.oxideGrey, C.tanzaniteBlue, C.frozenPureGrey],
+  'bmw-i5': [C.alpineWhite, C.blackSapphire, C.brooklynGrey, C.fireRed, C.tanzaniteBlue],
   'bmw-m3': [C.alpineWhite, C.blackSapphire, C.brooklynGrey, C.isleOfManGreen, C.fireRed, C.frozenPureGrey],
 
-  // 아우디 (2)
+  // 아우디 (9)
+  'audi-a4': [C.glacierWhite, C.mythosBlack, C.daytonaGrey, C.navarraBlue, C.chronosGrey],
   'audi-a6': [C.glacierWhite, C.mythosBlack, C.daytonaGrey, C.navarraBlue, C.chronosGrey],
+  'audi-a7': [C.glacierWhite, C.mythosBlack, C.daytonaGrey, C.navarraBlue, C.chronosGrey],
+  'audi-a8': [C.mythosBlack, C.glacierWhite, C.daytonaGrey, C.navarraBlue],
+  'audi-q3': [C.glacierWhite, C.mythosBlack, C.chronosGrey, C.daytonaGrey, C.navarraBlue],
+  'audi-q4-etron': [C.glacierWhite, C.mythosBlack, C.daytonaGrey, C.navarraBlue],
   'audi-q5': [C.glacierWhite, C.mythosBlack, C.daytonaGrey, C.navarraBlue, C.chronosGrey],
+  'audi-q7': [C.mythosBlack, C.glacierWhite, C.daytonaGrey, C.navarraBlue],
+  'audi-q8': [C.daytonaGrey, C.mythosBlack, C.glacierWhite, C.navarraBlue],
 
-  // 테슬라 (3)
+  // 테슬라 (5)
   'tesla-model-3': [C.pearlWhiteMulti, C.solidBlack, C.stealthGrey, C.quicksilver, C.teslaDeepBlue, C.ultraRed],
   'tesla-model-y': [C.pearlWhiteMulti, C.solidBlack, C.stealthGrey, C.quicksilver, C.teslaDeepBlue, C.ultraRed],
   'tesla-model-s': [C.pearlWhiteMulti, C.solidBlack, C.stealthGrey, C.teslaDeepBlue, C.ultraRed],
+  'tesla-model-x': [C.pearlWhiteMulti, C.solidBlack, C.stealthGrey, C.teslaDeepBlue, C.ultraRed],
+  'tesla-cybertruck': [C.quicksilver, C.solidBlack, C.stealthGrey],
 
-  // 볼보 (2)
+  // 볼보 (7)
+  'volvo-xc40': [C.crystalWhite, C.onyxBlack, C.vapourGrey, C.volvoSageGreen, C.volvoDenimBlue],
+  'volvo-ex30': [C.crystalWhite, C.onyxBlack, C.vapourGrey, C.volvoDenimBlue],
   'volvo-xc60': [C.crystalWhite, C.onyxBlack, C.vapourGrey, C.volvoDenimBlue, C.brightDusk, C.volvoSageGreen],
   'volvo-xc90': [C.crystalWhite, C.onyxBlack, C.vapourGrey, C.volvoDenimBlue, C.brightDusk],
+  'volvo-s60': [C.crystalWhite, C.onyxBlack, C.volvoDenimBlue, C.brightDusk, C.vapourGrey],
+  'volvo-s90': [C.crystalWhite, C.onyxBlack, C.volvoDenimBlue, C.vapourGrey, C.brightDusk],
+  'volvo-v60': [C.crystalWhite, C.onyxBlack, C.volvoDenimBlue, C.vapourGrey, C.brightDusk],
 
-  // 포르쉐 (2)
+  // 포르쉐 (6)
+  'porsche-911': [C.carraraWhite, C.jetBlack, C.guardsRed, C.crayon, C.gentianBlue, C.dolomiteSilver],
+  'porsche-panamera': [C.carraraWhite, C.jetBlack, C.crayon, C.gentianBlue, C.dolomiteSilver],
+  'porsche-macan': [C.carraraWhite, C.jetBlack, C.crayon, C.gentianBlue, C.dolomiteSilver],
+  'porsche-718': [C.guardsRed, C.carraraWhite, C.jetBlack, C.crayon, C.gentianBlue],
   'porsche-cayenne': [C.carraraWhite, C.jetBlack, C.crayon, C.gentianBlue, C.dolomiteSilver],
   'porsche-taycan': [C.carraraWhite, C.jetBlack, C.crayon, C.gentianBlue, C.guardsRed, C.frozenBlue],
 };

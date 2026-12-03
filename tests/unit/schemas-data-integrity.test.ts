@@ -101,8 +101,8 @@ describe('1. Schema Validation & Cardinality', () => {
     expect(materialText('glass')).toMatch(/암모니아|틴팅|썬팅|유막|12시간/);
   });
 
-  it('validates all 79 VehicleModel records, segment coverage, and matte/alcantara options', () => {
-    expect(VEHICLE_MODELS).toHaveLength(79);
+  it('validates all 115 VehicleModel records, segment coverage, and matte/alcantara options', () => {
+    expect(VEHICLE_MODELS).toHaveLength(115);
 
     const coveredSegments = new Set<string>();
     for (const vehicle of VEHICLE_MODELS) {

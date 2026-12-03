@@ -496,11 +496,11 @@ test.describe('Tier 1 — Core Feature Contracts (F1–F5)', () => {
     expect(Date.parse(health.timestamp)).not.toBeNaN();
   });
 
-  test('T1-F4-2: GET /api/catalog returns 79 vehicles (including 12 core) and 8 materials (4 core)', async ({
+  test('T1-F4-2: GET /api/catalog returns 115 vehicles (including 12 core) and 8 materials (4 core)', async ({
     request,
   }) => {
     const catalog = await fetchCatalog(request);
-    expect(catalog.vehicles.length).toBe(79);
+    expect(catalog.vehicles.length).toBe(115);
     expect(catalog.materials.length).toBe(8);
 
     const vehicleIds = new Set(catalog.vehicles.map((v) => v.id));
