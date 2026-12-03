@@ -601,42 +601,56 @@ export function getCachedRecoloredUrl(cacheKey: string): string | undefined {
 export function needsBodyPaintRecolorForImage(
   img: HTMLImageElement,
   colorId: string,
+  targetHex?: string,
 ): boolean {
-  if (colorId !== 'atlas-white') {
+  let isTargetWhite = colorId === 'atlas-white' || colorId.includes('white') || colorId === 'cloud-pearl';
+  let isTargetBlack = colorId.includes('black');
+  if (targetHex) {
+    const [tr, tg, tb] = parseHexRgb(targetHex);
+    const { lum, sat } = rgbToHsvInfo(tr, tg, tb);
+    isTargetWhite = lum >= 0.88 && sat <= 0.12;
+    isTargetBlack = lum <= 0.16 && sat <= 0.28;
+  }
+  if (!isTargetWhite && !isTargetBlack) {
     return true;
   }
   const srcKey = img.currentSrc || img.src;
-  const cachedProfile = srcKey ? profileUrlCache.get(srcKey) : undefined;
-  if (cachedProfile) {
-    return cachedProfile.type !== 'white-silver';
-  }
-  const w = img.naturalWidth || img.width;
-  const h = img.naturalHeight || img.height;
-  if (w === 0 || h === 0 || typeof document === 'undefined') {
-    return false;
-  }
-  try {
-    const sampleW = Math.min(240, w);
-    const sampleH = Math.max(1, Math.round((h / w) * sampleW));
-    const canvas = document.createElement('canvas');
-    canvas.width = sampleW;
-    canvas.height = sampleH;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return false;
-    ctx.drawImage(img, 0, 0, sampleW, sampleH);
-    const data = ctx.getImageData(0, 0, sampleW, sampleH).data;
-    const profile = detectBasePaintProfile(data, sampleW, sampleH);
-    if (srcKey) {
-      if (profileUrlCache.size >= MAX_CACHE_ENTRIES) {
-        const first = profileUrlCache.keys().next().value;
-        if (first) profileUrlCache.delete(first);
-      }
-      profileUrlCache.set(srcKey, profile);
+  let profile = srcKey ? profileUrlCache.get(srcKey) : undefined;
+  if (!profile) {
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    if (w === 0 || h === 0 || typeof document === 'undefined') {
+      return false;
     }
-    return profile.type !== 'white-silver';
-  } catch {
+    try {
+      const sampleW = Math.min(240, w);
+      const sampleH = Math.max(1, Math.round((h / w) * sampleW));
+      const canvas = document.createElement('canvas');
+      canvas.width = sampleW;
+      canvas.height = sampleH;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return false;
+      ctx.drawImage(img, 0, 0, sampleW, sampleH);
+      const data = ctx.getImageData(0, 0, sampleW, sampleH).data;
+      profile = detectBasePaintProfile(data, sampleW, sampleH);
+      if (srcKey) {
+        if (profileUrlCache.size >= MAX_CACHE_ENTRIES) {
+          const first = profileUrlCache.keys().next().value;
+          if (first) profileUrlCache.delete(first);
+        }
+        profileUrlCache.set(srcKey, profile);
+      }
+    } catch {
+      return false;
+    }
+  }
+  if (isTargetWhite && profile.type === 'white-silver') {
     return false;
   }
+  if (isTargetBlack && profile.type === 'dark-black') {
+    return false;
+  }
+  return true;
 }
 
 export function recolorCarImageToDataUrl(

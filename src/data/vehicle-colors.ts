@@ -192,13 +192,13 @@ const VEHICLE_OEM_COLORS: Readonly<Record<string, readonly CarColorPreset[]>> = 
   'kia-k7': [C.snowWhite, C.auroraBlack, C.steelGrey, C.gravityBlue, C.pantheraMetal],
   'kia-k3': [C.snowWhite, C.auroraBlack, C.steelGrey, C.runwayRed, C.gravityBlue],
 
-  // 제네시스 (6)
-  'genesis-g70': [C.uyuniWhite, C.vikBlack, C.makaluGrey, C.tasmanBlue, C.maunaRed, C.savileSilver],
-  'genesis-g80': [C.uyuniWhite, C.vikBlack, C.makaluGrey, C.makaluGreyMatte, C.savileSilver, C.tasmanBlue, C.storrGreen],
-  'genesis-g90': [C.uyuniWhite, C.vikBlack, C.makaluGrey, C.savileSilver, C.tasmanBlue, C.storrGreen],
-  'genesis-gv60': [C.uyuniWhite, C.vikBlack, C.hanaumaMint, C.savileSilver, C.makaluGreyMatte, C.maunaRed],
-  'genesis-gv70': [C.uyuniWhite, C.vikBlack, C.makaluGrey, C.makaluGreyMatte, C.savileSilver, C.storrGreen, C.maunaRed],
-  'genesis-gv80': [C.uyuniWhite, C.vikBlack, C.makaluGrey, C.makaluGreyMatte, C.storrGreen, C.savileSilver, C.tasmanBlue],
+  // 제네시스 (6) — 360° VR 원본이 비크 블랙이므로 기본 색상을 비크 블랙으로 매칭
+  'genesis-g70': [C.vikBlack, C.uyuniWhite, C.makaluGrey, C.tasmanBlue, C.maunaRed, C.savileSilver],
+  'genesis-g80': [C.vikBlack, C.uyuniWhite, C.makaluGrey, C.makaluGreyMatte, C.savileSilver, C.tasmanBlue, C.storrGreen],
+  'genesis-g90': [C.vikBlack, C.uyuniWhite, C.makaluGrey, C.savileSilver, C.tasmanBlue, C.storrGreen],
+  'genesis-gv60': [C.vikBlack, C.uyuniWhite, C.hanaumaMint, C.savileSilver, C.makaluGreyMatte, C.maunaRed],
+  'genesis-gv70': [C.vikBlack, C.uyuniWhite, C.makaluGrey, C.makaluGreyMatte, C.savileSilver, C.storrGreen, C.maunaRed],
+  'genesis-gv80': [C.vikBlack, C.uyuniWhite, C.makaluGrey, C.makaluGreyMatte, C.storrGreen, C.savileSilver, C.tasmanBlue],
 
   // 쌍용 (KGM) (8)
   'kgm-torres': [C.grandWhite, C.spaceBlack, C.ironMetal, C.forestGreen, C.dandyBlue, C.latteGreige],

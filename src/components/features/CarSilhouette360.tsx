@@ -562,7 +562,11 @@ export function CarSilhouette360({
     img.onload = () => {
       if (cancelled) return;
       try {
-        const needsRecolor = needsBodyPaintRecolorForImage(img, color.id);
+        const needsRecolor = needsBodyPaintRecolorForImage(
+          img,
+          color.id,
+          color.hex,
+        );
         const resultUrl = needsRecolor
           ? recolorCarImageToDataUrl(img, color.hex, recolorCacheKey, isMatte)
           : rawImageSrc;
@@ -641,7 +645,7 @@ export function CarSilhouette360({
       img.onload = () => {
         if (cancelled) return;
         try {
-          if (needsBodyPaintRecolorForImage(img, color.id)) {
+          if (needsBodyPaintRecolorForImage(img, color.id, color.hex)) {
             recolorCarImageToDataUrl(img, color.hex, key, isMatte);
           }
         } catch {

@@ -104,7 +104,7 @@ const KIA_VR18_IDS = new Set([
   'kia-ev9',
 ]);
 
-// KGM (7), Mercedes-Benz (1), Naver 360 VR (Stinger, Mohave, G90, QM6, Ioniq 5 N, K9): 18-frame official 360° VR PNGs
+// KGM (7), Mercedes-Benz (1), Genesis (6), Naver 360 VR (Stinger, Mohave, K9, QM6, Ioniq 5 N): 18-frame official 360° VR PNGs
 const STANDARD_VR18_IDS = new Set([
   'kgm-torres',
   'kgm-torres-evx',
@@ -117,7 +117,12 @@ const STANDARD_VR18_IDS = new Set([
   'kia-stinger',
   'kia-mohave',
   'kia-k9',
+  'genesis-g70',
+  'genesis-g80',
   'genesis-g90',
+  'genesis-gv60',
+  'genesis-gv70',
+  'genesis-gv80',
   'renault-qm6',
   'hyundai-ioniq-5-n',
 ]);
@@ -131,7 +136,6 @@ const NAVER_STUDIO_MAP: Readonly<Record<string, string>> = {
   'chevrolet-trax': '/cars/naver/chevrolet-trax-2025.png',
   'chevrolet-trailblazer': '/cars/naver/chevrolet-trailblazer-2025.png',
   'chevrolet-spark': '/cars/naver/chevrolet-spark.png',
-  'genesis-g70': '/cars/naver/genesis-g70-2025.png',
   'hyundai-nexo': '/cars/naver/hyundai-nexo-2027.png',
   'hyundai-genesis-coupe': '/cars/naver/hyundai-genesis-coupe.png',
   'hyundai-i30': '/cars/naver/hyundai-i30.png',
@@ -154,10 +158,6 @@ const SINGLE_STUDIO_IDS = new Set([
   'kia-k3',
   'hyundai-veloster-n',
   'kgm-korando',
-  'genesis-g80',
-  'genesis-gv70',
-  'genesis-gv80',
-  'genesis-gv60',
   'chevrolet-malibu',
   'chevrolet-camaro',
   'tesla-model-y',
@@ -207,7 +207,12 @@ const STANDARD_VR18_CALIBRATION_MAP: Readonly<Record<string, TurntableCalibratio
   'kia-stinger': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
   'kia-mohave': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
   'kia-k9': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
+  'genesis-g70': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
+  'genesis-g80': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
   'genesis-g90': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
+  'genesis-gv60': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
+  'genesis-gv70': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
+  'genesis-gv80': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
   'renault-qm6': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
   'hyundai-ioniq-5-n': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
   'kgm-rexton': { zeroDegreeFrameIndex: 4.5, spinDirection: 1, defaultFrameIndex: 3 },
