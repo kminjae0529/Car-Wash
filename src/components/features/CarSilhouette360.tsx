@@ -164,6 +164,8 @@ export interface CarSilhouette360Props {
   onStudioTiltDegChange?: (tiltDeg: number) => void;
   stageTestId?: string;
   dirtBadgeTestId?: string;
+  isWashing?: boolean;
+  washSequenceId?: number;
 }
 
 export function CarSilhouette360({
@@ -194,6 +196,8 @@ export function CarSilhouette360({
   onStudioTiltDegChange,
   stageTestId,
   dirtBadgeTestId,
+  isWashing = false,
+  washSequenceId = 0,
 }: CarSilhouette360Props) {
   const dragStartXRef = useRef<number | null>(null);
   const pointerDownXRef = useRef<number | null>(null);
@@ -499,8 +503,10 @@ export function CarSilhouette360({
       const activeCanvas = dirtCanvasRef.current;
       if (!activeCanvas) return;
       if (!hasAnyDirt) {
-        const ctx = activeCanvas.getContext('2d');
-        ctx?.clearRect(0, 0, activeCanvas.width, activeCanvas.height);
+        if (!isWashing) {
+          const ctx = activeCanvas.getContext('2d');
+          ctx?.clearRect(0, 0, activeCanvas.width, activeCanvas.height);
+        }
         return;
       }
       if (activeCanvas.width !== targetW || activeCanvas.height !== targetH) {
@@ -529,6 +535,7 @@ export function CarSilhouette360({
     dirt,
     partDirt,
     hasAnyDirt,
+    isWashing,
     activeDegree,
     frameIndex,
     effectiveTiltDeg,
@@ -904,11 +911,13 @@ export function CarSilhouette360({
             />
 
             {/* Procedural Organic Canvas Dirt Overlay — locked 1:1 with aspect-matched image box */}
-            {isCutoutMode && hasAnyDirt ? (
+            {isCutoutMode && (hasAnyDirt || isWashing) ? (
               <canvas
                 ref={dirtCanvasRef}
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-20 h-full w-full"
+                className={`pointer-events-none absolute inset-0 z-20 h-full w-full ${
+                  isWashing ? 'animate-carwash-dirt-wipe' : ''
+                }`}
               />
             ) : null}
 
@@ -1043,6 +1052,46 @@ export function CarSilhouette360({
           ) : null}
         </div>
       )}
+
+      {/* Automatic Car Wash Waterfall, Foam & Shine Reveal Overlay */}
+      {isWashing && !compact ? (
+        <div
+          key={`carwash-overlay-${washSequenceId}`}
+          aria-hidden="true"
+          data-testid="car-wash-animation-overlay"
+          className="pointer-events-none absolute inset-0 z-35 overflow-hidden rounded-2xl"
+        >
+          {/* High-pressure water curtain pouring from top to bottom */}
+          <div className="animate-carwash-curtain absolute inset-0 bg-gradient-to-b from-sky-300/35 via-cyan-200/25 to-white/10" />
+
+          {/* Sweeping Automatic Car Wash Nozzle Gantry Bar + Snow Foam Edge */}
+          <div className="animate-carwash-gantry absolute inset-x-0 z-20">
+            {/* Upper water spray mist trailing above the nozzle */}
+            <div className="h-14 w-full bg-gradient-to-b from-transparent via-sky-200/35 to-sky-300/65" />
+            {/* Metallic wash gantry nozzle bar */}
+            <div className="relative flex h-2.5 w-full items-center justify-around bg-gradient-to-r from-slate-600 via-sky-300 to-slate-600 shadow-[0_2px_14px_rgba(14,165,233,0.7)]">
+              {Array.from({ length: 9 }).map((_, idx) => (
+                <span
+                  key={idx}
+                  className="h-2 w-2 rounded-full bg-white shadow-[0_0_8px_#38bdf8]"
+                />
+              ))}
+            </div>
+            {/* Foamy rinse wave right beneath the water jet */}
+            <div className="h-7 w-full bg-gradient-to-b from-white/95 via-sky-100/75 to-transparent blur-[1px]" />
+          </div>
+
+          {/* Post-wash clean clearcoat diagonal shine sweep */}
+          <div className="animate-carwash-shine absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/80 to-transparent opacity-0" />
+
+          {/* Live wash status pill */}
+          <div className="absolute right-3 bottom-12 z-30">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-600/95 px-3 py-1 text-xs font-extrabold text-white shadow-lg backdrop-blur-xs">
+              💧 자동세차 고압수 헹굼 중...
+            </span>
+          </div>
+        </div>
+      ) : null}
 
       {/* Tap-to-edit floating hint badge on top-right */}
       {!compact && onCarTap ? (

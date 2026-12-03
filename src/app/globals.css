@@ -78,3 +78,114 @@ textarea:focus-visible,
   outline: 2.5px solid #0369a1;
   outline-offset: 2px;
 }
+
+/* ========================================================================== */
+/* Automatic Car Wash Waterfall & Rinse Reveal Animation                      */
+/* ========================================================================== */
+
+@keyframes carwash-gantry-sweep {
+  0% {
+    top: -12%;
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    top: 108%;
+    opacity: 0;
+  }
+}
+
+@keyframes carwash-dirt-wipe {
+  0% {
+    clip-path: inset(0% 0 0 0);
+    opacity: 1;
+  }
+  92% {
+    clip-path: inset(100% 0 0 0);
+    opacity: 0.95;
+  }
+  100% {
+    clip-path: inset(100% 0 0 0);
+    opacity: 0;
+  }
+}
+
+@keyframes carwash-water-curtain {
+  0% {
+    clip-path: inset(0 0 100% 0);
+    opacity: 0.95;
+  }
+  75% {
+    clip-path: inset(0 0 0% 0);
+    opacity: 0.85;
+  }
+  100% {
+    clip-path: inset(100% 0 0 0);
+    opacity: 0;
+  }
+}
+
+@keyframes carwash-stream-fall {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 0 64px;
+  }
+}
+
+@keyframes carwash-shine-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(240%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.animate-carwash-gantry {
+  animation: carwash-gantry-sweep 2.1s cubic-bezier(0.37, 0, 0.63, 1) forwards;
+}
+
+.animate-carwash-dirt-wipe {
+  animation: carwash-dirt-wipe 2.1s cubic-bezier(0.37, 0, 0.63, 1) forwards;
+}
+
+.animate-carwash-curtain {
+  animation:
+    carwash-water-curtain 2.2s cubic-bezier(0.37, 0, 0.63, 1) forwards,
+    carwash-stream-fall 0.35s linear infinite;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(56, 189, 248, 0.04) 0px,
+    rgba(56, 189, 248, 0.04) 10px,
+    rgba(125, 211, 252, 0.38) 12px,
+    rgba(255, 255, 255, 0.62) 13px,
+    rgba(56, 189, 248, 0.04) 16px
+  );
+  background-size: 32px 64px;
+}
+
+.animate-carwash-shine {
+  animation: carwash-shine-sweep 0.95s ease-out 1.45s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-carwash-gantry,
+  .animate-carwash-dirt-wipe,
+  .animate-carwash-curtain,
+  .animate-carwash-shine {
+    animation-duration: 0.25s !important;
+    animation-delay: 0s !important;
+  }
+}

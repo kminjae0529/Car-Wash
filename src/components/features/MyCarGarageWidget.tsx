@@ -163,6 +163,9 @@ export function MyCarGarageWidget({
 
   const dirtInputRef = useRef<HTMLInputElement | null>(null);
   const quickPhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const washTimerRef = useRef<number | null>(null);
+  const [isWashing, setIsWashing] = useState(false);
+  const [washSequenceId, setWashSequenceId] = useState(0);
 
   const updateGarage = (
     updater: (prev: VehicleGarageState) => VehicleGarageState,
@@ -253,13 +256,23 @@ export function MyCarGarageWidget({
   };
 
   const handleWashComplete = () => {
+    if (washTimerRef.current !== null) {
+      window.clearTimeout(washTimerRef.current);
+    }
+    setIsWashing(true);
+    setWashSequenceId((prev) => prev + 1);
+    washTimerRef.current = window.setTimeout(() => {
+      setIsWashing(false);
+      washTimerRef.current = null;
+    }, 2450);
+
     updateGarage((prev) => ({
       ...prev,
       dirt: createCleanDirtResult(),
       lastDirtPhotoPreview: undefined,
     }));
     setStatusNotice(
-      '세차 완료! 메인화면 내 차가 깨끗한 상태(청결도 100%)로 복원되었습니다.',
+      '세차 완료! 고압수 헹굼 후 메인화면 내 차가 깨끗한 상태(청결도 100%)로 복원되었습니다.',
     );
   };
 
@@ -572,6 +585,8 @@ export function MyCarGarageWidget({
                 onQuickUploadPhoto={() => quickPhotoInputRef.current?.click()}
                 isEditorOpen={isEditorOpen}
                 autoSpin={autoSpin}
+                isWashing={isWashing}
+                washSequenceId={washSequenceId}
               />
 
               {/* 4-angle buttons */}
