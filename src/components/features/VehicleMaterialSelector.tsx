@@ -83,6 +83,64 @@ export function VehicleMaterialSelector({
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [originFilter, setOriginFilter] = useState<OriginFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [vinInput, setVinInput] = useState('');
+  const [isDecodingVin, setIsDecodingVin] = useState(false);
+  const [vinFeedback, setVinFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  const handleDecodeVin = async (rawVin?: string) => {
+    const targetVin = (rawVin ?? vinInput).trim().toUpperCase();
+    if (!targetVin) return;
+    if (rawVin) setVinInput(targetVin);
+    setIsDecodingVin(true);
+    setVinFeedback(null);
+    try {
+      const res = await fetch(
+        `/api/vin-decode?vin=${encodeURIComponent(targetVin)}`,
+      );
+      const json = (await res.json()) as {
+        ok?: boolean;
+        data?: {
+          make: string;
+          model: string;
+          modelYear: string;
+          fuelType: string;
+          matchedVehicleId: string | null;
+          matchedVehicleLabel: string | null;
+        };
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.ok || !json.data) {
+        setVinFeedback({
+          type: 'error',
+          text: json.error?.message ?? '차대번호를 인식할 수 없습니다.',
+        });
+        return;
+      }
+      const d = json.data;
+      if (d.matchedVehicleId) {
+        onVehicleChange(d.matchedVehicleId);
+        setVinFeedback({
+          type: 'success',
+          text: `VIN 인식 완료 (${d.modelYear} ${d.make} ${d.model} · ${d.fuelType}) → "${d.matchedVehicleLabel}" 자동 선택됨!`,
+        });
+      } else {
+        setVinFeedback({
+          type: 'success',
+          text: `VIN 조회 결과: ${d.modelYear} ${d.make} ${d.model} (${d.fuelType}) — 아래 목록에서 유사 차종을 선택해 주세요.`,
+        });
+      }
+    } catch {
+      setVinFeedback({
+        type: 'error',
+        text: 'NHTSA vPIC 조회 중 네트워크 오류가 발생했습니다.',
+      });
+    } finally {
+      setIsDecodingVin(false);
+    }
+  };
 
   const allBrandList = useMemo(
     () =>
@@ -484,6 +542,67 @@ export function VehicleMaterialSelector({
                   </optgroup>
                 ))}
               </select>
+            </div>
+
+            {/* NHTSA vPIC Free VIN Auto-Detect Bar */}
+            <div className="space-y-1.5 border-t border-slate-200/80 pt-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="shrink-0 text-[11px] font-extrabold text-sky-900">
+                  VIN(차대번호) 자동 인식
+                </span>
+                <input
+                  type="text"
+                  value={vinInput}
+                  onChange={(e) => setVinInput(e.target.value.toUpperCase())}
+                  placeholder="17자리 VIN 입력 (NHTSA vPIC 무료 API)"
+                  aria-label="차대번호(VIN) 입력"
+                  data-testid="vin-decode-input"
+                  maxLength={17}
+                  className="min-w-[160px] flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-[11px] font-semibold text-slate-900 uppercase placeholder:font-sans placeholder:text-slate-400"
+                />
+                <button
+                  type="button"
+                  disabled={isDecodingVin || vinInput.trim().length < 11}
+                  onClick={() => void handleDecodeVin()}
+                  data-testid="vin-decode-btn"
+                  className="rounded-lg bg-sky-700 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-sky-800 disabled:opacity-50"
+                >
+                  {isDecodingVin ? '조회 중...' : '조회'}
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-1 text-[10px] text-slate-500">
+                <span className="font-semibold">샘플 테스트:</span>
+                {(
+                  [
+                    { label: '아이오닉 5', vin: 'KM8KN4AE5PU123456' },
+                    { label: '모델 Y', vin: '7SAYGDEE5PF123456' },
+                    { label: '제네시스 G80', vin: 'KMTGB4SC4PU123456' },
+                  ] as const
+                ).map((sample) => (
+                  <button
+                    key={sample.vin}
+                    type="button"
+                    onClick={() => void handleDecodeVin(sample.vin)}
+                    className="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-bold text-slate-700 hover:bg-sky-50 hover:text-sky-800"
+                  >
+                    {sample.label}
+                  </button>
+                ))}
+              </div>
+              {vinFeedback ? (
+                <p
+                  role="status"
+                  data-testid="vin-decode-status"
+                  className={cn(
+                    'rounded-lg px-2 py-1 text-[11px] font-semibold',
+                    vinFeedback.type === 'success'
+                      ? 'bg-emerald-50 text-emerald-900'
+                      : 'bg-rose-50 text-rose-800',
+                  )}
+                >
+                  {vinFeedback.text}
+                </p>
+              ) : null}
             </div>
           </div>
         </div>

@@ -139,13 +139,18 @@ flowchart LR
 | `GET` | `/api/rankings?vehicleId=&category=` | 동일 차량 오너 인기 세차용품 TOP 5 조회 |
 | `GET` | `/api/car-washes?lat=&lng=&type=&sort=` | 위치 기반 손·자동·셀프 세차장 거리·평점 조회 (카카오 로컬 API 실시간 연동 지원) |
 | `GET` | `/api/wash-weather?lat=&lng=` | Open-Meteo 실시간 3일 기상 예보 기반 오늘의 세차 지수(추천/비추) 조회 |
+| `GET` | `/api/vin-decode?vin=` | NHTSA vPIC 무료 API 기반 17자리 차대번호(VIN) 자동 인식 및 카탈로그 매칭 |
 | `GET` | `/api/health` | 서버리스 헬스체크 |
 
 ### 선택적 환경변수 (`.env.local`)
 ```bash
-# 설정 시 카카오 로컬 API로 현재 위치 기준 실제 영업 중인 세차장을 실시간 조회합니다.
-# 미설정 시 OpenStreetMap Overpass 실시간 API + 전국 큐레이션 데이터로 자동 폴백됩니다.
+# 1. 카카오 로컬 API: 설정 시 현재 위치 기준 실제 영업 중인 세차장을 실시간 조회합니다.
+#    (미설정 시 OpenStreetMap Overpass 실시간 API + 전국 큐레이션 데이터 자동 폴백)
 KAKAO_REST_API_KEY=your_kakao_rest_api_key
+
+# 2. IMAGIN.studio 360° API: 설정 시 로컬 360° VR이 없는 69개 차종(수입·단종차 등)도
+#    실시간 18프레임 360° 스튜디오 뷰 + 네이티브 순정 도장색으로 자동 업그레이드됩니다.
+NEXT_PUBLIC_IMAGIN_CUSTOMER_KEY=your_imagin_studio_customer_key
 ```
 
 ---

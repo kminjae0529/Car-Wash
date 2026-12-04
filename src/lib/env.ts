@@ -11,6 +11,7 @@ const AppUrlFieldSchema = z
   .default('http://localhost:3000');
 
 const KakaoKeyFieldSchema = z.string().trim().min(1).optional();
+const ImaginKeyFieldSchema = z.string().trim().min(1).optional();
 
 export const EnvSchema = z.object({
   NODE_ENV: NodeEnvFieldSchema,
@@ -18,6 +19,7 @@ export const EnvSchema = z.object({
   NEXT_PUBLIC_APP_NAME: AppNameFieldSchema,
   NEXT_PUBLIC_APP_URL: AppUrlFieldSchema,
   KAKAO_REST_API_KEY: KakaoKeyFieldSchema,
+  NEXT_PUBLIC_IMAGIN_CUSTOMER_KEY: ImaginKeyFieldSchema,
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;
@@ -28,6 +30,7 @@ const DEFAULT_ENV: AppEnv = {
   NEXT_PUBLIC_APP_NAME: '카워시 가이드',
   NEXT_PUBLIC_APP_URL: 'http://localhost:3000',
   KAKAO_REST_API_KEY: undefined,
+  NEXT_PUBLIC_IMAGIN_CUSTOMER_KEY: undefined,
 };
 
 export interface RawEnvInput {
@@ -36,6 +39,7 @@ export interface RawEnvInput {
   NEXT_PUBLIC_APP_NAME?: string | undefined;
   NEXT_PUBLIC_APP_URL?: string | undefined;
   KAKAO_REST_API_KEY?: string | undefined;
+  NEXT_PUBLIC_IMAGIN_CUSTOMER_KEY?: string | undefined;
 }
 
 export function emptyToUndefined(value: string | undefined): string | undefined {
@@ -75,6 +79,11 @@ export function parseEnv(raw: RawEnvInput): AppEnv {
       raw.KAKAO_REST_API_KEY,
       DEFAULT_ENV.KAKAO_REST_API_KEY
     ),
+    NEXT_PUBLIC_IMAGIN_CUSTOMER_KEY: parseField(
+      ImaginKeyFieldSchema,
+      raw.NEXT_PUBLIC_IMAGIN_CUSTOMER_KEY,
+      DEFAULT_ENV.NEXT_PUBLIC_IMAGIN_CUSTOMER_KEY
+    ),
   };
 }
 
@@ -85,5 +94,6 @@ export function getEnv(): AppEnv {
     NEXT_PUBLIC_APP_NAME: process.env.NEXT_PUBLIC_APP_NAME,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     KAKAO_REST_API_KEY: process.env.KAKAO_REST_API_KEY,
+    NEXT_PUBLIC_IMAGIN_CUSTOMER_KEY: process.env.NEXT_PUBLIC_IMAGIN_CUSTOMER_KEY,
   });
 }

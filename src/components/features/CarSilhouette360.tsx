@@ -9,6 +9,10 @@ import {
   getVehicleTurntableData,
 } from '@/data/vehicle-photos';
 import {
+  buildImaginTurntableData,
+  getClientImaginCustomerKey,
+} from '@/lib/imagin-studio';
+import {
   getImageVehicleBounds,
   projectVehiclePartToScreen,
   renderProceduralDirtCanvas,
@@ -207,10 +211,24 @@ export function CarSilhouette360({
   const stageViewportRef = useRef<HTMLDivElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  const turntable = useMemo(
-    () => getVehicleTurntableData(vehicleId),
-    [vehicleId],
-  );
+  const imaginCustomerKey = getClientImaginCustomerKey();
+  const turntable = useMemo(() => {
+    const localData = getVehicleTurntableData(vehicleId);
+    if (localData.mode === 'vr360' && localData.frames.length > 1) {
+      return localData;
+    }
+    if (imaginCustomerKey) {
+      const imaginData = buildImaginTurntableData(
+        vehicleId,
+        color.id,
+        imaginCustomerKey,
+      );
+      if (imaginData) {
+        return imaginData;
+      }
+    }
+    return localData;
+  }, [vehicleId, color.id, imaginCustomerKey]);
   const isVr360 = turntable.mode === 'vr360' && turntable.frames.length > 1;
 
   // Smooth 20/18-frame index for 360° VR vehicles (supports controlled or local state)
@@ -570,11 +588,12 @@ export function CarSilhouette360({
     img.onload = () => {
       if (cancelled) return;
       try {
-        const needsRecolor = needsBodyPaintRecolorForImage(
-          img,
-          color.id,
-          color.hex,
+        const isImaginNativePaint = rawImageSrc.startsWith(
+          'https://cdn.imagin.studio/',
         );
+        const needsRecolor =
+          !isImaginNativePaint &&
+          needsBodyPaintRecolorForImage(img, color.id, color.hex);
         const resultUrl = needsRecolor
           ? recolorCarImageToDataUrl(img, color.hex, recolorCacheKey, isMatte)
           : rawImageSrc;
