@@ -271,10 +271,10 @@ export function applyBodyPaintRecolor(
     }
   }
 
-  // Tight cardinal search radii for enclosed alloy wheel rims (never catches bumpers!)
-  const rimSpanX = clamp(Math.floor(boxW * 0.044), 5, 36);
-  const rimSpanY = clamp(Math.floor(boxH * 0.1), 5, 32);
-  const rimBandStartY = Math.max(0, Math.floor(minY + boxH * 0.5));
+  // Cardinal search radii for enclosed alloy wheel rims (supports 17" to 22" wheels)
+  const rimSpanX = clamp(Math.floor(boxW * 0.068), 6, 52);
+  const rimSpanY = clamp(Math.floor(boxH * 0.13), 6, 44);
+  const rimBandStartY = Math.max(0, Math.floor(minY + boxH * 0.48));
   const rimBandEndY = Math.min(height - 1, Math.ceil(minY + boxH * 0.96));
 
   for (let y = rimBandStartY; y <= rimBandEndY; y += 1) {
@@ -282,7 +282,7 @@ export function applyBodyPaintRecolor(
     for (let x = minX; x <= maxX; x += 1) {
       const idx = y * width + x;
       const lum = lumMap[idx] ?? -1;
-      if (lum < 0.18) continue;
+      if (lum < 0.15) continue;
       const o = idx * 4;
       const r = rgba[o] ?? 0;
       const g = rgba[o + 1] ?? 0;
@@ -290,7 +290,7 @@ export function applyBodyPaintRecolor(
       const maxC = Math.max(r, g, b);
       const minC = Math.min(r, g, b);
       const sat = maxC === 0 ? 0 : (maxC - minC) / maxC;
-      if (sat >= 0.16) continue;
+      if (sat >= 0.19) continue;
 
       let darkLeft = false;
       let darkRight = false;
@@ -331,8 +331,22 @@ export function applyBodyPaintRecolor(
           }
         }
       }
-      if (darkLeft && darkRight && darkTop && (darkBottom || relY >= 0.72)) {
+      if (darkLeft && darkRight && darkTop && (darkBottom || relY >= 0.7)) {
         isRimPixel[idx] = 1;
+      }
+    }
+  }
+
+  // Dilate detected alloy rim mask by 2px so high-saturation paints never bleed onto wheel lips
+  const rimDilated = new Uint8Array(isRimPixel);
+  for (let y = rimBandStartY + 2; y <= rimBandEndY - 2; y += 1) {
+    for (let x = minX + 2; x <= maxX - 2; x += 1) {
+      if (isRimPixel[y * width + x] !== 1) continue;
+      for (let dy = -2; dy <= 2; dy += 1) {
+        const row = (y + dy) * width;
+        for (let dx = -2; dx <= 2; dx += 1) {
+          rimDilated[row + x + dx] = 1;
+        }
       }
     }
   }
@@ -359,7 +373,7 @@ export function applyBodyPaintRecolor(
       const lum = lumMap[idx] ?? -1;
       if (lum < 0) continue;
 
-      if (isRimPixel[idx] === 1) continue;
+      if (rimDilated[idx] === 1) continue;
 
       const o = idx * 4;
       const alpha = rgba[o + 3] ?? 0;
@@ -447,19 +461,19 @@ export function applyBodyPaintRecolor(
       }
       if (glassWeight <= 0.01) continue;
 
-      // 4) Protect horizontal chrome grille bars (tight vertical sandwich ONLY inside grille region)
+      // 4) Protect horizontal chrome grille bars & front/rear license plates inside grille/bumper
       let grilleChromeWeight = 1;
       if (
         relY >= 0.4 &&
-        relY <= 0.72 &&
-        relX >= 0.26 &&
-        relX <= 0.74 &&
-        lum > 0.55 &&
+        relY <= 0.76 &&
+        relX >= 0.24 &&
+        relX <= 0.76 &&
+        lum > 0.52 &&
         sat < 0.14
       ) {
         let darkAbove = false;
         let darkBelow = false;
-        for (let dy = 1; dy <= 4; dy += 1) {
+        for (let dy = 1; dy <= 6; dy += 1) {
           if (
             !darkAbove &&
             y - dy >= 0 &&
@@ -476,7 +490,23 @@ export function applyBodyPaintRecolor(
           }
         }
         if (darkAbove && darkBelow) {
-          grilleChromeWeight = 0.08;
+          grilleChromeWeight = 0.06;
+        } else if (lum > 0.82 && sat < 0.09 && relY >= 0.52 && relY <= 0.74) {
+          // Bright rectangular license plates surrounded horizontally by dark grille/intake
+          let plateLeft = false;
+          let plateRight = false;
+          const plateSpan = clamp(Math.floor(boxW * 0.085), 10, 56);
+          for (let dx = 4; dx <= plateSpan; dx += 4) {
+            if (!plateLeft && x - dx >= 0 && isDarkRubber[y * width + (x - dx)] === 1) {
+              plateLeft = true;
+            }
+            if (!plateRight && x + dx < width && isDarkRubber[y * width + (x + dx)] === 1) {
+              plateRight = true;
+            }
+          }
+          if (plateLeft && plateRight) {
+            grilleChromeWeight = 0.04;
+          }
         }
       }
 

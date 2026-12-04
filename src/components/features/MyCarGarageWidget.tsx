@@ -40,6 +40,7 @@ import {
   getVehicleColorPresets,
   resolveVehicleColorPreset,
 } from '@/data/vehicle-colors';
+import { addWashLogEntry } from '@/lib/wash-log-storage';
 import {
   CAR_PART_META,
   CAR_PART_META_MAP,
@@ -256,6 +257,7 @@ export function MyCarGarageWidget({
   };
 
   const handleWashComplete = () => {
+    const preWashScore = garageState.dirt.overallDirtScore;
     if (washTimerRef.current !== null) {
       window.clearTimeout(washTimerRef.current);
     }
@@ -266,13 +268,22 @@ export function MyCarGarageWidget({
       washTimerRef.current = null;
     }, 2550);
 
+    addWashLogEntry({
+      vehicleId: vehicle.id,
+      vehicleLabel: `${vehicle.brand} ${vehicle.modelNameKo}`,
+      washType: 'self',
+      preWashDirtScore: preWashScore,
+      productsUsed: [],
+      note: '메인 화면 세차 완료 자동 기록',
+    });
+
     updateGarage((prev) => ({
       ...prev,
       dirt: createCleanDirtResult(),
       lastDirtPhotoPreview: undefined,
     }));
     setStatusNotice(
-      '세차 완료! 고압수 헹굼 후 메인화면 내 차가 깨끗한 상태(청결도 100%)로 복원되었습니다.',
+      '세차 완료! 고압수 헹굼 후 청결도 100%로 복원되었고 오늘 세차 일지가 자동 기록되었습니다.',
     );
   };
 

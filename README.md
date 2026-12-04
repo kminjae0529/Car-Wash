@@ -137,8 +137,16 @@ flowchart LR
 | `GET` | `/api/recommendations?vehicleId=&materialId=&category=` | 차량·재질별 안전한 세차용품 추천 및 비추천 경고 반환 |
 | `GET` | `/api/products/[id]` | 세차용품 상세 정보, 요약/상세 활용법, 희석 비율 규격 반환 |
 | `GET` | `/api/rankings?vehicleId=&category=` | 동일 차량 오너 인기 세차용품 TOP 5 조회 |
-| `GET` | `/api/car-washes?lat=&lng=&type=&sort=` | 위치 기반 손·자동·셀프 세차장 거리·평점 조회 |
+| `GET` | `/api/car-washes?lat=&lng=&type=&sort=` | 위치 기반 손·자동·셀프 세차장 거리·평점 조회 (카카오 로컬 API 실시간 연동 지원) |
+| `GET` | `/api/wash-weather?lat=&lng=` | Open-Meteo 실시간 3일 기상 예보 기반 오늘의 세차 지수(추천/비추) 조회 |
 | `GET` | `/api/health` | 서버리스 헬스체크 |
+
+### 선택적 환경변수 (`.env.local`)
+```bash
+# 설정 시 카카오 로컬 API로 현재 위치 기준 실제 영업 중인 세차장을 실시간 조회합니다.
+# 미설정 시 OpenStreetMap Overpass 실시간 API + 전국 큐레이션 데이터로 자동 폴백됩니다.
+KAKAO_REST_API_KEY=your_kakao_rest_api_key
+```
 
 ---
 

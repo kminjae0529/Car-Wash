@@ -1,4 +1,5 @@
 import { CURATED_CAR_WASHES } from '@/data/car-washes';
+import { getEnv } from '@/lib/env';
 import type {
   CarWashPlace,
   CarWashSearchQuery,
@@ -8,6 +9,8 @@ import type {
 
 const EARTH_RADIUS_KM = 6371;
 const OVERPASS_API_URL = 'https://overpass-api.de/api/interpreter';
+const KAKAO_LOCAL_KEYWORD_URL =
+  'https://dapi.kakao.com/v2/local/search/keyword.json';
 
 function toRadians(deg: number): number {
   return (deg * Math.PI) / 180;
@@ -164,10 +167,147 @@ async function fetchOsmNearbyCarWashes(
   }
 }
 
+interface KakaoLocalDocument {
+  id: string;
+  place_name: string;
+  category_name?: string;
+  phone?: string;
+  address_name?: string;
+  road_address_name?: string;
+  x: string;
+  y: string;
+  place_url?: string;
+  distance?: string;
+}
+
+interface KakaoLocalResponse {
+  documents?: KakaoLocalDocument[];
+}
+
+function inferWashTypesFromText(name: string, category = ''): CarWashType[] {
+  const combined = `${name} ${category}`.toLowerCase();
+  const types: CarWashType[] = [];
+  if (
+    combined.includes('셀프') ||
+    combined.includes('워시존') ||
+    combined.includes('워시팡') ||
+    combined.includes('워시홀릭') ||
+    combined.includes('self')
+  ) {
+    types.push('self');
+  }
+  if (
+    combined.includes('자동') ||
+    combined.includes('노터치') ||
+    combined.includes('노브러쉬') ||
+    combined.includes('컴인워시') ||
+    combined.includes('주유소')
+  ) {
+    types.push('automatic');
+  }
+  if (
+    combined.includes('손세차') ||
+    combined.includes('스팀') ||
+    combined.includes('디테일') ||
+    combined.includes('광택') ||
+    types.length === 0
+  ) {
+    types.push('hand');
+  }
+  return Array.from(new Set(types));
+}
+
+async function fetchKakaoNearbyCarWashes(
+  lat: number,
+  lng: number,
+  radiusKm: number,
+  apiKey: string,
+): Promise<CarWashPlace[]> {
+  const radiusMeters = Math.min(Math.max(500, Math.round(radiusKm * 1000)), 20000);
+  const params = new URLSearchParams({
+    query: '세차장',
+    x: String(lng),
+    y: String(lat),
+    radius: String(radiusMeters),
+    sort: 'distance',
+    size: '15',
+  });
+
+  try {
+    const response = await fetch(
+      `${KAKAO_LOCAL_KEYWORD_URL}?${params.toString()}`,
+      {
+        headers: {
+          Authorization: `KakaoAK ${apiKey}`,
+        },
+        signal: AbortSignal.timeout(3500),
+        cache: 'no-store',
+      },
+    );
+    if (!response.ok) {
+      return [];
+    }
+    const payload = (await response.json()) as KakaoLocalResponse;
+    const docs = Array.isArray(payload.documents) ? payload.documents : [];
+    const results: CarWashPlace[] = [];
+
+    for (const doc of docs) {
+      const placeLat = Number.parseFloat(doc.y);
+      const placeLng = Number.parseFloat(doc.x);
+      const name = doc.place_name?.trim();
+      if (!name || Number.isNaN(placeLat) || Number.isNaN(placeLng)) {
+        continue;
+      }
+      const washTypes = inferWashTypesFromText(name, doc.category_name);
+      const address =
+        doc.road_address_name?.trim() ||
+        doc.address_name?.trim() ||
+        '카카오맵 상세 주소 확인';
+      const isHandOrSelf =
+        washTypes.includes('hand') || washTypes.includes('self');
+      const distKm = doc.distance
+        ? Math.round((Number.parseFloat(doc.distance) / 1000) * 10) / 10
+        : calculateDistanceKm(lat, lng, placeLat, placeLng);
+
+      const features: string[] = ['카카오 로컬 실시간 영업 정보'];
+      if (doc.phone?.trim()) {
+        features.push(`☎ ${doc.phone.trim()}`);
+      }
+
+      results.push({
+        id: `kakao-${doc.id}`,
+        name,
+        washTypes,
+        rating: null,
+        reviewCount: 0,
+        address,
+        region: '카카오 로컬 실시간',
+        lat: placeLat,
+        lng: placeLng,
+        distanceKm: Number.isNaN(distKm)
+          ? calculateDistanceKm(lat, lng, placeLat, placeLng)
+          : distKm,
+        hours: '카카오맵 영업시간 확인',
+        priceSummary: '현장/카카오맵 가격 확인',
+        features,
+        matteSafe: isHandOrSelf,
+        ppfSafe: isHandOrSelf || name.includes('노터치') || name.includes('노브러쉬'),
+        dataSource: 'kakao_live',
+        naverMapUrl: buildNaverMapUrl(name, address),
+        kakaoMapUrl: doc.place_url?.trim() || buildKakaoMapUrl(name, placeLat, placeLng),
+      });
+    }
+    return results;
+  } catch {
+    return [];
+  }
+}
+
 export async function searchNearbyCarWashes(
   query: CarWashSearchQuery,
 ): Promise<CarWashSearchResult> {
   const { lat, lng, washType, sortBy, radiusKm, liveOsm } = query;
+  const { KAKAO_REST_API_KEY } = getEnv();
 
   const curatedPlaces: CarWashPlace[] = CURATED_CAR_WASHES.map((seed) => ({
     ...seed,
@@ -180,7 +320,15 @@ export async function searchNearbyCarWashes(
   }));
 
   let livePlaces: CarWashPlace[] = [];
-  if (liveOsm === '1') {
+  if (KAKAO_REST_API_KEY) {
+    livePlaces = await fetchKakaoNearbyCarWashes(
+      lat,
+      lng,
+      radiusKm,
+      KAKAO_REST_API_KEY,
+    );
+  }
+  if (livePlaces.length === 0 && liveOsm === '1') {
     livePlaces = await fetchOsmNearbyCarWashes(lat, lng, radiusKm);
   }
 

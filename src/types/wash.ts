@@ -496,7 +496,7 @@ export const CarWashPlaceSchema = z.object({
   features: z.array(z.string().trim().min(1)),
   matteSafe: z.boolean(),
   ppfSafe: z.boolean(),
-  dataSource: z.enum(['curated', 'osm_live']),
+  dataSource: z.enum(['curated', 'osm_live', 'kakao_live']),
   naverMapUrl: z.string().url(),
   kakaoMapUrl: z.string().url(),
 });

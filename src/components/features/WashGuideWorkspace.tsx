@@ -19,6 +19,8 @@ import { PopularityRankingSection } from '@/components/features/PopularityRankin
 import { RecommendationSection } from '@/components/features/RecommendationSection';
 import { UsageGuidePanel } from '@/components/features/UsageGuidePanel';
 import { VehicleMaterialSelector } from '@/components/features/VehicleMaterialSelector';
+import { WashLogPanel } from '@/components/features/WashLogPanel';
+import { WashWeatherChecklist } from '@/components/features/WashWeatherChecklist';
 import {
   getVehicleYearVariants,
   type VehicleYearVariant,
@@ -840,6 +842,35 @@ export function WashGuideWorkspace({
               </div>
             ) : null}
           </div>
+
+          {/* Real-Time Weather Wash Index + 3-Step Checklist & Persistent My Garage Wash Log */}
+          {activeTab === 'home' ? (
+            <div className="grid gap-6 lg:grid-cols-12">
+              <div className="min-w-0 lg:col-span-6">
+                <WashWeatherChecklist
+                  materialId={materialId}
+                  dirt={garageState.dirt}
+                  recommendedProducts={recommendations.allRecommended.map(
+                    (r) => r.product,
+                  )}
+                />
+              </div>
+              <div className="min-w-0 lg:col-span-6">
+                <WashLogPanel
+                  vehicle={selectedVehicle}
+                  materialId={materialId}
+                  currentDirtScore={garageState.dirt.overallDirtScore}
+                  recommendedProducts={recommendations.allRecommended.map(
+                    (r) => r.product,
+                  )}
+                  onRestoreProfile={(nextVehId, nextMatId) => {
+                    handleVehicleChange(nextVehId);
+                    handleMaterialChange(nextMatId);
+                  }}
+                />
+              </div>
+            </div>
+          ) : null}
 
           {/* Quick Jump Menu Cards (Home tab only) */}
           {activeTab === 'home' ? (
