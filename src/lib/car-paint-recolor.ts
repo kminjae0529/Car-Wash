@@ -366,6 +366,9 @@ export function applyBodyPaintRecolor(
       ? Math.max(0.28, profile.p85BodyLum * 0.92)
       : Math.max(shadeLow + 0.18, profile.p85BodyLum * 1.04);
 
+  // Pass 1: Compute per-pixel raw paint mask with high-frequency grille/emblem edge protection
+  const rawPaintMask = new Float32Array(total);
+
   for (let y = 0; y < height; y += 1) {
     const relY = (y - minY) / boxH;
     for (let x = 0; x < width; x += 1) {
@@ -551,14 +554,80 @@ export function applyBodyPaintRecolor(
         }
       }
 
-      const paintMask =
+      // 4.5) High-frequency grille mesh & emblem edge protection (free Sobel-like gradient check)
+      let edgeWeight = 1;
+      if (
+        relY >= 0.42 &&
+        relY <= 0.8 &&
+        x > 0 &&
+        x < width - 1 &&
+        y > 0 &&
+        y < height - 1
+      ) {
+        const lx = Math.abs((lumMap[idx + 1] ?? lum) - (lumMap[idx - 1] ?? lum));
+        const ly = Math.abs(
+          (lumMap[idx + width] ?? lum) - (lumMap[idx - width] ?? lum),
+        );
+        const grad = lx + ly;
+        if (grad > 0.34) {
+          edgeWeight = 1 - smoothstep(0.34, 0.72, grad) * 0.75;
+        }
+      }
+
+      rawPaintMask[idx] =
         alphaWeight *
         lumWeight *
         chromaWeight *
         glassWeight *
         grilleChromeWeight *
+        edgeWeight *
         tireWeight;
+    }
+  }
+
+  // Pass 2: Free 3x3 spatial noise suppression & soft edge feathering
+  // Removes isolated salt-and-pepper noise speckles on tires/grilles/wheels and softens borders
+  const smoothMask = new Float32Array(total);
+  for (let y = 1; y < height - 1; y += 1) {
+    const row = y * width;
+    for (let x = 1; x < width - 1; x += 1) {
+      const idx = row + x;
+      const center = rawPaintMask[idx] ?? 0;
+      const neighborSum =
+        (rawPaintMask[idx - width - 1] ?? 0) +
+        (rawPaintMask[idx - width] ?? 0) +
+        (rawPaintMask[idx - width + 1] ?? 0) +
+        (rawPaintMask[idx - 1] ?? 0) +
+        (rawPaintMask[idx + 1] ?? 0) +
+        (rawPaintMask[idx + width - 1] ?? 0) +
+        (rawPaintMask[idx + width] ?? 0) +
+        (rawPaintMask[idx + width + 1] ?? 0);
+      const neighborAvg = neighborSum * 0.125;
+
+      // Suppress isolated noise dots (e.g. bright tire tread / grille mesh pixels)
+      if (center > 0.1 && neighborAvg < 0.22) {
+        smoothMask[idx] = 0;
+      } else {
+        smoothMask[idx] = center * 0.55 + neighborAvg * 0.45;
+      }
+    }
+  }
+
+  // Pass 3: Hue-preserving clearcoat tone-mapping with smoothed mask
+  for (let y = 0; y < height; y += 1) {
+    const row = y * width;
+    for (let x = 0; x < width; x += 1) {
+      const idx = row + x;
+      const paintMask = smoothMask[idx] ?? 0;
       if (paintMask <= 0.01) continue;
+
+      const lum = lumMap[idx] ?? -1;
+      if (lum < 0) continue;
+
+      const o = idx * 4;
+      const r = rgba[o] ?? 0;
+      const g = rgba[o + 1] ?? 0;
+      const b = rgba[o + 2] ?? 0;
 
       // 6) Hue-preserving clearcoat tone-mapping (zero asymmetric 255 channel clipping!)
       const relLum = clamp(
