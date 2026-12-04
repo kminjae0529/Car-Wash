@@ -1,12 +1,117 @@
-# 카워시 가이드 (Car Wash Guide) — 프로젝트 문서 & 조사 리포트
+# 🚗 Car Wash Guide (카워시 가이드)
 
-> **12개 제조사 · 115개 차종 (100% 공식 투명 PNG 완비 · 46종 공식 360° VR)**, 차종별 실제 출시 순정 외장 색상, 360° 회전 연동 7개 부위별 오염 시뮬레이션, 34종 시판 세차용품 사진 추천, 반응형 내 차 위젯(PC 툴바 / 모바일 상시 플로팅)을 제공합니다.
+> **내 차 360° VR 가라지(출시 순정 색상 · 3D 회전 연동 오염 시뮬레이션 · 60fps 자동세차 애니메이션), 도장면·재질별 안전한 시판 세차용품 사진 추천, 실시간 희석 비율 계산기, 동일 차종 오너 인기 순위, 위치 기반 주변 세차장 찾기**를 하나로 통합한 Full-Stack Next.js 서버리스 웹 애플리케이션입니다.
+
+![Next.js](https://img.shields.io/badge/Next.js_16-000000?style=flat-square&logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React_19-61DAFB?style=flat-square&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+![Zod](https://img.shields.io/badge/Zod-3E67B1?style=flat-square&logo=zod&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright-2EAD33?style=flat-square&logo=playwright&logoColor=white)
 
 ---
 
-## 1. 제조사별 차량 확충 및 360° VR 현황 (총 12개 제조사 · 115개 차종)
+## 🎬 데모 영상 (Live Demo)
 
-| 제조사 | 차종 수 | 공식 360° VR | 공식 투명 PNG (단일 스튜디오) | 등록 차종 목록 |
+> 홈 360° VR 회전 → 차량 터치(`내 차 상태 수정`) → 출시 순정 외장 색상 변경 → 7개 부위별 오염도 적용 & 3D 회전 동기화 → **`세차 완료` 60fps 물줄기·스노우폼·별빛 광택 애니메이션** → 2단 카테고리 차량 선택기(115종) → 도장면 맞춤 세차용품 사진 추천 & 희석 계산기 → 오너 인기 순위 → 주변 세차장 찾기
+
+![Car Wash Guide Full Demo](docs/media/demo.gif)
+
+- 📹 **고화질 전체 녹화 영상 (1280×800 WebM)**: [`docs/media/demo.webm`](docs/media/demo.webm)
+
+---
+
+## 🖼️ 각 기능별 화면 (Feature Showcase)
+
+### 1. 홈 · 내 차 360° VR 쇼룸 & PC 상단 툴바 위젯
+- 메인 진입 시 본인 차량의 360° 어라운드 뷰 쇼룸이 중앙에 표시되며, **노트북/데스크탑**에서는 상단 툴바(`<header>`) 안에 본인 차량 모형 썸네일과 청결도 배지가 상시 표시됩니다.
+- 차량을 직접 터치하면 우측에 `내 차 상태 수정` 패널이 열리고, 드래그·하단 `0°~360°` 슬라이더·자동회전으로 자유롭게 돌려볼 수 있습니다.
+
+![홈 360 VR 쇼룸 및 상단 툴바 위젯](docs/media/01-home-360-hero.png)
+
+### 2. 출시 순정 외장 색상 변경 & 7개 부위별 3D 회전 연동 오염도 시뮬레이터
+- **12개 제조사 · 115개 차종별로 실제 출시/판매된 순정 외장 컬러만** 팔레트에 제공됩니다.
+- **본닛, 휠, 타이어, 도어, 유리, 전면 범퍼·그릴, 루프·트렁크** 7개 부위의 오염도를 개별 설정할 수 있으며, 차량을 360° 회전하면 3D 로컬 좌표 투영으로 오염 패턴과 부위 마커가 차량 각도에 맞춰 함께 회전합니다.
+
+![출시 순정 색상 및 부위별 오염도 시뮬레이션](docs/media/02-color-and-part-dirt.png)
+
+### 3. `세차 완료` 60fps Canvas 물줄기 · 스노우폼 · 광택 애니메이션
+- `세차 완료 (깨끗하게)` 버튼 클릭 시 상단에서 78가닥의 고압 물줄기와 출렁이는 물결 파동, 입체 스노우폼 거품 방울, 포물선 물방울 스플래시가 쏟아지며 위에서부터 오염이 씻겨 내려가고 다이아몬드 별빛 광택으로 마무리됩니다.
+
+![세차 완료 60fps 물줄기 스노우폼 애니메이션](docs/media/03-carwash-animation.png)
+
+### 4. 2단 카테고리형 제조사 · 차종 선택기 (12개 제조사 · 115개 차종)
+- `전체 / 국산 / 수입` 필터와 차종·브랜드 실시간 검색창, 좌측 제조사 리스트 / 우측 2열 차종 카드(`360°` 지원 배지), 연식/세대 선택을 깔끔한 마스터-디테일 UI로 제공합니다.
+
+![2단 카테고리형 제조사 차종 선택기](docs/media/04-vehicle-category-selector.png)
+
+### 5. 도장면 맞춤 시판 세차용품 사진 추천 (34종) & 실시간 희석 비율 계산기
+- 실제 시판 세차용품 34종의 제품 사진 카드와 8개 내·외장 재질(**유광, 무광, PPF, 가죽, 알칸타라, 트림, 휠·타이어, 유리**)별 비추천 안전 경고, 물 용량 입력 시 원액 ml를 자동 계산하는 **실시간 희석 비율 계산기**를 제공합니다.
+
+![시판 세차용품 사진 추천 및 희석 비율 계산기](docs/media/05-products-and-dilution.png)
+
+### 6. 동일 차량 오너 인기 용품 순위 TOP 5
+- 115개 차종별 오너 인기 세차용품 TOP 5(총 575건)를 사용 비중(%), 언급 수, 평균 평점, 카테고리별 필터링과 함께 제공하며 클릭 시 해당 제품의 활용법 가이드로 바로 연결됩니다.
+
+![동일 차량 오너 인기 순위](docs/media/06-owner-rankings.png)
+
+### 7. 위치 기반 주변 세차장 찾기 (손세차 · 자동세차 · 셀프)
+- GPS 현재 위치 및 전국 주요 지역 프리셋, **손세차 / 자동세차 / 셀프세차** 필터, 거리순/평점순 정렬, 무광·PPF 안전 여부 배지, 네이버지도·카카오맵 바로가기를 지원합니다.
+
+![위치 기반 주변 세차장 찾기](docs/media/07-nearby-carwashes.png)
+
+### 8. 모바일 전용 상시 플로팅 내 차 위젯
+- 휴대폰(`md` 미만) 환경에서는 화면 우측 하단에 내 차 미니 위젯이 상시 떠 있으며, 드래그 360° 회전·확대·출시 색상 변경·접기/열기를 지원합니다.
+
+<img src="docs/media/08-mobile-floating-widget.png" alt="모바일 상시 플로팅 위젯" width="360" />
+
+---
+
+## 🏗️ 시스템 아키텍처 (Architecture)
+
+```mermaid
+flowchart LR
+    User["사용자 (Desktop / Mobile)"] --> UI["Next.js App Router (RSC + Client Workspace)"]
+    UI --> API["Serverless Route Handlers (/api/*)"]
+    UI --> Canvas["Client Canvas Engines"]
+
+    subgraph Canvas["Client Canvas Engines (60fps)"]
+        Recolor["car-paint-recolor.ts\n원색 판별 도장 리컬러"]
+        Dirt3D["car-dirt-renderer.ts\n3D 로컬 좌표 오염 투영"]
+        WashFX["CarWashEffectCanvas.tsx\n물줄기·거품·스파클 파티클"]
+    end
+
+    subgraph API["Stateless Serverless API (Zod Validated)"]
+        Catalog["/api/catalog\n115 차종 · 8 재질"]
+        Recs["/api/recommendations\n재질 안전 필터링 & 경고"]
+        Rank["/api/rankings\n차종별 TOP 5 인기 순위"]
+        Wash["/api/car-washes\nGPS/지역별 세차장 평점"]
+    end
+
+    API --> Domain["Stateless Domain Services (src/server/*)"]
+    Domain --> Data["Structured Research Catalog (src/data/*)"]
+```
+
+---
+
+## ⚡ 핵심 기술 구현 포인트
+
+1. **원색 자동 판별 도장면 전용 Canvas 리컬러 ([`car-paint-recolor.ts`](src/lib/car-paint-recolor.ts))**
+   - 입력 차량 이미지의 휘도 분포(`medianBodyLum`, `p75BodyLum`)와 채도를 분석해 `white-silver` / `dark-black` / `chromatic` 원색 프로파일을 자동 판별합니다.
+   - 전면 그릴 크롬 메쉬, 유리창, 램프, 알로이 휠, 고무 타이어는 보호 마스크로 제외하고 도장면만 클리어코트 톤 매핑하며, 원본과 일치하는 순정 컬러 선택 시 리컬러를 생략해 무손실 선명도를 유지합니다.
+2. **차량 회전 연동 3D 로컬 오염 렌더링 ([`car-dirt-renderer.ts`](src/lib/car-dirt-renderer.ts))**
+   - 7개 차량 부위의 3D 로컬 좌표 `(u, v, w)`를 현재 턴테이블 각도(`0°~360°`)에 따라 화면 좌표로 투영하고, 후면 가림(back-face occlusion)과 실루엣 알파 클리핑을 적용해 회전 시 오염과 부위 마커가 차체에 밀착해 함께 회전합니다.
+3. **60fps Canvas 자동세차 파티클 엔진 ([`CarWashEffectCanvas.tsx`](src/components/features/CarWashEffectCanvas.tsx))**
+   - `requestAnimationFrame` 기반으로 다중 물줄기, 출렁이는 사인파 물결 경계, 하이라이트 스노우폼 거품, 중력 가속 포물선 물방울 스플래시, 다이아몬드 별빛 광택을 렌더링하며 `clip-path` 와이프로 직전 오염 캔버스를 위에서 아래로 씻어냅니다.
+4. **무상태(Stateless) 서버리스 설계 & Zod 입출력 검증**
+   - 모든 Route Handler(`/api/*`)에 Zod 스키마 검증과 표준 에러 응답 포맷을 적용하고, Vitest(76 tests) + Playwright E2E(63 tests) 결정론적 검증 파이프라인을 구축했습니다.
+
+---
+
+## 🚘 지원 제조사 및 360° 어라운드 뷰 현황 (12개 제조사 · 115개 차종)
+
+| 제조사 | 차종 수 | 공식 360° VR | 공식 투명 PNG | 주요 등록 차종 (현행 + 단종 인기 포함) |
 | :--- | :---: | :---: | :---: | :--- |
 | **현대자동차** | **19종** | **14종** | 5종 | 아이오닉 5/6/9/5 N, 아반떼, 쏘나타, 그랜저, 코나, 투싼, 싼타페, 팰리세이드, 캐스퍼, 베뉴, 스타리아, 넥쏘, 포터2, 벨로스터 N·제네시스 쿠페·i30 (단종) |
 | **기아** | **19종** | **15종** | 4종 | 모닝, 레이, K5, K8, K9, 셀토스, 니로, 스포티지, 쏘렌토, 카니발, EV3/4/6/9, 타스만, 스팅어·모하비·K7·K3 (단종) |
@@ -14,34 +119,44 @@
 | **쌍용 (KGM)** | **8종** | **7종** | 1종 | 토레스, 토레스 EVX, 액티언, 무쏘, 무쏘 EV, 티볼리, 렉스턴 (360° VR) + 코란도 |
 | **르노코리아** | **5종** | **1종** | 4종 | QM6 (360° VR) + 그랑 콜레오스, 아르카나, SM6, SM5 (단종) |
 | **쉐보레** | **8종** | 0종 | 8종 | 트랙스, 트레일블레이저, 콜로라도, 트래버스, 타호, 말리부·스파크·카마로 SS (단종) |
-| **메르세데스-벤츠** | **11종** | **1종** | 10종 | E클래스 (360° VR) + A클래스, CLA, C클래스, S클래스, GLC, GLE, GLS, G클래스, EQE, CLS (단종) |
+| **메르세데스-벤츠** | **11종** | **1종** | 10종 | E클래스 (360° VR) + A/CLA/C/S클래스, GLC/GLE/GLS, G클래스, EQE, CLS (단종) |
 | **BMW** | **11종** | 0종 | 11종 | 3/4/5/7시리즈, X1/X3/X5/X6/X7, i5, M3/M4 |
 | **아우디** | **9종** | **2종** | 7종 | A4, A7 (360° VR) + A6, A8, Q3, Q4 e-tron, Q5, Q7, Q8 |
 | **볼보** | **7종** | 0종 | 7종 | XC40, EX30, XC60, XC90, S60, S90, V60 크로스컨트리 |
 | **포르쉐** | **6종** | 0종 | 6종 | 911, 파나메라, 마칸, 718 박스터/카이맨, 카이엔, 타이칸 |
 | **테슬라** | **5종** | 0종 | 5종 | 모델 3, 모델 Y, 모델 S, 모델 X, 사이버트럭 |
-| **합계** | **115종** | **46종** | **69종** | **115 / 115 전 차종 100% 공식 투명 PNG 완비 (누락 0 · 깨짐 0)** |
+| **합계** | **115종** | **46종** | **69종** | **115 / 115 전 차종 100% 공식 투명 PNG 완비** |
 
 ---
 
-## 2. 공식 홈페이지에서 360° 파노라마를 가져올 수 없는 이유와 해결 방안
+## 🔌 API 엔드포인트 명세
 
-| 대상 제조사 / 차종 | 360° 자동 수집이 불가능한 기술적 이유 | 현실적인 해결 방안 |
-| :--- | :--- | :--- |
-| **BMW · 테슬라 · 포르쉐 · 볼보 · 아우디(일부)** | 공식 컨피규레이터가 **서버 인증 토큰(`401/403`)이 필요한 클라우드 스트리밍 렌더링** 또는 **브라우저 실시간 WebGL 3D 엔진**으로만 360°를 그려서 정적 PNG 프레임 파일 자체가 외부에 공개되지 않음 | 1. **상용 3D/이미지 API 제휴** (예: **EVOX Images**, **Imagin.studio**, **CarQuery/JATO**)를 통해 라이선스된 360° 시퀀스 연동<br>2. **Three.js + 경량 GLB/glTF 3D 차체 모델** 도입 (차종별 3D 모델 1개로 360° 회전·색상·오염 완벽 제어) |
-| **제네시스 최신형 BTO (`genesis.com`) · 쉐보레 · 르노코리아(일부)** | 공식 홈페이지 견적기 자체가 360° 회전 뷰어 없이 **컬러별 단일 정적 PNG(1장)**만 제공함 (`genesis.com` 확인 결과 BTO도 단일 PC PNG만 제공) | 1. 네이버 자동차에 360°가 존재하는 연식(예: 제네시스 6종, QM6)을 활용<br>2. 앱 내 **내 차 4방면 사진 직접 촬영/업로드** 기능으로 오너 실차 360° 구성 |
-| **단종 모델 (벨로스터 N, 제네시스 쿠페, 말리부, 스파크, CLS 등)** | 제조사 공식 홈페이지에서 단종과 함께 BTO/360° 페이지가 영구 삭제됨 | 1. 네이버 자동차 아카이브의 공식 투명 PNG 사용<br>2. 단종 오너가 본인 실차 4방면 사진을 직접 등록하는 기능 제공 |
-| **검정 원색 사진의 밝은 색 리컬러링 한계** | 검정 원색(픽셀 밝기 0.05~0.20)은 2D 사진상에서 검은 타이어·그릴·고무 몰딩과 밝기가 겹쳐, 화이트/레드 변환 시 3D 재질 분리(세그멘테이션) 없이는 경계 노이즈나 미세 색 번짐이 발생할 수 있음 | 1. 기본 선택 색상을 원본 이미지 컬러와 일치시켜 초기 렌더링 무손실 유지<br>2. 고도화 시 **차체 페인트 영역 전용 알파 마스크(Segmentation Mask)** 또는 **3D GLB 모델**로 전환 |
-
----
-
-## 3. 실제 브라우저 시각 검증 결과 (`http://localhost:3000`)
-- **360° 회전 및 누끼 품질**: 제네시스 G80, 아우디 A4, 기아 EV4(18프레임 360° VR) 및 포르쉐 911, 볼보 EX30, 벤츠 G클래스(단일 공식 스튜디오 PNG) 모두 외곽 누끼 깨짐 없이 깔끔하게 렌더링 및 360° 슬라이더 회전 확인.
-- **색상 변경 검증 및 수정 반영**:
-  - 아우디 A4, 기아 EV4, 볼보 EX30: 순정 색상 변경 시 그릴·휠·유리 보호 및 자연스러운 도장 리컬러링 정상 확인.
-  - 제네시스 G80(검정 원색 → 화이트 미변환 버그) 및 벤츠 G클래스(검정 원색 → 화이트 변환 시 타이어 점 노이즈): `src/lib/car-paint-recolor.ts`의 어두운 차체 프로파일 임계값(`medianBodyLum < 0.32`) 및 타이어 보호 범위를 즉시 보정해 해결.
+| Method | Endpoint | 설명 |
+| :---: | :--- | :--- |
+| `GET` | `/api/catalog` | 115개 차종 · 8개 내·외장 재질 카탈로그 조회 |
+| `GET` | `/api/recommendations?vehicleId=&materialId=&category=` | 차량·재질별 안전한 세차용품 추천 및 비추천 경고 반환 |
+| `GET` | `/api/products/[id]` | 세차용품 상세 정보, 요약/상세 활용법, 희석 비율 규격 반환 |
+| `GET` | `/api/rankings?vehicleId=&category=` | 동일 차량 오너 인기 세차용품 TOP 5 조회 |
+| `GET` | `/api/car-washes?lat=&lng=&type=&sort=` | 위치 기반 손·자동·셀프 세차장 거리·평점 조회 |
+| `GET` | `/api/health` | 서버리스 헬스체크 |
 
 ---
 
-## 4. 추가 수정 / 메모 작성란
-- [ ] (여기에 다음 수정사항이나 기획 메모를 적어 주세요)
+## 🚀 로컬 실행 및 검증 명령어
+
+```bash
+# 1. 저장소 클론 및 의존성 설치
+git clone https://github.com/minjae0529-blip/Car-Wash.git
+cd Car-Wash
+npm install
+
+# 2. 개발 서버 실행 (http://localhost:3000)
+npm run dev
+
+# 3. 결정론적 하네스 검증 게이트
+npm run typecheck     # TypeScript 정적 타입 검증 (tsc --noEmit)
+npm run lint          # ESLint 정적 분석 (--max-warnings=0)
+npm run test:run      # Vitest 단위/통합 테스트 (76 tests)
+npm run build         # Next.js 프로덕션 빌드
+npm run test:e2e      # Playwright 브라우저 E2E 테스트
+```
