@@ -4,6 +4,7 @@ import { GET as getCatalogRoute } from '@/app/api/catalog/route';
 import { GET as getProductRoute } from '@/app/api/products/[id]/route';
 import { GET as getRankingsRoute } from '@/app/api/rankings/route';
 import { GET as getRecommendationsRoute } from '@/app/api/recommendations/route';
+import { SURFACE_MATERIALS, VEHICLE_MODELS } from '@/data';
 import { getCatalog } from '@/server/catalog-service';
 import { getRecommendations } from '@/server/recommendation-service';
 import { getVehicleRankings } from '@/server/ranking-service';
@@ -27,13 +28,14 @@ const ProductDetailSuccessSchema = createApiSuccessSchema(
 const RankingSuccessSchema = createApiSuccessSchema(VehicleRankingResultSchema);
 
 describe('API route handlers', () => {
-  it('GET /api/catalog returns 200 with 115 vehicles and 8 materials', async () => {
+  it('GET /api/catalog returns 200 with all catalog vehicles (>= 115) and materials', async () => {
     const res = await getCatalogRoute();
     expect(res.status).toBe(200);
     const body: unknown = await res.json();
     const parsed = CatalogSuccessSchema.parse(body);
-    expect(parsed.data.vehicles).toHaveLength(115);
-    expect(parsed.data.materials).toHaveLength(8);
+    expect(parsed.data.vehicles.length).toBeGreaterThanOrEqual(115);
+    expect(parsed.data.vehicles).toHaveLength(VEHICLE_MODELS.length);
+    expect(parsed.data.materials).toHaveLength(SURFACE_MATERIALS.length);
   });
 
   it('GET /api/catalog and GET /api/products/[id] are immune to caller mutations on service outputs', async () => {

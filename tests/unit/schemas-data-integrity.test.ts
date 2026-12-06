@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   RANKINGS_BY_VEHICLE_ID,
@@ -9,6 +11,12 @@ import {
   WASH_PRODUCTS,
   WASH_PRODUCT_BY_ID,
 } from '@/data';
+import {
+  VEHICLE_OEM_COLORS,
+  getVehicleColorPresets,
+} from '@/data/vehicle-colors';
+import { getVehicleTurntableData } from '@/data/vehicle-photos';
+import { getVehicleYearVariants } from '@/data/vehicle-years';
 import {
   CORE_MATERIAL_IDS,
   PRODUCT_CATEGORIES,
@@ -101,8 +109,8 @@ describe('1. Schema Validation & Cardinality', () => {
     expect(materialText('glass')).toMatch(/암모니아|틴팅|썬팅|유막|12시간/);
   });
 
-  it('validates all 115 VehicleModel records, segment coverage, and matte/alcantara options', () => {
-    expect(VEHICLE_MODELS).toHaveLength(115);
+  it('validates all VehicleModel records (>= 115), segment coverage, and matte/alcantara options', () => {
+    expect(VEHICLE_MODELS.length).toBeGreaterThanOrEqual(115);
 
     const coveredSegments = new Set<string>();
     for (const vehicle of VEHICLE_MODELS) {
@@ -148,7 +156,7 @@ describe('1. Schema Validation & Cardinality', () => {
     }
   });
 
-  it('validates all 230 VehiclePopularityEntry records (5 per vehicle)', () => {
+  it('validates all VehiclePopularityEntry records (5 per vehicle)', () => {
     expect(VEHICLE_POPULARITY_RANKINGS.length).toBeGreaterThanOrEqual(60);
     expect(VEHICLE_POPULARITY_RANKINGS).toHaveLength(VEHICLE_MODELS.length * 5);
 
@@ -379,7 +387,7 @@ describe('6. Verified HTTPS URLs & Zero Placeholders', () => {
     for (const src of sources) {
       expect(src.url, `${entityLabel} -> ${src.id}`).toMatch(/^https:\/\//i);
       expect(src.url, `${entityLabel} -> ${src.id}`).not.toMatch(placeholderRegex);
-      expect(src.verifiedAt).toMatch(/^2026-(11-30|12-0[12])$/);
+      expect(src.verifiedAt).toMatch(/^2026-(11-30|12-(0[1-9]|[12]\d|3[01]))$/);
       expect(sourceIds.has(src.id)).toBe(false);
       sourceIds.add(src.id);
     }
@@ -397,6 +405,211 @@ describe('6. Verified HTTPS URLs & Zero Placeholders', () => {
     }
     for (const rank of VEHICLE_POPULARITY_RANKINGS) {
       verifySources(`ranking:${rank.vehicleId}:${rank.rank}`, rank.sources);
+    }
+  });
+});
+
+describe('7. OEM Color & Local PNG Turntable Integrity', () => {
+  const PNG_SIGNATURE = Buffer.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+  ]);
+
+  function assertValidTransparentPng(diskPath: string, src: string): void {
+    expect(fs.existsSync(diskPath), `Missing PNG file for ${src}: ${diskPath}`).toBe(
+      true
+    );
+    const buf = fs.readFileSync(diskPath);
+    expect(buf.length, `PNG too small for ${src}`).toBeGreaterThanOrEqual(45);
+    expect(
+      buf.subarray(0, 8).equals(PNG_SIGNATURE),
+      `Invalid PNG signature for ${src}`
+    ).toBe(true);
+
+    let offset = 8;
+    let width = 0;
+    let height = 0;
+    let colorType = -1;
+    let hasIHDR = false;
+    let hasTRNS = false;
+    let hasIDAT = false;
+    let hasIEND = false;
+
+    while (offset + 12 <= buf.length) {
+      const length = buf.readUInt32BE(offset);
+      const type = buf.subarray(offset + 4, offset + 8).toString('ascii');
+      const dataStart = offset + 8;
+      const dataEnd = dataStart + length;
+      expect(
+        dataEnd + 4 <= buf.length,
+        `Truncated PNG chunk ${type} in ${src}`
+      ).toBe(true);
+
+      if (type === 'IHDR') {
+        hasIHDR = true;
+        expect(length, `Invalid IHDR length in ${src}`).toBe(13);
+        width = buf.readUInt32BE(dataStart);
+        height = buf.readUInt32BE(dataStart + 4);
+        colorType = buf.readUInt8(dataStart + 9);
+      } else if (type === 'tRNS') {
+        hasTRNS = true;
+      } else if (type === 'IDAT') {
+        hasIDAT = true;
+      } else if (type === 'IEND') {
+        hasIEND = true;
+        break;
+      }
+
+      offset = dataEnd + 4;
+    }
+
+    expect(hasIHDR, `Missing IHDR in ${src}`).toBe(true);
+    expect(width, `Invalid PNG width in ${src}`).toBeGreaterThan(0);
+    expect(height, `Invalid PNG height in ${src}`).toBeGreaterThan(0);
+    expect(hasIDAT, `Missing IDAT in ${src}`).toBe(true);
+    expect(hasIEND, `Missing IEND in ${src}`).toBe(true);
+    expect(
+      colorType === 6 || colorType === 4 || (colorType === 3 && hasTRNS),
+      `PNG lacks alpha transparency (colorType=${colorType}, hasTRNS=${hasTRNS}) for ${src}`
+    ).toBe(true);
+  }
+
+  it('requires explicit valid VEHICLE_OEM_COLORS presets for 100% of VEHICLE_MODELS and matte coverage', () => {
+    const hexRegex = /^#[0-9a-fA-F]{6}$/;
+
+    for (const vehicle of VEHICLE_MODELS) {
+      expect(
+        Object.hasOwn(VEHICLE_OEM_COLORS, vehicle.id),
+        `Missing explicit VEHICLE_OEM_COLORS entry for ${vehicle.id}`
+      ).toBe(true);
+
+      const presets = getVehicleColorPresets(vehicle.id);
+      expect(
+        presets.length,
+        `${vehicle.id} must have >= 1 OEM color preset`
+      ).toBeGreaterThanOrEqual(1);
+
+      const seenPresetIds = new Set<string>();
+      for (const preset of presets) {
+        expect(
+          seenPresetIds.has(preset.id),
+          `Duplicate color preset id ${preset.id} on ${vehicle.id}`
+        ).toBe(false);
+        seenPresetIds.add(preset.id);
+        expect(
+          preset.nameKo.trim().length,
+          `Empty nameKo on ${vehicle.id}:${preset.id}`
+        ).toBeGreaterThan(0);
+        expect(
+          preset.hex,
+          `Invalid hex on ${vehicle.id}:${preset.id}`
+        ).toMatch(hexRegex);
+        expect(
+          preset.accentHex,
+          `Invalid accentHex on ${vehicle.id}:${preset.id}`
+        ).toMatch(hexRegex);
+      }
+
+      const hasMatteMaterial = vehicle.availableMaterials.includes('matte-paint');
+      const hasMatteColor = presets.some((p) => p.isMatteDefault === true);
+      expect(
+        hasMatteColor,
+        `${vehicle.id}: matte-paint in availableMaterials (${String(hasMatteMaterial)}) must match isMatteDefault color preset (${String(hasMatteColor)})`
+      ).toBe(hasMatteMaterial);
+    }
+  });
+
+  it('verifies 100% of VEHICLE_MODELS map to existing transparent PNG turntable frames on disk', () => {
+    const verifiedPaths = new Set<string>();
+
+    for (const vehicle of VEHICLE_MODELS) {
+      const turntable = getVehicleTurntableData(vehicle.id);
+      expect(
+        turntable.frames.length,
+        `${vehicle.id} must have >= 1 turntable frame`
+      ).toBeGreaterThanOrEqual(1);
+      expect(turntable.defaultFrameIndex).toBeGreaterThanOrEqual(0);
+      expect(turntable.defaultFrameIndex).toBeLessThan(turntable.frames.length);
+
+      for (const frame of turntable.frames) {
+        expect(
+          frame.src.startsWith('/cars/'),
+          `Unexpected frame src prefix on ${vehicle.id}: ${frame.src}`
+        ).toBe(true);
+
+        if (verifiedPaths.has(frame.src)) {
+          continue;
+        }
+        verifiedPaths.add(frame.src);
+
+        const diskPath = path.resolve(
+          process.cwd(),
+          'public',
+          frame.src.replace(/^\/+/, '')
+        );
+        assertValidTransparentPng(diskPath, frame.src);
+      }
+    }
+
+    expect(verifiedPaths.size).toBeGreaterThan(0);
+  });
+
+  it('enforces per-brand unique modelNameKo, historical year variants for discontinued/old-gen models, and 6-brand F15 local compliance', () => {
+    const targetBrands = [
+      '현대자동차',
+      '기아',
+      '제네시스',
+      'BMW',
+      '메르세데스-벤츠',
+      '아우디',
+    ] as const;
+
+    const countByBrand = new Map<string, number>();
+    const seenKoByBrand = new Map<string, Set<string>>();
+
+    for (const vehicle of VEHICLE_MODELS) {
+      countByBrand.set(vehicle.brand, (countByBrand.get(vehicle.brand) ?? 0) + 1);
+
+      let brandSet = seenKoByBrand.get(vehicle.brand);
+      if (!brandSet) {
+        brandSet = new Set<string>();
+        seenKoByBrand.set(vehicle.brand, brandSet);
+      }
+      expect(
+        brandSet.has(vehicle.modelNameKo),
+        `Duplicate modelNameKo "${vehicle.modelNameKo}" under brand "${vehicle.brand}"`
+      ).toBe(false);
+      brandSet.add(vehicle.modelNameKo);
+
+      if (/(단종|구형)/.test(vehicle.modelNameKo)) {
+        const variants = getVehicleYearVariants(
+          vehicle.id,
+          vehicle.brand,
+          vehicle.modelNameKo,
+          vehicle.generationOrCode
+        );
+        expect(variants.length, `${vehicle.id} missing year variants`).toBeGreaterThanOrEqual(1);
+        for (const variant of variants) {
+          expect(
+            variant.yearLabel,
+            `Discontinued/old-gen model ${vehicle.id} must not fall back to generic latest year label`
+          ).not.toBe('2025~2026년형 (최신형)');
+        }
+      }
+
+      const turntable = getVehicleTurntableData(vehicle.id);
+      for (const frame of turntable.frames) {
+        expect(
+          frame.src.startsWith('/cars/'),
+          `F15 violation: external/non-local turntable src on ${vehicle.id}: ${frame.src}`
+        ).toBe(true);
+      }
+    }
+
+    for (const brand of targetBrands) {
+      expect(
+        countByBrand.get(brand) ?? 0,
+        `Target brand ${brand} must be populated in VEHICLE_MODELS`
+      ).toBeGreaterThanOrEqual(15);
     }
   });
 });

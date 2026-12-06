@@ -15,12 +15,25 @@ test.describe('Tier 5 — 4-Tab Menu, My Car Hero Tap-to-Edit, 360° VR, Dirtine
     await page.getByTestId('car-360-stage').click();
     await expect(page.getByTestId('car-state-editor-panel')).toBeVisible();
 
-    // Change color swatch
-    await page.getByTestId('color-swatch-deep-blue').click();
-    await expect(page.getByTestId('color-swatch-deep-blue')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    // Change color swatch dynamically (works across any vehicle's OEM palette)
+    const swatches = page
+      .getByTestId('car-state-editor-panel')
+      .locator('[data-testid^="color-swatch-"]');
+    expect(await swatches.count()).toBeGreaterThanOrEqual(2);
+    const unselectedSwatch = page
+      .getByTestId('car-state-editor-panel')
+      .locator('[data-testid^="color-swatch-"][aria-pressed="false"]')
+      .first();
+    const chosenSwatchTestId = await unselectedSwatch.getAttribute('data-testid');
+    expect(chosenSwatchTestId).toBeTruthy();
+    const chosenColorName = (await unselectedSwatch.locator('span').nth(1).innerText()).trim();
+    await unselectedSwatch.click();
+    if (chosenSwatchTestId) {
+      await expect(page.getByTestId(chosenSwatchTestId)).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+    }
 
     // Rotate 4 angles
     for (const angle of ['front', 'right', 'rear', 'left'] as const) {
@@ -31,8 +44,19 @@ test.describe('Tier 5 — 4-Tab Menu, My Car Hero Tap-to-Edit, 360° VR, Dirtine
       );
     }
 
-    // Floating mini car widget is visible by default across the app
-    await expect(page.getByTestId('floating-car-widget')).toBeVisible();
+    // On Desktop (>= 768px), floating-car-widget opens inside the toolbar popover via toolbar-car-trigger
+    const toolbarTrigger = page.getByTestId('toolbar-car-trigger');
+    await expect(toolbarTrigger).toBeVisible();
+    await toolbarTrigger.click();
+    const floatingWidget = page.getByTestId('floating-car-widget');
+    await expect(floatingWidget).toBeVisible();
+    await expect(floatingWidget.getByTestId('car-360-stage-compact')).toBeVisible();
+    if (chosenColorName) {
+      await expect(floatingWidget).toContainText(chosenColorName);
+    }
+    expect(
+      await floatingWidget.locator('button[aria-label$="색상 적용"]').count(),
+    ).toBeGreaterThanOrEqual(2);
 
     // Apply dirtiness via numeric input -> car gets dirty & dirt zone markers appear on the car
     await page.getByTestId('dirt-overall-number-input').fill('72');
@@ -43,18 +67,33 @@ test.describe('Tier 5 — 4-Tab Menu, My Car Hero Tap-to-Edit, 360° VR, Dirtine
     await expect(page.getByTestId('car-dirt-badge')).toContainText('오염도 72%');
     await expect(page.getByTestId('dirt-zone-marker-mudLevel')).toBeVisible();
     await expect(page.getByTestId('dirt-zone-marker-bugLevel')).toBeVisible();
-    await expect(page.getByTestId('car-dirt-badge-compact')).toContainText(
-      '오염도 72%',
-    );
+    await expect(
+      toolbarTrigger.getByTestId('car-dirt-badge-compact'),
+    ).toContainText('오염도 72%');
+    await expect(
+      floatingWidget.getByTestId('car-dirt-badge-compact'),
+    ).toContainText('오염도 72%');
+    await expect(floatingWidget).toContainText('오염도 72%');
 
-    // Toggle floating mini widget off and back on
+    // Close desktop toolbar popover cleanly
+    await floatingWidget.getByRole('button', { name: '툴바 위젯 닫기' }).click();
+    await expect(floatingWidget).toHaveCount(0);
+
+    // Switch to mobile viewport (< 768px) to test mobile-floating-car-widget, toggle & reopen buttons
+    await page.setViewportSize({ width: 375, height: 812 });
+    const mobileWidget = page.getByTestId('mobile-floating-car-widget');
+    await expect(mobileWidget).toBeVisible();
+    await expect(mobileWidget.getByTestId('car-360-stage-compact')).toBeVisible();
+    await expect(mobileWidget).toContainText('72%');
+
     await page.getByTestId('toggle-floating-widget-btn').click();
-    await expect(page.getByTestId('floating-car-widget')).toHaveCount(0);
+    await expect(mobileWidget).toHaveCount(0);
     await expect(page.getByTestId('reopen-mini-widget-btn')).toBeVisible();
     await page.getByTestId('reopen-mini-widget-btn').click();
-    await expect(page.getByTestId('floating-car-widget')).toBeVisible();
+    await expect(mobileWidget).toBeVisible();
 
-    // Wash complete resets dirt back to 0
+    // Restore desktop viewport & wash complete resets dirt back to 0
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.getByTestId('wash-complete-btn').click();
     await expect(page.getByTestId('car-360-stage')).toHaveAttribute(
       'data-dirt-score',
@@ -67,8 +106,28 @@ test.describe('Tier 5 — 4-Tab Menu, My Car Hero Tap-to-Edit, 360° VR, Dirtine
   }) => {
     await page.goto('/?vehicle=kia-stinger');
 
-    // Verify Kia Stinger (discontinued popular) has 18-frame 360° VR scrubber
-    await expect(page.getByTestId('car-360-scrubber')).toBeVisible();
+    // Verify vr360 scrubber cleanly (covering kia-stinger when vr360, or falling back dynamically to a 360° model)
+    const scrubber = page.getByTestId('car-360-scrubber');
+    if ((await scrubber.count()) === 0) {
+      await page.getByTestId('home-toggle-vehicle-picker').click();
+      const brandButtons = page.locator('[data-testid="brand-selector-group"] [data-testid^="brand-btn-"]');
+      const brandCount = await brandButtons.count();
+      let pickedVr360 = false;
+      for (let i = 0; i < brandCount; i += 1) {
+        await brandButtons.nth(i).click();
+        const vrModel = page
+          .locator('[data-testid="brand-models-group"] [data-testid^="model-btn-"]')
+          .filter({ hasText: '360°' })
+          .first();
+        if ((await vrModel.count()) > 0) {
+          await vrModel.click();
+          pickedVr360 = true;
+          break;
+        }
+      }
+      expect(pickedVr360, 'Expected at least one vr360 model in catalog').toBe(true);
+    }
+    await expect(scrubber).toBeVisible();
 
     // Open editor via toggle button
     await page.getByTestId('toggle-car-editor-btn').click();

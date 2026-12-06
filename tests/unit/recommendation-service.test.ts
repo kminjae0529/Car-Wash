@@ -21,11 +21,12 @@ import {
 } from '@/types/wash';
 
 describe('catalog-service', () => {
-  it('returns the full catalog of 115 vehicles and 8 materials passing CatalogResponseSchema', () => {
+  it('returns the full catalog of vehicles (>= 115) and materials passing CatalogResponseSchema', () => {
     const catalog = getCatalog();
     const parsed = CatalogResponseSchema.parse(catalog);
-    expect(parsed.vehicles).toHaveLength(115);
-    expect(parsed.materials).toHaveLength(8);
+    expect(parsed.vehicles.length).toBeGreaterThanOrEqual(115);
+    expect(parsed.vehicles).toHaveLength(VEHICLE_MODELS.length);
+    expect(parsed.materials).toHaveLength(SURFACE_MATERIALS.length);
     expect(getAllProducts()).toHaveLength(WASH_PRODUCTS.length);
   });
 

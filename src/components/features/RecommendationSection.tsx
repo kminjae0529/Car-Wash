@@ -51,10 +51,25 @@ export interface RecommendationSectionProps {
 
 const LIGHT_COLOR_IDS = new Set(['atlas-white', 'ceramic-silver']);
 
+function isLightHexColor(hex?: string): boolean {
+  if (!hex) return false;
+  const clean = hex.trim().replace(/^#/, '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return false;
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const sat = max === 0 ? 0 : (max - min) / max;
+  return lum >= 0.58 && sat <= 0.18;
+}
+
 function resolvePaintTone(
   materialId: SurfaceMaterialId,
   colorId: string,
   isMatteColor?: boolean,
+  colorHex?: string,
 ): {
   tone: PaintToneFit;
   toneLabel: string;
@@ -76,7 +91,7 @@ function resolvePaintTone(
         'PPF 필름 및 보호 코팅층의 황변과 오염 고착을 예방하는 잔사 없는 전용 워시·부스트 제품을 우선 추천합니다.',
     };
   }
-  if (LIGHT_COLOR_IDS.has(colorId)) {
+  if (LIGHT_COLOR_IDS.has(colorId) || isLightHexColor(colorHex)) {
     return {
       tone: 'light',
       toneLabel: '밝은 · 화이트 도장 톤',
@@ -278,8 +293,14 @@ export function RecommendationSection({
         material?.id ?? 'gloss-paint',
         effectiveColorId,
         activeColorPreset?.isMatteDefault,
+        activeColorPreset?.hex,
       ),
-    [material?.id, effectiveColorId, activeColorPreset?.isMatteDefault],
+    [
+      material?.id,
+      effectiveColorId,
+      activeColorPreset?.isMatteDefault,
+      activeColorPreset?.hex,
+    ],
   );
 
   const groupedCategories = useMemo(() => {
@@ -534,7 +555,7 @@ export function RecommendationSection({
         <div
           role="tablist"
           aria-label="세차용품 카테고리 필터"
-          className="flex flex-nowrap gap-2 overflow-x-auto pb-1.5"
+          className="flex flex-wrap gap-2 pb-1.5"
         >
           <button
             ref={(el) => {

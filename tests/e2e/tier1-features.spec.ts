@@ -1,7 +1,8 @@
 import {
   ALL_MATERIAL_IDS,
-  ALL_VEHICLE_IDS,
   CORE_MATERIAL_IDS,
+  CORE_VEHICLE_IDS,
+  TARGET_6_BRANDS,
   categoryLabelRegexFor,
   dilutionOutputRegex,
   ensureDilutionRatioSelected,
@@ -496,16 +497,22 @@ test.describe('Tier 1 — Core Feature Contracts (F1–F5)', () => {
     expect(Date.parse(health.timestamp)).not.toBeNaN();
   });
 
-  test('T1-F4-2: GET /api/catalog returns 115 vehicles (including 12 core) and 8 materials (4 core)', async ({
+  test('T1-F4-2: GET /api/catalog returns >= 115 unique vehicles (12 core + all 6 target brands) and 8 materials (4 core)', async ({
     request,
   }) => {
     const catalog = await fetchCatalog(request);
-    expect(catalog.vehicles.length).toBe(115);
+    expect(catalog.vehicles.length).toBeGreaterThanOrEqual(115);
     expect(catalog.materials.length).toBe(8);
 
     const vehicleIds = new Set(catalog.vehicles.map((v) => v.id));
-    for (const expectedId of ALL_VEHICLE_IDS) {
-      expect(vehicleIds.has(expectedId), `Missing vehicle ${expectedId}`).toBe(true);
+    expect(vehicleIds.size, 'Catalog vehicle IDs must be unique').toBe(catalog.vehicles.length);
+    for (const expectedId of CORE_VEHICLE_IDS) {
+      expect(vehicleIds.has(expectedId), `Missing core vehicle ${expectedId}`).toBe(true);
+    }
+
+    for (const brand of TARGET_6_BRANDS) {
+      const brandCount = catalog.vehicles.filter((v) => v.brand === brand).length;
+      expect(brandCount, `Target brand ${brand} must have >= 1 vehicle`).toBeGreaterThanOrEqual(1);
     }
 
     const materialIds = new Set(catalog.materials.map((m) => m.id));

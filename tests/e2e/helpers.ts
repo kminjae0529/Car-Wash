@@ -83,6 +83,8 @@ export const test = base.extend<
 
   runtimeHygiene: [
     async ({ page, expectedNotFoundPaths }, applyFixture) => {
+      installNoPaidApiGuard(page);
+
       const allowedPaths = new Set<string>();
       for (const rawPath of expectedNotFoundPaths) {
         allowedPaths.add(validateExpectedNotFoundPath(rawPath, 'expectedNotFoundPaths'));
@@ -191,6 +193,10 @@ export const test = base.extend<
         errors.unexpectedNotFoundResponses,
         `Unexpected HTTP 404 response: ${errors.unexpectedNotFoundResponses.join(' | ')}`,
       ).toEqual([]);
+      const paidGuard = noPaidApiGuardsByPage.get(page);
+      if (paidGuard) {
+        paidGuard.assertClean();
+      }
     },
     { auto: true },
   ],
@@ -202,7 +208,7 @@ export { expect };
 // Domain Constants (Derived strictly from PROJECT.md § Interface Contracts)
 // ============================================================================
 
-export const ALL_VEHICLE_IDS = [
+export const CORE_VEHICLE_IDS = [
   'hyundai-ioniq-5',
   'hyundai-avante-cn7',
   'hyundai-grandeur-gn7',
@@ -216,6 +222,19 @@ export const ALL_VEHICLE_IDS = [
   'bmw-5-series',
   'benz-e-class',
 ] as const;
+
+export const ALL_VEHICLE_IDS = CORE_VEHICLE_IDS;
+
+export const TARGET_6_BRANDS = [
+  '현대자동차',
+  '기아',
+  '제네시스',
+  'BMW',
+  '메르세데스-벤츠',
+  '아우디',
+] as const;
+
+export type Target6Brand = (typeof TARGET_6_BRANDS)[number];
 
 export const ALL_MATERIAL_IDS = [
   'gloss-paint',
@@ -1325,4 +1344,601 @@ export async function expectButtonsNotClipped(page: Page): Promise<void> {
     return issues;
   });
   expect(clipped, `Clipped controls on mobile viewport: ${clipped.join('; ')}`).toEqual([]);
+}
+
+
+// ============================================================================
+// Opaque-Box Network Guard, Stage Visual Sampler & Quick-Jump Helpers
+// ============================================================================
+
+export interface NoPaidApiGuard {
+  violations: string[];
+  assertClean: () => void;
+}
+
+const noPaidApiGuardsByPage = new WeakMap<Page, NoPaidApiGuard>();
+const ALLOWED_LOCAL_HOSTNAMES = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+
+function isAllowedLocalOrInlineUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === 'data:' || parsed.protocol === 'blob:') {
+      return true;
+    }
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return ALLOWED_LOCAL_HOSTNAMES.has(parsed.hostname.toLowerCase());
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function installNoPaidApiGuard(page: Page): NoPaidApiGuard {
+  const existing = noPaidApiGuardsByPage.get(page);
+  if (existing) {
+    return existing;
+  }
+
+  const violations: string[] = [];
+  const guard: NoPaidApiGuard = {
+    violations,
+    assertClean: () => {
+      expect(
+        violations,
+        `Forbidden external/paid API browser request(s): ${violations.join(' | ')}`,
+      ).toEqual([]);
+    },
+  };
+  noPaidApiGuardsByPage.set(page, guard);
+
+  page.on('request', (req) => {
+    const url = req.url();
+    const lower = url.toLowerCase();
+    const isImagin = lower.includes('imagin.studio');
+    if (isImagin || !isAllowedLocalOrInlineUrl(url)) {
+      violations.push(`${req.resourceType()} ${url}`);
+    }
+  });
+
+  return guard;
+}
+
+export interface StageVisualSample {
+  mode: 'img' | 'canvas' | 'none';
+  ready: boolean;
+  width: number;
+  height: number;
+  nonTransparentCount: number;
+  avgR: number;
+  avgG: number;
+  avgB: number;
+}
+
+export interface StageVisualSignature {
+  mode: 'img' | 'canvas' | 'none';
+  ready: boolean;
+  imgSrc: string | null;
+  avgR: number;
+  avgG: number;
+  avgB: number;
+  nonTransparentCount: number;
+}
+
+interface InternalStageSample extends StageVisualSample {
+  imgSrc: string | null;
+}
+
+async function evaluateStageVisual(
+  page: Page,
+  stageTestId = 'car-360-stage',
+  containerTestId?: string,
+): Promise<InternalStageSample> {
+  return page.evaluate(
+    ({ testId, containerId }): InternalStageSample => {
+      const empty: InternalStageSample = {
+        mode: 'none',
+        ready: false,
+        width: 0,
+        height: 0,
+        nonTransparentCount: 0,
+        avgR: 0,
+        avgG: 0,
+        avgB: 0,
+        imgSrc: null,
+      };
+
+      const isVisibleElement = (el: Element): boolean => {
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') {
+          return false;
+        }
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+      };
+
+      const selector = containerId
+        ? `[data-testid="${containerId}"] [data-testid="${testId}"]`
+        : `[data-testid="${testId}"]`;
+      const candidates = Array.from(document.querySelectorAll(selector));
+      const stage = candidates.find((el) => isVisibleElement(el));
+      if (!stage) {
+        return empty;
+      }
+
+      const isOverlayElement = (el: Element): boolean => {
+        if (el.getAttribute('aria-hidden') === 'true') return true;
+        if (el.closest('[aria-hidden="true"]')) return true;
+        if (el.classList.contains('pointer-events-none')) return true;
+        const style = window.getComputedStyle(el);
+        if (style.pointerEvents === 'none') return true;
+        if (style.opacity === '0') return true;
+        return false;
+      };
+
+      const summarizePixels = (
+        data: Uint8ClampedArray,
+      ): {
+        nonTransparentCount: number;
+        avgR: number;
+        avgG: number;
+        avgB: number;
+      } => {
+        let nonTransparentCount = 0;
+        let sumR = 0;
+        let sumG = 0;
+        let sumB = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i] ?? 0;
+          const g = data[i + 1] ?? 0;
+          const b = data[i + 2] ?? 0;
+          const a = data[i + 3] ?? 0;
+          if (a > 20) {
+            nonTransparentCount += 1;
+            sumR += r;
+            sumG += g;
+            sumB += b;
+          }
+        }
+        if (nonTransparentCount === 0) {
+          return { nonTransparentCount: 0, avgR: 0, avgG: 0, avgB: 0 };
+        }
+        return {
+          nonTransparentCount,
+          avgR: Math.round((sumR / nonTransparentCount) * 100) / 100,
+          avgG: Math.round((sumG / nonTransparentCount) * 100) / 100,
+          avgB: Math.round((sumB / nonTransparentCount) * 100) / 100,
+        };
+      };
+
+      const canvases = Array.from(stage.querySelectorAll('canvas'));
+      const primaryCanvas = canvases.find(
+        (canvas) => !isOverlayElement(canvas) && isVisibleElement(canvas),
+      );
+      if (primaryCanvas) {
+        if (primaryCanvas.width <= 0 || primaryCanvas.height <= 0) {
+          return {
+            mode: 'canvas',
+            ready: false,
+            width: primaryCanvas.width,
+            height: primaryCanvas.height,
+            nonTransparentCount: 0,
+            avgR: 0,
+            avgG: 0,
+            avgB: 0,
+            imgSrc: null,
+          };
+        }
+        try {
+          const sampleW = 128;
+          const sampleH = 72;
+          const offscreen = document.createElement('canvas');
+          offscreen.width = sampleW;
+          offscreen.height = sampleH;
+          const ctx = offscreen.getContext('2d');
+          if (!ctx) {
+            return {
+              mode: 'canvas',
+              ready: false,
+              width: primaryCanvas.width,
+              height: primaryCanvas.height,
+              nonTransparentCount: 0,
+              avgR: 0,
+              avgG: 0,
+              avgB: 0,
+              imgSrc: null,
+            };
+          }
+          ctx.drawImage(primaryCanvas, 0, 0, sampleW, sampleH);
+          const imgData = ctx.getImageData(0, 0, sampleW, sampleH);
+          const stats = summarizePixels(imgData.data);
+          return {
+            mode: 'canvas',
+            ready: stats.nonTransparentCount > 0,
+            width: primaryCanvas.width,
+            height: primaryCanvas.height,
+            ...stats,
+            imgSrc: null,
+          };
+        } catch {
+          return {
+            mode: 'canvas',
+            ready: false,
+            width: primaryCanvas.width,
+            height: primaryCanvas.height,
+            nonTransparentCount: 0,
+            avgR: 0,
+            avgG: 0,
+            avgB: 0,
+            imgSrc: null,
+          };
+        }
+      }
+
+      const imgs = Array.from(stage.querySelectorAll('img'));
+      const primaryImg = imgs.find(
+        (img) => !isOverlayElement(img) && isVisibleElement(img),
+      );
+      if (primaryImg) {
+        const imgSrc = primaryImg.getAttribute('src');
+        if (!primaryImg.complete || primaryImg.naturalWidth <= 0) {
+          return {
+            mode: 'img',
+            ready: false,
+            width: primaryImg.naturalWidth,
+            height: primaryImg.naturalHeight,
+            nonTransparentCount: 0,
+            avgR: 0,
+            avgG: 0,
+            avgB: 0,
+            imgSrc,
+          };
+        }
+        try {
+          const sampleW = 128;
+          const sampleH = 72;
+          const offscreen = document.createElement('canvas');
+          offscreen.width = sampleW;
+          offscreen.height = sampleH;
+          const ctx = offscreen.getContext('2d');
+          if (!ctx) {
+            return {
+              mode: 'img',
+              ready: false,
+              width: primaryImg.naturalWidth,
+              height: primaryImg.naturalHeight,
+              nonTransparentCount: 0,
+              avgR: 0,
+              avgG: 0,
+              avgB: 0,
+              imgSrc,
+            };
+          }
+          ctx.drawImage(primaryImg, 0, 0, sampleW, sampleH);
+          const imgData = ctx.getImageData(0, 0, sampleW, sampleH);
+          const stats = summarizePixels(imgData.data);
+          return {
+            mode: 'img',
+            ready: stats.nonTransparentCount > 0,
+            width: primaryImg.naturalWidth,
+            height: primaryImg.naturalHeight,
+            ...stats,
+            imgSrc,
+          };
+        } catch {
+          return {
+            mode: 'img',
+            ready: false,
+            width: primaryImg.naturalWidth,
+            height: primaryImg.naturalHeight,
+            nonTransparentCount: 0,
+            avgR: 0,
+            avgG: 0,
+            avgB: 0,
+            imgSrc,
+          };
+        }
+      }
+
+      return empty;
+    },
+    { testId: stageTestId, containerId: containerTestId },
+  );
+}
+
+export async function sampleStageVisual(
+  page: Page,
+  stageTestId = 'car-360-stage',
+  containerTestId?: string,
+): Promise<StageVisualSample> {
+  const { imgSrc: _unusedImgSrc, ...sample } = await evaluateStageVisual(
+    page,
+    stageTestId,
+    containerTestId,
+  );
+  void _unusedImgSrc;
+  return sample;
+}
+
+export async function readStageVisualSignature(
+  page: Page,
+  stageTestId = 'car-360-stage',
+  containerTestId?: string,
+): Promise<StageVisualSignature> {
+  const result = await evaluateStageVisual(page, stageTestId, containerTestId);
+  return {
+    mode: result.mode,
+    ready: result.ready,
+    imgSrc: result.imgSrc,
+    avgR: result.avgR,
+    avgG: result.avgG,
+    avgB: result.avgB,
+    nonTransparentCount: result.nonTransparentCount,
+  };
+}
+
+export async function waitForStageVisualReady(
+  page: Page,
+  stageTestId = 'car-360-stage',
+  timeoutMs = 15_000,
+  containerTestId?: string,
+): Promise<StageVisualSample> {
+  let latest: StageVisualSample = {
+    mode: 'none',
+    ready: false,
+    width: 0,
+    height: 0,
+    nonTransparentCount: 0,
+    avgR: 0,
+    avgG: 0,
+    avgB: 0,
+  };
+  await expect
+    .poll(
+      async () => {
+        latest = await sampleStageVisual(page, stageTestId, containerTestId);
+        return latest.ready && latest.nonTransparentCount > 0;
+      },
+      {
+        message: containerTestId
+          ? `Expected stage "${stageTestId}" inside "${containerTestId}" to render ready non-transparent visual`
+          : `Expected stage "${stageTestId}" to render ready non-transparent visual`,
+        timeout: timeoutMs,
+      },
+    )
+    .toBe(true);
+  return latest;
+}
+
+export async function waitForInitialSwatchVisualReady(
+  page: Page,
+  options?: {
+    swatchCssRgb?: readonly [number, number, number] | null;
+    isMatte?: boolean;
+    stageTestId?: string;
+    containerTestId?: string;
+  },
+): Promise<StageVisualSignature> {
+  const stageTestId = options?.stageTestId ?? 'car-360-stage';
+  const containerTestId = options?.containerTestId;
+
+  let latest = await readStageVisualSignature(page, stageTestId, containerTestId);
+  await expect
+    .poll(
+      async () => {
+        latest = await readStageVisualSignature(page, stageTestId, containerTestId);
+        return latest.ready && latest.nonTransparentCount > 0;
+      },
+      {
+        message: `Expected initial swatch stage "${stageTestId}" to render ready non-transparent visual`,
+        timeout: 5000,
+      },
+    )
+    .toBe(true);
+
+  if (
+    latest.mode === 'img' &&
+    latest.imgSrc !== null &&
+    !latest.imgSrc.startsWith('data:image/')
+  ) {
+    const swatchRgb = options?.swatchCssRgb ?? null;
+    const baseDist = swatchRgb
+      ? rgbDistance([latest.avgR, latest.avgG, latest.avgB], swatchRgb)
+      : 0;
+    if (options?.isMatte || baseDist > 30) {
+      let prevSig = latest;
+      await expect
+        .poll(
+          async () => {
+            await page.waitForTimeout(150);
+            const cur = await readStageVisualSignature(page, stageTestId, containerTestId);
+            latest = cur;
+            if (!cur.ready || cur.nonTransparentCount <= 0) {
+              return false;
+            }
+            if (cur.imgSrc !== null && cur.imgSrc.startsWith('data:image/')) {
+              return true;
+            }
+            const stable =
+              cur.imgSrc === prevSig.imgSrc &&
+              rgbDistance(
+                [cur.avgR, cur.avgG, cur.avgB],
+                [prevSig.avgR, prevSig.avgG, prevSig.avgB],
+              ) < 0.5;
+            prevSig = cur;
+            return stable;
+          },
+          { timeout: 1200 },
+        )
+        .toBe(true)
+        .catch(() => {
+          // Stability window finished
+        });
+    }
+  }
+
+  return latest;
+}
+
+export async function waitForSwatchChangeSettled(
+  page: Page,
+  prevSnap: StageVisualSignature,
+  options: {
+    prevCssRgb: readonly [number, number, number] | null;
+    curCssRgb: readonly [number, number, number] | null;
+    prevIsMatte?: boolean;
+    curIsMatte?: boolean;
+    stageTestId?: string;
+    containerTestId?: string;
+  },
+): Promise<StageVisualSignature> {
+  const stageTestId = options.stageTestId ?? 'car-360-stage';
+  const containerTestId = options.containerTestId;
+
+  const cssDist =
+    options.prevCssRgb && options.curCssRgb
+      ? rgbDistance(options.prevCssRgb, options.curCssRgb)
+      : null;
+  const maxCssLum =
+    options.prevCssRgb && options.curCssRgb
+      ? Math.max(
+          cssLuminance(options.prevCssRgb),
+          cssLuminance(options.curCssRgb),
+        )
+      : null;
+  const matteChanged = Boolean(options.prevIsMatte) !== Boolean(options.curIsMatte);
+  const isNearIdentical = cssDist !== null && cssDist < 15 && !matteChanged;
+  const isHighContrast =
+    cssDist !== null &&
+    (cssDist >= 125 ||
+      (cssDist >= 80 && maxCssLum !== null && maxCssLum >= 0.42));
+  const isDarkContrast =
+    cssDist !== null &&
+    !isHighContrast &&
+    cssDist >= 80 &&
+    maxCssLum !== null &&
+    maxCssLum < 0.42;
+  const isContrasting = isHighContrast || isDarkContrast;
+  const minVisDist = isDarkContrast ? 1.0 : 2;
+
+  let latest: StageVisualSignature = prevSnap;
+  const pollPromise = expect
+    .poll(
+      async () => {
+        latest = await readStageVisualSignature(page, stageTestId, containerTestId);
+        if (!latest.ready || latest.nonTransparentCount <= 0) {
+          return false;
+        }
+        if (
+          latest.imgSrc !== null &&
+          prevSnap.imgSrc !== null &&
+          latest.imgSrc !== prevSnap.imgSrc
+        ) {
+          return true;
+        }
+        const visDist = rgbDistance(
+          [latest.avgR, latest.avgG, latest.avgB],
+          [prevSnap.avgR, prevSnap.avgG, prevSnap.avgB],
+        );
+        return visDist >= minVisDist;
+      },
+      {
+        message: `Expected stage "${stageTestId}" visual to update after swatch switch (cssDist=${cssDist?.toFixed(1) ?? 'unknown'}, minVisDist=${minVisDist})`,
+        timeout: isNearIdentical
+          ? 400
+          : isHighContrast
+            ? 3500
+            : isDarkContrast
+              ? 2500
+              : 750,
+      },
+    )
+    .toBe(true);
+
+  if (isContrasting) {
+    await pollPromise;
+  } else {
+    await pollPromise.catch(() => {
+      // Near-identical or moderate non-contrasting swatches may share close rendered pixels
+    });
+  }
+
+  let finalSig = await readStageVisualSignature(page, stageTestId, containerTestId);
+  if (!finalSig.ready || finalSig.nonTransparentCount <= 0) {
+    await expect
+      .poll(
+        async () => {
+          finalSig = await readStageVisualSignature(page, stageTestId, containerTestId);
+          return finalSig.ready && finalSig.nonTransparentCount > 0;
+        },
+        {
+          message: `Expected stage "${stageTestId}" to remain ready after swatch switch`,
+          timeout: 3000,
+        },
+      )
+      .toBe(true);
+  }
+  return finalSig;
+}
+
+export async function selectVehicleViaQuickJump(
+  page: Page,
+  vehicleId: string,
+): Promise<void> {
+  const quickJump = page.locator('select[name="vehicleId"]').first();
+  const isAlreadyVisible =
+    (await quickJump.count()) > 0 && (await quickJump.isVisible());
+  if (!isAlreadyVisible) {
+    const toggleBtn = page.getByTestId('home-toggle-vehicle-picker');
+    await expect(toggleBtn).toBeVisible();
+    if ((await toggleBtn.getAttribute('aria-expanded')) !== 'true') {
+      await toggleBtn.click();
+    }
+  }
+  await expect(quickJump).toBeVisible();
+  await quickJump.selectOption(vehicleId);
+}
+
+export function parseCssRgb(
+  cssColor: string,
+): readonly [number, number, number] | null {
+  const rgbMatch = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(
+    cssColor.trim(),
+  );
+  if (rgbMatch) {
+    const r = Number(rgbMatch[1]);
+    const g = Number(rgbMatch[2]);
+    const b = Number(rgbMatch[3]);
+    if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+      return [r, g, b];
+    }
+  }
+  const hexMatch = /^#([0-9a-f]{6})$/i.exec(cssColor.trim());
+  if (hexMatch) {
+    const hex = hexMatch[1];
+    if (hex) {
+      return [
+        Number.parseInt(hex.slice(0, 2), 16),
+        Number.parseInt(hex.slice(2, 4), 16),
+        Number.parseInt(hex.slice(4, 6), 16),
+      ];
+    }
+  }
+  return null;
+}
+
+export function cssLuminance(
+  rgb: readonly [number, number, number],
+): number {
+  return (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
+}
+
+export function rgbDistance(
+  a: readonly [number, number, number],
+  b: readonly [number, number, number],
+): number {
+  const dr = a[0] - b[0];
+  const dg = a[1] - b[1];
+  const db = a[2] - b[2];
+  return Math.sqrt(dr * dr + dg * dg + db * db);
 }

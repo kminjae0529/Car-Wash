@@ -1,5 +1,5 @@
 import {
-  ALL_VEHICLE_IDS,
+  CORE_VEHICLE_IDS,
   PRODUCT_CATEGORIES,
   categoryLabelRegexFor,
   escapeRegex,
@@ -366,7 +366,7 @@ test.describe('Tier 2 â€” Boundaries, Safety Exclusions & Error Validation (F1â€
   }) => {
     let emptyPair: { vehicleId: string; category: string } | undefined;
 
-    for (const vehicleId of ALL_VEHICLE_IDS) {
+    for (const vehicleId of CORE_VEHICLE_IDS) {
       for (const cat of PRODUCT_CATEGORIES) {
         const res = await fetchRankings(request, vehicleId, cat);
         if (res.totalMatched === 0) {
@@ -415,22 +415,32 @@ test.describe('Tier 2 â€” Boundaries, Safety Exclusions & Error Validation (F1â€
     ).toBeVisible();
   });
 
-  test('T2-F3-4: All 12 vehicles return non-empty R3 rankings with valid 0..100 share and 0..5 avgRating', async ({
+  test('T2-F3-4: All catalog vehicles return non-empty R3 rankings with valid 0..100 share and 0..5 avgRating', async ({
     request,
   }) => {
-    for (const vehicleId of ALL_VEHICLE_IDS) {
-      const data = await fetchRankings(request, vehicleId);
-      const entries = data.entries.map(extractRankedEntry);
-      expect(entries.length, `Vehicle ${vehicleId} must have >= 1 ranking entry`).toBeGreaterThanOrEqual(
-        1,
+    const catalog = await fetchCatalog(request);
+    expect(catalog.vehicles.length).toBeGreaterThanOrEqual(115);
+
+    const batchSize = 10;
+    for (let i = 0; i < catalog.vehicles.length; i += batchSize) {
+      const batch = catalog.vehicles.slice(i, i + batchSize);
+      await Promise.all(
+        batch.map(async (vehicle) => {
+          const data = await fetchRankings(request, vehicle.id);
+          const entries = data.entries.map(extractRankedEntry);
+          expect(
+            entries.length,
+            `Vehicle ${vehicle.id} must have >= 1 ranking entry`,
+          ).toBeGreaterThanOrEqual(1);
+          for (const entry of entries) {
+            expect(entry.usageSharePercent).toBeGreaterThanOrEqual(0);
+            expect(entry.usageSharePercent).toBeLessThanOrEqual(100);
+            expect(entry.avgRating).toBeGreaterThanOrEqual(0);
+            expect(entry.avgRating).toBeLessThanOrEqual(5);
+            expect(entry.mentionCount).toBeGreaterThanOrEqual(1);
+          }
+        }),
       );
-      for (const entry of entries) {
-        expect(entry.usageSharePercent).toBeGreaterThanOrEqual(0);
-        expect(entry.usageSharePercent).toBeLessThanOrEqual(100);
-        expect(entry.avgRating).toBeGreaterThanOrEqual(0);
-        expect(entry.avgRating).toBeLessThanOrEqual(5);
-        expect(entry.mentionCount).toBeGreaterThanOrEqual(1);
-      }
     }
   });
 
@@ -626,8 +636,39 @@ test.describe('Tier 2 â€” Boundaries, Safety Exclusions & Error Validation (F1â€
     await page.setViewportSize({ width: 375, height: 812 });
     await gotoWorkspace(page, { vehicle: 'hyundai-ioniq-5', material: 'matte-paint' });
 
-    const brokenImages = await page.evaluate(() => {
+    // Force lazy-loaded Next/Image elements to load eagerly so we verify every <img> resolves cleanly
+    const brokenImages = await page.evaluate(async () => {
       const imgs = Array.from(document.querySelectorAll('img'));
+      for (const img of imgs) {
+        if (!img.complete || img.naturalWidth === 0) {
+          img.loading = 'eager';
+          img.scrollIntoView({ behavior: 'instant', block: 'center' });
+          await new Promise<void>((resolve) => {
+            if (img.complete && img.naturalWidth > 0) {
+              resolve();
+              return;
+            }
+            const timer = window.setTimeout(resolve, 3000);
+            img.addEventListener(
+              'load',
+              () => {
+                window.clearTimeout(timer);
+                resolve();
+              },
+              { once: true },
+            );
+            img.addEventListener(
+              'error',
+              () => {
+                window.clearTimeout(timer);
+                resolve();
+              },
+              { once: true },
+            );
+          });
+        }
+      }
+      window.scrollTo(0, 0);
       return imgs
         .filter((img) => !img.complete || img.naturalWidth === 0)
         .map((img) => img.src);

@@ -1,5 +1,7 @@
+import { DOMESTIC_M12_VEHICLES } from '@/data/vehicles-domestic-m12';
 import { EXTRA_DOMESTIC_VEHICLES } from '@/data/vehicles-domestic-extra';
 import { EXPANDED_ALL_VEHICLES } from '@/data/vehicles-expanded-all';
+import { IMPORT_M13_VEHICLES } from '@/data/vehicles-import-m13';
 import type { VehicleModel } from '@/types/wash';
 
 const CORE_VEHICLE_MODELS: VehicleModel[] = [
@@ -119,6 +121,7 @@ const CORE_VEHICLE_MODELS: VehicleModel[] = [
     segment: 'sedan',
     availableMaterials: [
       'gloss-paint',
+      'matte-paint',
       'ppf',
       'leather',
       'trim-plastic',
@@ -128,7 +131,7 @@ const CORE_VEHICLE_MODELS: VehicleModel[] = [
     recommendedDefaultMaterial: 'gloss-paint',
     surfaceProfile: {
       paintSummary:
-        '유광 클리어코트 (어비스 블랙 펄, 세레니티 화이트 펄, 유기 브론즈 메탈릭 등)',
+        '유광 클리어코트 (어비스 블랙 펄, 세레니티 화이트 펄, 유기 브론즈 메탈릭 등) 및 순정 무광 옵션(녹턴 그레이 매트·유기 브론즈 매트)',
       trimSummary:
         '전면 파라메트릭 패턴 그릴 및 프레임리스 도어 주변 대형 하이그로시 B/C필러',
       interiorSummary:
@@ -136,6 +139,7 @@ const CORE_VEHICLE_MODELS: VehicleModel[] = [
       wheelSummary: '대구경 멀티스포크 / 캘리그래피 전용 알로이 휠',
     },
     vehicleCareNotes: [
+      '녹턴 그레이 매트·유기 브론즈 매트 등 순정 무광 컬러 차량은 자동세차·일반 왁스·부분 폴리싱을 금지하고 무광 전용 논왁스 샴푸와 무광 실런트로 관리해야 합니다.',
       '부드러운 통풍 타공 나파가죽은 유분 번들거림과 청바지 이염에 취약하며, 타공 구멍으로 액체가 스며들지 않도록 폼 타입 가죽 클리너를 브러시에 덜어 직선으로 닦아야 합니다.',
       '센터콘솔·공조 패널·도어 B/C필러 등 광범위한 피아노 블랙 하이그로시는 마른 극세사 접촉을 피하고 실내 디테일러와 초극세사 타월(또는 실내 PPF)로 보호하는 것이 좋습니다.',
     ],
@@ -532,7 +536,7 @@ const CORE_VEHICLE_MODELS: VehicleModel[] = [
     brand: 'BMW',
     modelNameKo: '5시리즈',
     modelNameEn: 'BMW 5 Series',
-    generationOrCode: 'G60 / G30',
+    generationOrCode: 'G60',
     segment: 'luxury',
     availableMaterials: [
       'gloss-paint',
@@ -588,7 +592,7 @@ const CORE_VEHICLE_MODELS: VehicleModel[] = [
     brand: '메르세데스-벤츠',
     modelNameKo: 'E클래스',
     modelNameEn: 'Mercedes-Benz E-Class',
-    generationOrCode: 'W214 / W213',
+    generationOrCode: 'W214',
     segment: 'luxury',
     availableMaterials: [
       'gloss-paint',
@@ -676,4 +680,6 @@ export const VEHICLE_MODELS: VehicleModel[] = [
   ...CORE_VEHICLE_MODELS,
   ...EXTRA_DOMESTIC_VEHICLES,
   ...EXPANDED_ALL_VEHICLES,
+  ...DOMESTIC_M12_VEHICLES,
+  ...IMPORT_M13_VEHICLES,
 ];

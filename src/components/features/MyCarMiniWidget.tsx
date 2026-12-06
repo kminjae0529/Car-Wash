@@ -125,10 +125,11 @@ export function MyCarToolbarWidget({
         aria-expanded={isPopoverOpen}
         aria-label="내 차 툴바 위젯 열기"
         data-testid="toolbar-car-trigger"
-        className="group flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-slate-50/90 py-1 pr-2.5 pl-1.5 text-left shadow-2xs transition hover:border-sky-300 hover:bg-white"
+        title="내 차 상태 모니터 (클릭하여 360° · 색상 · 오염도 제어)"
+        className="group flex items-center gap-2 rounded-full border border-slate-700/80 bg-slate-900/95 py-1 pr-2.5 pl-1.5 text-left text-white shadow-sm ring-1 ring-white/10 backdrop-blur-md transition hover:border-sky-400/70 hover:bg-slate-900"
       >
-        {/* Live miniature car model inside the toolbar */}
-        <div className="pointer-events-none h-10 w-20 shrink-0 overflow-hidden rounded-xl border border-slate-200/80 bg-white">
+        {/* Ultra-compact MacBook monitor-style miniature car icon */}
+        <div className="pointer-events-none relative h-7 w-14 shrink-0 overflow-hidden rounded-full border border-white/15 bg-gradient-to-b from-slate-100 to-slate-200 shadow-inner">
           <CarSilhouette360
             vehicleId={vehicle.id}
             vehicleName={`${vehicle.brand} ${vehicle.modelNameKo}`}
@@ -145,31 +146,45 @@ export function MyCarToolbarWidget({
             dirtSeed={dirtSeed}
             overridePhotoSrc={overridePhotoSrc}
             compact
+            interactive={false}
+            className="h-full w-full rounded-none border-0"
+            showStatusBadges={false}
             showDirtMarkers={false}
             autoSpin={false}
           />
         </div>
 
-        <div className="min-w-0">
+        {/* MacBook temperature-monitor style live telemetry readout */}
+        <div className="min-w-0 leading-tight">
           <div className="flex items-center gap-1.5">
             <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full border border-slate-300"
+              className="h-2 w-2 shrink-0 rounded-full ring-1 ring-white/50"
               style={{ backgroundColor: selectedColor.hex }}
               aria-hidden="true"
             />
-            <span className="max-w-[110px] truncate text-xs font-extrabold text-slate-950">
+            <span className="max-w-[96px] truncate text-[11px] font-bold tracking-tight text-slate-100">
               {vehicle.modelNameKo}
             </span>
           </div>
-          <div className="mt-0.5 flex items-center gap-1">
+          <div className="mt-0.5 flex items-center gap-1.5">
+            <span
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                dirt.overallDirtScore > 45
+                  ? 'bg-rose-400'
+                  : dirt.overallDirtScore > 0
+                    ? 'bg-amber-400'
+                    : 'bg-emerald-400'
+              }`}
+              aria-hidden="true"
+            />
             <span
               data-testid="car-dirt-badge-compact"
-              className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+              className={`font-mono text-[10px] font-bold tabular-nums ${
                 dirt.overallDirtScore > 45
-                  ? 'bg-amber-600 text-white'
+                  ? 'text-rose-300'
                   : dirt.overallDirtScore > 0
-                    ? 'bg-amber-100 text-amber-950'
-                    : 'bg-emerald-600 text-white'
+                    ? 'text-amber-300'
+                    : 'text-emerald-300'
               }`}
             >
               {dirt.overallDirtScore > 0
@@ -180,9 +195,9 @@ export function MyCarToolbarWidget({
         </div>
 
         {isPopoverOpen ? (
-          <ChevronUp className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+          <ChevronUp className="h-3.5 w-3.5 text-slate-400 transition group-hover:text-white" aria-hidden="true" />
         ) : (
-          <ChevronDown className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+          <ChevronDown className="h-3.5 w-3.5 text-slate-400 transition group-hover:text-white" aria-hidden="true" />
         )}
       </button>
 
@@ -411,18 +426,25 @@ export function MyCarMiniWidget({
         onClick={onOpen}
         data-testid="reopen-mini-widget-btn"
         aria-label="내 차 모바일 위젯 열기"
-        className="fixed right-3 bottom-3 z-50 inline-flex items-center gap-2 rounded-full border border-slate-300 bg-slate-950 px-3.5 py-2 text-xs font-extrabold text-white shadow-xl transition hover:bg-slate-800 md:hidden"
+        className="fixed right-3 bottom-3 z-50 inline-flex items-center gap-2 rounded-full border border-slate-700/80 bg-slate-900/95 px-3 py-1.5 text-xs font-bold text-white shadow-xl ring-1 ring-white/10 backdrop-blur-md transition hover:bg-slate-800 md:hidden"
       >
-        <CarFront className="h-4 w-4 text-sky-400" aria-hidden="true" />
-        <span>{vehicle.modelNameKo}</span>
         <span
-          className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-            dirt.overallDirtScore > 40
-              ? 'bg-amber-500 text-slate-950'
-              : 'bg-emerald-500 text-slate-950'
+          className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/50"
+          style={{ backgroundColor: selectedColor.hex }}
+          aria-hidden="true"
+        />
+        <CarFront className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+        <span className="max-w-[96px] truncate">{vehicle.modelNameKo}</span>
+        <span
+          className={`font-mono text-[10px] font-bold tabular-nums ${
+            dirt.overallDirtScore > 45
+              ? 'text-rose-300'
+              : dirt.overallDirtScore > 0
+                ? 'text-amber-300'
+                : 'text-emerald-300'
           }`}
         >
-          {dirt.overallDirtScore > 0 ? `오염 ${dirt.overallDirtScore}%` : '100%'}
+          {dirt.overallDirtScore > 0 ? `오염 ${dirt.overallDirtScore}%` : '청결 100%'}
         </span>
       </button>
     );

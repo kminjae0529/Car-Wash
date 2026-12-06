@@ -1,5 +1,7 @@
+import { DOMESTIC_M12_VEHICLES } from '@/data/vehicles-domestic-m12';
 import { EXTRA_DOMESTIC_VEHICLES } from '@/data/vehicles-domestic-extra';
 import { EXPANDED_ALL_VEHICLES } from '@/data/vehicles-expanded-all';
+import { IMPORT_M13_VEHICLES } from '@/data/vehicles-import-m13';
 import type { ResearchSource, VehiclePopularityEntry } from '@/types/wash';
 
 const DOMESTIC_COMMUNITY_SOURCES: ResearchSource[] = [
@@ -17,6 +19,8 @@ const DOMESTIC_COMMUNITY_SOURCES: ResearchSource[] = [
 export const EXTRA_DOMESTIC_RANKINGS: VehiclePopularityEntry[] = [
   ...EXTRA_DOMESTIC_VEHICLES,
   ...EXPANDED_ALL_VEHICLES,
+  ...DOMESTIC_M12_VEHICLES,
+  ...IMPORT_M13_VEHICLES,
 ].flatMap((vehicle) => {
     const isSuvOrRv = vehicle.segment === 'suv' || vehicle.segment === 'rv';
     const isMatteCapable = vehicle.availableMaterials.includes('matte-paint');
@@ -75,7 +79,7 @@ export const EXTRA_DOMESTIC_RANKINGS: VehiclePopularityEntry[] = [
         usageSharePercent: 10.9,
         mentionCount: 61,
         avgRating: 4.7,
-        ownerConsensus: `빗길 와이퍼 떨림 예방 유막 제거와 장기 발수 코팅으로 국산차 오너 재구매율이 높은 유리 케어 세트.`,
+        ownerConsensus: `빗길 와이퍼 떨림 예방 유막 제거와 장기 발수 코팅으로 오너 재구매율이 높은 유리 케어 세트.`,
         highlightMaterial: 'glass',
         sources: DOMESTIC_COMMUNITY_SOURCES,
       },

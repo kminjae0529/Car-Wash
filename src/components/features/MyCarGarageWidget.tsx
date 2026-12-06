@@ -877,7 +877,7 @@ export function MyCarGarageWidget({
                               viewMode: 'model',
                             }))
                           }
-                          className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-center transition ${
+                          className={`flex min-w-0 flex-col items-center gap-1 rounded-xl border p-2 text-center transition ${
                             isSelected
                               ? 'border-sky-600 bg-white ring-2 ring-sky-200'
                               : 'border-slate-200 bg-white/80 hover:bg-white'

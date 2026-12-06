@@ -170,7 +170,10 @@ export function buildImaginTurntableData(
   };
 }
 
+/**
+ * @deprecated Paid IMAGIN.studio CDN is intentionally disabled to keep the app
+ * 100% free and powered by local transparent PNGs + client-side Canvas recoloring.
+ */
 export function getClientImaginCustomerKey(): string | undefined {
-  const key = process.env.NEXT_PUBLIC_IMAGIN_CUSTOMER_KEY?.trim();
-  return key && key.length > 0 ? key : undefined;
+  return undefined;
 }

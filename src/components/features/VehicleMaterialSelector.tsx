@@ -432,13 +432,13 @@ export function VehicleMaterialSelector({
                         aria-pressed={isSelectedModel}
                         onClick={() => onVehicleChange(vehicle.id)}
                         className={cn(
-                          'flex flex-col items-start justify-between gap-1 rounded-xl border px-2.5 py-2 text-left transition-colors',
+                          'flex min-w-0 flex-col items-start justify-between gap-1 rounded-xl border px-2.5 py-2 text-left transition-colors',
                           isSelectedModel
                             ? 'border-sky-600 bg-sky-50/90 text-sky-950 ring-1 ring-sky-500/40'
                             : 'border-slate-200/90 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50',
                         )}
                       >
-                        <div className="flex w-full items-center justify-between gap-1">
+                        <div className="flex w-full min-w-0 items-center justify-between gap-1">
                           <span className="truncate text-xs font-extrabold">
                             {vehicle.modelNameKo}
                           </span>
