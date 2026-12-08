@@ -1,11 +1,12 @@
 'use client';
 
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   BookmarkCheck,
   CalendarClock,
   Download,
   Plus,
+  ShieldCheck,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -13,9 +14,13 @@ import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import {
   addWashLogEntry,
+  COATING_PRODUCT_PRESETS,
+  computeWashSchedule,
   deleteWashLogEntry,
   exportMyGarageBackupJson,
+  findCoatingPresetByProductName,
   formatKoreanShortDate,
+  getActiveCoatingState,
   getClientGarageProfileSnapshot,
   getClientWashLogsSnapshot,
   getDaysRemaining,
@@ -24,6 +29,7 @@ import {
   importMyGarageBackupJson,
   saveMyGarageProfile,
   subscribeWashLogStore,
+  type NextWashRule,
   type WashLogType,
 } from '@/lib/wash-log-storage';
 import type { SurfaceMaterialId, VehicleModel, WashProduct } from '@/types/wash';
@@ -33,6 +39,15 @@ const WASH_TYPE_LABELS: Record<WashLogType, string> = {
   hand: '손세차',
   auto: '자동세차',
 };
+
+const NEXT_WASH_RULE_LABELS: Record<NextWashRule, string> = {
+  custom: '사용자 직접 지정',
+  coating_d14: '코팅 종료일 기준 D-14',
+  inherited_previous: '코팅 미시공 · 이전 기준 유지',
+  default_14d: '기본 14일 주기',
+};
+
+const CUSTOM_COATING_PRESET_ID = '__custom__';
 
 export interface WashLogPanelProps {
   vehicle: VehicleModel;
@@ -63,6 +78,16 @@ export function WashLogPanel({
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [washType, setWashType] = useState<WashLogType>('self');
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
+  const [coatingApplied, setCoatingApplied] = useState(false);
+  const [coatingPresetId, setCoatingPresetId] = useState<string>(
+    COATING_PRODUCT_PRESETS[0]?.id ?? CUSTOM_COATING_PRESET_ID,
+  );
+  const [customCoatingName, setCustomCoatingName] = useState('');
+  const [coatingDurationDays, setCoatingDurationDays] = useState<number>(
+    COATING_PRODUCT_PRESETS[0]?.durationDays ?? 30,
+  );
+  const [customNextWashDate, setCustomNextWashDate] = useState('');
+  const [todayDateKey] = useState(() => new Date().toISOString().slice(0, 10));
   const [note, setNote] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [showSavedConfirm, setShowSavedConfirm] = useState(false);
@@ -70,14 +95,79 @@ export function WashLogPanel({
   const importRef = useRef<HTMLInputElement | null>(null);
   const washLogListRef = useRef<HTMLUListElement | null>(null);
 
-  const vehicleLogs = allLogs.filter((l) => l.vehicleId === vehicle.id);
+  const vehicleLogs = useMemo(
+    () => allLogs.filter((l) => l.vehicleId === vehicle.id),
+    [allLogs, vehicle.id],
+  );
   const latestLog = vehicleLogs[0] ?? null;
+  const activeCoating = useMemo(
+    () => getActiveCoatingState(vehicleLogs),
+    [vehicleLogs],
+  );
   const dDay = latestLog ? getDaysRemaining(latestLog.nextRecommendedAt) : null;
+  const coatingDDay = activeCoating
+    ? getDaysRemaining(activeCoating.coatingExpiresAt)
+    : null;
   const isCurrentSaved =
     savedProfile?.vehicleId === vehicle.id &&
     savedProfile?.materialId === materialId;
 
   const quickProducts = recommendedProducts.slice(0, 6);
+
+  const selectedCoatingPreset = useMemo(
+    () => COATING_PRODUCT_PRESETS.find((p) => p.id === coatingPresetId),
+    [coatingPresetId],
+  );
+
+  const resolvedCoatingName =
+    coatingPresetId === CUSTOM_COATING_PRESET_ID
+      ? customCoatingName.trim() || '직접 입력 코팅제'
+      : selectedCoatingPreset?.nameKo ?? '코팅제';
+
+  const schedulePreview = useMemo(
+    () =>
+      computeWashSchedule({
+        washedAtIso: `${todayDateKey}T00:00:00.000Z`,
+        coatingApplied,
+        coatingProductName: resolvedCoatingName,
+        coatingDurationDays,
+        customNextWashDate: customNextWashDate || null,
+        previousVehicleLogs: vehicleLogs,
+      }),
+    [
+      todayDateKey,
+      coatingApplied,
+      resolvedCoatingName,
+      coatingDurationDays,
+      customNextWashDate,
+      vehicleLogs,
+    ],
+  );
+
+  const handleToggleQuickProduct = (productNameKo: string) => {
+    const active = selectedProducts.includes(productNameKo);
+    setSelectedProducts((prev) =>
+      active
+        ? prev.filter((name) => name !== productNameKo)
+        : [...prev, productNameKo],
+    );
+    if (!active) {
+      const matchedPreset = findCoatingPresetByProductName(productNameKo);
+      if (matchedPreset) {
+        setCoatingApplied(true);
+        setCoatingPresetId(matchedPreset.id);
+        setCoatingDurationDays(matchedPreset.durationDays);
+      }
+    }
+  };
+
+  const handleSelectCoatingPreset = (nextId: string) => {
+    setCoatingPresetId(nextId);
+    const preset = COATING_PRODUCT_PRESETS.find((p) => p.id === nextId);
+    if (preset) {
+      setCoatingDurationDays(preset.durationDays);
+    }
+  };
 
   const handleSaveMyGarage = () => {
     saveMyGarageProfile({ vehicleId: vehicle.id, materialId });
@@ -88,18 +178,46 @@ export function WashLogPanel({
 
   const handleAddLog = (event: React.FormEvent) => {
     event.preventDefault();
-    addWashLogEntry({
+    const productsToSave =
+      coatingApplied && !selectedProducts.includes(resolvedCoatingName)
+        ? [...selectedProducts, resolvedCoatingName]
+        : selectedProducts;
+
+    const saved = addWashLogEntry({
       vehicleId: vehicle.id,
       vehicleLabel: `${vehicle.brand} ${vehicle.modelNameKo}`,
       washType,
       preWashDirtScore: currentDirtScore,
-      productsUsed: selectedProducts,
+      productsUsed: productsToSave,
       note,
+      coatingApplied,
+      coatingProductName: coatingApplied ? resolvedCoatingName : undefined,
+      coatingDurationDays: coatingApplied ? coatingDurationDays : undefined,
+      customNextWashDate: customNextWashDate || null,
     });
     setSelectedProducts([]);
+    setCustomNextWashDate('');
     setNote('');
     setIsFormOpen(false);
-    setNotice('오늘 세차 일지가 기록되었습니다! (+14일 뒤 다음 세차 추천일 자동 설정)');
+
+    const nextDateLabel = formatKoreanShortDate(saved.nextRecommendedAt);
+    if (saved.nextWashRule === 'custom') {
+      setNotice(
+        `세차 일지가 저장되었습니다! 직접 지정한 ${nextDateLabel} 기준으로 다음 세차 D-day가 카운팅됩니다.`,
+      );
+    } else if (saved.nextWashRule === 'coating_d14' && saved.coatingExpiresAt) {
+      setNotice(
+        `세차 일지가 저장되었습니다! ${saved.coatingProductName ?? '코팅'} 만료일(${formatKoreanShortDate(saved.coatingExpiresAt)}) 기준 D-14인 ${nextDateLabel}로 설정되었습니다.`,
+      );
+    } else if (saved.nextWashRule === 'inherited_previous') {
+      setNotice(
+        `세차 일지가 저장되었습니다! 코팅 미시공으로 이전 세차 기준(${nextDateLabel})이 그대로 유지됩니다.`,
+      );
+    } else {
+      setNotice(
+        `오늘 세차 일지가 기록되었습니다! (+14일 뒤 ${nextDateLabel} 다음 세차 추천일 자동 설정)`,
+      );
+    }
     setShowSavedConfirm(true);
   };
 
@@ -162,6 +280,15 @@ export function WashLogPanel({
                   : dDay === 0
                     ? '오늘 세차 추천일!'
                     : `추천일 ${Math.abs(dDay)}일 경과`}
+              </Badge>
+            ) : null}
+            {activeCoating && coatingDDay !== null ? (
+              <Badge variant={coatingDDay <= 14 ? 'warning' : 'info'}>
+                {coatingDDay > 0
+                  ? `코팅 만료 D-${coatingDDay}`
+                  : coatingDDay === 0
+                    ? '코팅 만료일!'
+                    : `코팅 만료 ${Math.abs(coatingDDay)}일 경과`}
               </Badge>
             ) : null}
           </div>
@@ -231,12 +358,29 @@ export function WashLogPanel({
       ) : null}
 
       {/* Summary Stats Row */}
-      <div className="grid grid-cols-3 gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
           <p className="text-[11px] font-bold text-slate-500">마지막 세차일</p>
           <p className="mt-0.5 text-sm font-extrabold text-slate-950">
             {latestLog ? formatKoreanShortDate(latestLog.washedAt) : '기록 없음'}
           </p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+          <p className="text-[11px] font-bold text-slate-500">코팅 지속 · 만료일</p>
+          {activeCoating ? (
+            <>
+              <p className="mt-0.5 text-sm font-extrabold text-emerald-800">
+                {formatKoreanShortDate(activeCoating.coatingExpiresAt)}
+              </p>
+              <p className="mt-0.5 truncate text-[10px] font-semibold text-slate-500">
+                {activeCoating.coatingProductName} ({activeCoating.coatingDurationDays}일)
+              </p>
+            </>
+          ) : (
+            <p className="mt-0.5 text-sm font-extrabold text-slate-400">
+              코팅 미시공
+            </p>
+          )}
         </div>
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
           <p className="text-[11px] font-bold text-slate-500">다음 세차 추천일</p>
@@ -245,6 +389,11 @@ export function WashLogPanel({
               ? formatKoreanShortDate(latestLog.nextRecommendedAt)
               : '세차 후 자동 계산'}
           </p>
+          {latestLog?.nextWashRule ? (
+            <p className="mt-0.5 truncate text-[10px] font-semibold text-slate-500">
+              {NEXT_WASH_RULE_LABELS[latestLog.nextWashRule]}
+            </p>
+          ) : null}
         </div>
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
           <p className="text-[11px] font-bold text-slate-500">누적 세차 횟수</p>
@@ -291,13 +440,7 @@ export function WashLogPanel({
                     <button
                       key={p.id}
                       type="button"
-                      onClick={() =>
-                        setSelectedProducts((prev) =>
-                          active
-                            ? prev.filter((name) => name !== p.nameKo)
-                            : [...prev, p.nameKo],
-                        )
-                      }
+                      onClick={() => handleToggleQuickProduct(p.nameKo)}
                       className={`rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
                         active
                           ? 'border-sky-600 bg-sky-600 text-white'
@@ -311,6 +454,177 @@ export function WashLogPanel({
               </div>
             </div>
           ) : null}
+
+          {/* Coating Product & Duration Settings */}
+          <div className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                코팅 시공 &amp; 지속주기 설정
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  data-testid="coating-applied-no"
+                  onClick={() => setCoatingApplied(false)}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                    !coatingApplied
+                      ? 'border-slate-900 bg-slate-900 text-white'
+                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  코팅 안 함 (이전 기준 유지)
+                </button>
+                <button
+                  type="button"
+                  data-testid="coating-applied-yes"
+                  onClick={() => setCoatingApplied(true)}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                    coatingApplied
+                      ? 'border-emerald-600 bg-emerald-600 text-white'
+                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  코팅 시공함 (새 일자로 연장)
+                </button>
+              </div>
+            </div>
+
+            {coatingApplied ? (
+              <div className="grid gap-2 sm:grid-cols-3">
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="coating-product-select"
+                    className="block text-[11px] font-bold text-slate-600"
+                  >
+                    사용 코팅 제품
+                  </label>
+                  <select
+                    id="coating-product-select"
+                    data-testid="coating-product-select"
+                    value={coatingPresetId}
+                    onChange={(e) => handleSelectCoatingPreset(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                  >
+                    {COATING_PRODUCT_PRESETS.map((preset) => (
+                      <option key={preset.id} value={preset.id}>
+                        {preset.nameKo} ({preset.durationDays}일 · {preset.categoryLabel})
+                      </option>
+                    ))}
+                    <option value={CUSTOM_COATING_PRESET_ID}>직접 입력</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="coating-duration-input"
+                    className="block text-[11px] font-bold text-slate-600"
+                  >
+                    코팅 지속일수 (일)
+                  </label>
+                  <input
+                    id="coating-duration-input"
+                    data-testid="coating-duration-input"
+                    type="number"
+                    min={1}
+                    max={730}
+                    value={coatingDurationDays}
+                    onChange={(e) => {
+                      const next = Number.parseInt(e.target.value, 10);
+                      setCoatingDurationDays(
+                        Number.isNaN(next) ? 1 : Math.max(1, Math.min(730, next)),
+                      );
+                    }}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-900"
+                  />
+                </div>
+
+                {coatingPresetId === CUSTOM_COATING_PRESET_ID ? (
+                  <div className="sm:col-span-3">
+                    <input
+                      type="text"
+                      value={customCoatingName}
+                      onChange={(e) => setCustomCoatingName(e.target.value)}
+                      placeholder="사용한 코팅 제품명 직접 입력 (예: 그래핀 세라믹 스프레이)"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-900"
+                    />
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <p className="text-[11px] leading-relaxed text-slate-500">
+                코팅을 하지 않고 일반 세차만 기록하면, 코팅 만료일과 다음 세차 추천일은{' '}
+                <strong className="text-slate-700">이전 세차 기준</strong>으로 그대로 카운팅됩니다.
+              </p>
+            )}
+
+            {/* Optional Custom Next Wash Date */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <label
+                  htmlFor="custom-next-wash-date"
+                  className="text-[11px] font-bold text-slate-600"
+                >
+                  다음 세차일 직접 지정 (선택):
+                </label>
+                <input
+                  id="custom-next-wash-date"
+                  data-testid="custom-next-wash-date"
+                  type="date"
+                  value={customNextWashDate}
+                  onChange={(e) => setCustomNextWashDate(e.target.value)}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-900"
+                />
+                {customNextWashDate ? (
+                  <button
+                    type="button"
+                    onClick={() => setCustomNextWashDate('')}
+                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-100"
+                  >
+                    자동(D-14)으로 초기화
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
+            {/* Live Schedule Calculation Preview */}
+            <div
+              data-testid="wash-schedule-preview"
+              className="rounded-lg bg-sky-50/80 px-2.5 py-2 text-[11px] font-semibold text-sky-950"
+            >
+              {schedulePreview.nextWashRule === 'custom' ? (
+                <span>
+                  직접 지정한{' '}
+                  <strong>{formatKoreanShortDate(schedulePreview.nextRecommendedAt)}</strong>{' '}
+                  기준으로 카운팅됩니다.
+                  {schedulePreview.coatingExpiresAt
+                    ? ` (코팅 만료 예정: ${formatKoreanShortDate(schedulePreview.coatingExpiresAt)})`
+                    : ''}
+                </span>
+              ) : schedulePreview.nextWashRule === 'coating_d14' &&
+                schedulePreview.coatingExpiresAt ? (
+                <span>
+                  코팅 만료 예정{' '}
+                  <strong>{formatKoreanShortDate(schedulePreview.coatingExpiresAt)}</strong>{' '}
+                  ({schedulePreview.coatingDurationDays}일) → 다음 세차 추천일{' '}
+                  <strong>{formatKoreanShortDate(schedulePreview.nextRecommendedAt)}</strong>{' '}
+                  (종료일 기준 D-14)
+                </span>
+              ) : schedulePreview.nextWashRule === 'inherited_previous' ? (
+                <span>
+                  코팅 미시공 → 이전 세차 기준 추천일{' '}
+                  <strong>{formatKoreanShortDate(schedulePreview.nextRecommendedAt)}</strong>
+                  으로 계속 카운팅됩니다.
+                </span>
+              ) : (
+                <span>
+                  코팅 미시공 첫 기록 → 기본 14일 주기{' '}
+                  <strong>{formatKoreanShortDate(schedulePreview.nextRecommendedAt)}</strong>
+                  로 설정됩니다.
+                </span>
+              )}
+            </div>
+          </div>
 
           <div className="flex flex-wrap gap-2">
             <input
@@ -353,6 +667,26 @@ export function WashLogPanel({
                     세차 전 오염도 {entry.preWashDirtScore}%
                   </span>
                 </div>
+                {entry.coatingApplied && entry.coatingExpiresAt ? (
+                  <p className="text-[11px] font-bold text-emerald-700">
+                    코팅 시공: {entry.coatingProductName ?? '코팅제'} (
+                    {entry.coatingDurationDays ?? 30}일 · 만료{' '}
+                    {formatKoreanShortDate(entry.coatingExpiresAt)})
+                  </p>
+                ) : entry.coatingApplied === false ? (
+                  <p className="text-[11px] font-semibold text-slate-500">
+                    코팅 미시공
+                    {entry.nextWashRule === 'inherited_previous'
+                      ? ' · 이전 세차 기준 유지'
+                      : ''}
+                  </p>
+                ) : null}
+                <p className="text-[11px] font-semibold text-slate-600">
+                  다음 세차: {formatKoreanShortDate(entry.nextRecommendedAt)}
+                  {entry.nextWashRule
+                    ? ` (${NEXT_WASH_RULE_LABELS[entry.nextWashRule]})`
+                    : ''}
+                </p>
                 {entry.productsUsed.length > 0 ? (
                   <p className="text-[11px] font-semibold text-sky-800">
                     사용 용품: {entry.productsUsed.join(', ')}
