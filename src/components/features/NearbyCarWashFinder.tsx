@@ -92,6 +92,7 @@ export function NearbyCarWashFinder({
       nextSortBy: CarWashSort;
       liveOsm: '0' | '1';
       fallbackLabel?: string;
+      searchAreaQuery?: string;
     }) => {
       abortRef.current?.abort();
       const controller = new AbortController();
@@ -109,6 +110,9 @@ export function NearbyCarWashFinder({
           radiusKm: '10',
           liveOsm: params.liveOsm,
         });
+        if (params.searchAreaQuery?.trim()) {
+          query.set('areaQuery', params.searchAreaQuery.trim());
+        }
 
         const response = await fetch(`/api/car-washes?${query.toString()}`, {
           signal: controller.signal,
@@ -123,8 +127,11 @@ export function NearbyCarWashFinder({
         }
         const nextData = parsed.data.data;
         setResult(nextData);
+        setCoords(nextData.center);
         setSelectedPlaceId(nextData.places[0]?.id ?? null);
-        if (nextData.resolvedLocationLabel) {
+        if (params.searchAreaQuery?.trim() && nextData.resolvedLocationLabel) {
+          setLocationLabel(`${nextData.resolvedLocationLabel} (실시간 동네 검색)`);
+        } else if (nextData.resolvedLocationLabel) {
           setLocationLabel(`${nextData.resolvedLocationLabel} (내 실시간 위치)`);
         } else if (params.fallbackLabel) {
           setLocationLabel(params.fallbackLabel);
@@ -725,21 +732,48 @@ export function NearbyCarWashFinder({
             </button>
           </div>
 
-          <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              aria-label="세차장 이름 또는 동네명 검색"
-              data-testid="carwash-area-search"
-              value={areaQuery}
-              onChange={(e) => setAreaQuery(e.target.value)}
-              placeholder="타지 동네명·매장명 검색 (예: 강남, 송파)"
-              className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pr-3 pl-8 text-xs font-medium text-slate-900 placeholder:text-slate-400"
-            />
-          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = areaQuery.trim();
+              if (!q) return;
+              setIsLiveGps(true);
+              void fetchCarWashes({
+                lat: coords.lat,
+                lng: coords.lng,
+                nextWashType: washType,
+                nextSortBy: sortBy,
+                liveOsm: '1',
+                searchAreaQuery: q,
+                fallbackLabel: `${q} (실시간 동네 검색)`,
+              });
+            }}
+            className="flex min-w-[240px] flex-1 items-center gap-1.5 sm:max-w-sm"
+          >
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                aria-label="세차장 이름 또는 동네명 검색"
+                data-testid="carwash-area-search"
+                value={areaQuery}
+                onChange={(e) => setAreaQuery(e.target.value)}
+                placeholder="타지 동네명 검색 (예: 수원 영통, 해운대)"
+                className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pr-3 pl-8 text-xs font-medium text-slate-900 placeholder:text-slate-400"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={isLoading || areaQuery.trim().length === 0}
+              data-testid="carwash-area-live-search-btn"
+              className="shrink-0 rounded-xl bg-sky-700 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-sky-800 disabled:opacity-50"
+            >
+              동네 검색
+            </button>
+          </form>
         </div>
 
         {/* Results Grid */}

@@ -509,6 +509,7 @@ export const CarWashSearchQuerySchema = z.object({
   sortBy: CarWashSortSchema.default('distance'),
   radiusKm: z.coerce.number().finite().min(1).max(100).default(15),
   liveOsm: z.enum(['0', '1']).default('1'),
+  areaQuery: z.string().trim().max(80).optional(),
 });
 export type CarWashSearchQuery = z.infer<typeof CarWashSearchQuerySchema>;
 

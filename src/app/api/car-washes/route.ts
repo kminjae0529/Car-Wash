@@ -15,6 +15,7 @@ export async function GET(request: NextRequest) {
     sortBy: searchParams.get('sortBy') ?? undefined,
     radiusKm: searchParams.get('radiusKm') ?? undefined,
     liveOsm: searchParams.get('liveOsm') ?? undefined,
+    areaQuery: searchParams.get('areaQuery') ?? undefined,
   });
 
   if (!parsed.success) {

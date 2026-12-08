@@ -14,6 +14,8 @@ const OVERPASS_ENDPOINTS = [
 ] as const;
 const NOMINATIM_REVERSE_URL =
   'https://nominatim.openstreetmap.org/reverse';
+const NOMINATIM_SEARCH_URL =
+  'https://nominatim.openstreetmap.org/search';
 const KAKAO_LOCAL_KEYWORD_URL =
   'https://dapi.kakao.com/v2/local/search/keyword.json';
 
@@ -392,11 +394,62 @@ async function fetchKakaoNearbyCarWashes(
   }
 }
 
+interface NominatimSearchHit {
+  lat?: string;
+  lon?: string;
+  display_name?: string;
+}
+
+async function geocodeKoreanArea(
+  areaQuery: string,
+): Promise<{ lat: number; lng: number; label: string } | null> {
+  const q = areaQuery.trim();
+  if (!q) return null;
+  try {
+    const params = new URLSearchParams({
+      format: 'json',
+      countrycodes: 'kr',
+      limit: '1',
+      'accept-language': 'ko',
+      q,
+    });
+    const res = await fetch(`${NOMINATIM_SEARCH_URL}?${params.toString()}`, {
+      headers: {
+        'User-Agent': 'CarWashGuideWebApp/1.0',
+      },
+      signal: AbortSignal.timeout(3500),
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const hits = (await res.json()) as NominatimSearchHit[];
+    const first = hits[0];
+    if (!first?.lat || !first?.lon) return null;
+    const lat = Number.parseFloat(first.lat);
+    const lng = Number.parseFloat(first.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    return { lat, lng, label: q };
+  } catch {
+    return null;
+  }
+}
+
 export async function searchNearbyCarWashes(
   query: CarWashSearchQuery,
 ): Promise<CarWashSearchResult> {
-  const { lat, lng, washType, sortBy, radiusKm, liveOsm } = query;
+  let { lat, lng } = query;
+  const { washType, sortBy, radiusKm, liveOsm, areaQuery } = query;
   const { KAKAO_REST_API_KEY } = getEnv();
+
+  let resolvedLocationLabel: string | undefined;
+
+  if (areaQuery && areaQuery.trim().length > 0) {
+    const geocoded = await geocodeKoreanArea(areaQuery);
+    if (geocoded) {
+      lat = geocoded.lat;
+      lng = geocoded.lng;
+      resolvedLocationLabel = geocoded.label;
+    }
+  }
 
   const curatedPlaces: CarWashPlace[] = CURATED_CAR_WASHES.map((seed) => ({
     ...seed,
@@ -409,11 +462,12 @@ export async function searchNearbyCarWashes(
   }));
 
   let livePlaces: CarWashPlace[] = [];
-  let resolvedLocationLabel: string | undefined;
 
   if (liveOsm === '1') {
     const [geoLabel, fetchedPlaces] = await Promise.all([
-      reverseGeocodeKoreanLabel(lat, lng),
+      resolvedLocationLabel
+        ? Promise.resolve(resolvedLocationLabel)
+        : reverseGeocodeKoreanLabel(lat, lng),
       KAKAO_REST_API_KEY
         ? fetchKakaoNearbyCarWashes(lat, lng, radiusKm, KAKAO_REST_API_KEY)
         : fetchOsmNearbyCarWashes(lat, lng, radiusKm),
