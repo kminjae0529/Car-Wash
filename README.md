@@ -23,13 +23,13 @@
 | **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 124/124 · `E2E` 87/87 |
 | **테스트 리포트** | [`WORK_REPORT.md`](WORK_REPORT.md) |
 
-### 🎬 라이브 데모 (현대자동차 공식 360° VR 기준)
+### 🎬 라이브 데모 (전체 기능 풀 워크스루 · 화면당 3.5~4초)
 
-> 공식 20프레임 360° 어라운드 뷰를 지원하는 **현대자동차 `아이오닉 5` · `그랜저 GN7`** 기준으로 촬영되었습니다.
+> 360° VR · OEM 도장 리컬러링 · 360° 동영상 품질 분석 · 뷰 전용 위젯 · 도장 컨디션 날씨 리포트 · 코팅 D-14 세차일지 · 내 차 관리 도우미 & 희석비 · OpenStreetMap & OSRM 실제 도로 세차장 지도까지 전 기능을 화면당 **3.5~4초 간격**으로 천천히 볼 수 있도록 촬영했습니다.
 
-![Car Wash Guide 360 VR Live Demo](docs/media/demo.gif)
+![Car Wash Guide Full Walkthrough Live Demo](docs/media/demo.gif)
 
-- 🎥 고화질 원본 영상: [`docs/media/demo.webm`](docs/media/demo.webm)
+- 🎥 고화질 원본 영상 (1280×800): [`docs/media/demo.webm`](docs/media/demo.webm)
 
 ---
 
