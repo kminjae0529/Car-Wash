@@ -52,6 +52,34 @@ const WASH_TYPE_BADGE_VARIANT: Record<
   self: 'info',
 };
 
+const SAVED_LOCATION_STORAGE_KEY = 'car_wash_saved_location_v1';
+
+interface SavedHomeLocation {
+  lat: number;
+  lng: number;
+  label: string;
+}
+
+function readSavedHomeLocation(): SavedHomeLocation | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SAVED_LOCATION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedHomeLocation>;
+    if (
+      typeof parsed.lat === 'number' &&
+      typeof parsed.lng === 'number' &&
+      typeof parsed.label === 'string' &&
+      parsed.label.trim().length > 0
+    ) {
+      return { lat: parsed.lat, lng: parsed.lng, label: parsed.label };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export interface NearbyCarWashFinderProps {
   initialResult: CarWashSearchResult;
   selectedMaterialId: SurfaceMaterialId;
@@ -79,6 +107,7 @@ export function NearbyCarWashFinder({
   );
   const [isLoading, setIsLoading] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
+  const [geoInfo, setGeoInfo] = useState<string | null>(null);
   const [areaQuery, setAreaQuery] = useState('');
   const [onlyPaintSafe, setOnlyPaintSafe] = useState(false);
   const [onlyLateNight, setOnlyLateNight] = useState(false);
@@ -156,52 +185,125 @@ export function NearbyCarWashFinder({
     [],
   );
 
-  const handleUseMyLocation = useCallback(() => {
-    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
-      setGeoError(
-        '현재 브라우저에서 위치 정보(GPS)를 지원하지 않습니다. 아래 지역을 선택해 주세요.',
-      );
-      return;
-    }
-
-    setIsLoading(true);
-    setGeoError(null);
-
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const nextLat = Math.round(position.coords.latitude * 100000) / 100000;
-        const nextLng = Math.round(position.coords.longitude * 100000) / 100000;
-        setCoords({ lat: nextLat, lng: nextLng });
+  const fallbackToNetworkLocation = useCallback(async () => {
+    try {
+      const res = await fetch('/api/my-location');
+      if (!res.ok) throw new Error('network location failed');
+      const json = (await res.json()) as {
+        ok?: boolean;
+        data?: { lat: number; lng: number; label: string; source: string };
+      };
+      if (json.ok && json.data) {
+        const { lat, lng, label, source } = json.data;
+        setCoords({ lat, lng });
         setIsLiveGps(true);
-        const coordText = `내 현재 위치 (${nextLat.toFixed(4)}, ${nextLng.toFixed(4)})`;
-        setLocationLabel(coordText);
-        void fetchCarWashes({
-          lat: nextLat,
-          lng: nextLng,
+        const displayLabel = `${label} (${source === 'ip_network' ? '네트워크 자동 위치' : '기본 위치'})`;
+        setLocationLabel(displayLabel);
+        setGeoError(null);
+        setGeoInfo(
+          '브라우저 GPS 권한이 제한되어 네트워크 위치로 자동 설정했습니다. 더 정확한 동네는 아래 "동네 검색" 후 "내 기본 위치로 저장"을 눌러 고정할 수 있습니다.',
+        );
+        await fetchCarWashes({
+          lat,
+          lng,
           nextWashType: washType,
           nextSortBy: sortBy,
           liveOsm: '1',
-          fallbackLabel: coordText,
+          fallbackLabel: displayLabel,
         });
-      },
-      () => {
-        setIsLoading(false);
-        setGeoError(
-          '위치 권한이 거부되었거나 GPS 신호를 가져올 수 없습니다. 브라우저 주소창 왼쪽 위치 권한을 허용해 주세요.',
-        );
-      },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 },
+        return;
+      }
+    } catch {
+      // Ignore and show guidance
+    }
+    setIsLoading(false);
+    setGeoError(
+      '브라우저 위치 권한을 가져올 수 없습니다. 아래 "동네 검색"에 내 동네를 입력해 바로 찾아보세요.',
     );
   }, [fetchCarWashes, sortBy, washType]);
 
-  // Auto-locate when user explicitly enters the Nearby Car Wash tab
+  const handleSaveCurrentAsHome = () => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(
+        SAVED_LOCATION_STORAGE_KEY,
+        JSON.stringify({ lat: coords.lat, lng: coords.lng, label: locationLabel }),
+      );
+      setGeoError(null);
+      setGeoInfo(`"${locationLabel}"이(가) 내 기본 위치로 저장되었습니다. 다음 방문 시 자동 적용됩니다.`);
+    } catch {
+      // Ignore storage error
+    }
+  };
+
+  const handleUseMyLocation = useCallback(() => {
+    setIsLoading(true);
+    setGeoError(null);
+    setGeoInfo(null);
+
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+      void fallbackToNetworkLocation();
+      return;
+    }
+
+    const onSuccess = (position: GeolocationPosition) => {
+      const nextLat = Math.round(position.coords.latitude * 100000) / 100000;
+      const nextLng = Math.round(position.coords.longitude * 100000) / 100000;
+      setCoords({ lat: nextLat, lng: nextLng });
+      setIsLiveGps(true);
+      const coordText = `내 현재 위치 (${nextLat.toFixed(4)}, ${nextLng.toFixed(4)})`;
+      setLocationLabel(coordText);
+      void fetchCarWashes({
+        lat: nextLat,
+        lng: nextLng,
+        nextWashType: washType,
+        nextSortBy: sortBy,
+        liveOsm: '1',
+        fallbackLabel: coordText,
+      });
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      onSuccess,
+      () => {
+        // Retry once with standard Wi-Fi/network accuracy before IP fallback
+        navigator.geolocation.getCurrentPosition(
+          onSuccess,
+          () => {
+            void fallbackToNetworkLocation();
+          },
+          { enableHighAccuracy: false, timeout: 4500, maximumAge: 60000 },
+        );
+      },
+      { enableHighAccuracy: true, timeout: 5000, maximumAge: 15000 },
+    );
+  }, [fallbackToNetworkLocation, fetchCarWashes, sortBy, washType]);
+
+  // Auto-locate (or restore saved home location) when user enters the Nearby Car Wash tab
   useEffect(() => {
     if (!autoLocateOnMount || autoLocatedOnceRef.current) {
       return;
     }
     autoLocatedOnceRef.current = true;
-    handleUseMyLocation();
-  }, [autoLocateOnMount, handleUseMyLocation]);
+    const saved = readSavedHomeLocation();
+    const timer = window.setTimeout(() => {
+      if (saved) {
+        void fetchCarWashes({
+          lat: saved.lat,
+          lng: saved.lng,
+          nextWashType: washType,
+          nextSortBy: sortBy,
+          liveOsm: '1',
+          fallbackLabel: saved.label,
+        });
+      } else {
+        handleUseMyLocation();
+      }
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [autoLocateOnMount, fetchCarWashes, handleUseMyLocation, sortBy, washType]);
 
   // Clean up GPS watch on unmount
   useEffect(() => {
@@ -404,6 +506,16 @@ export function NearbyCarWashFinder({
               />
               {isWatchingGps ? '실시간 GPS 추적 중' : '이동 중 실시간 추적'}
             </button>
+
+            <button
+              type="button"
+              onClick={handleSaveCurrentAsHome}
+              data-testid="save-home-location-btn"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-xs font-bold text-sky-900 transition hover:bg-sky-100"
+            >
+              <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+              내 기본 위치로 저장
+            </button>
           </div>
         </div>
 
@@ -419,6 +531,16 @@ export function NearbyCarWashFinder({
                 ? '현재 무광 도장이 선택되어 있습니다. 브러시식 자동세차는 광택 얼룩과 손상을 유발하므로 손세차 또는 셀프세차(무광 안전)를 권장합니다.'
                 : '현재 PPF 보호필름이 선택되어 있습니다. 브러시식 자동세차는 필름 끝단 들뜸 위험이 있으므로 손세차·셀프세차 또는 노터치 자동세차를 권장합니다.'}
             </p>
+          </div>
+        ) : null}
+
+        {geoInfo ? (
+          <div
+            role="status"
+            data-testid="geo-info-banner"
+            className="mt-3 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-950"
+          >
+            {geoInfo}
           </div>
         ) : null}
 
