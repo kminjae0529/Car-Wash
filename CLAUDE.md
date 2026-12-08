@@ -34,6 +34,8 @@ npm run test:e2e       # Playwright E2E 테스트 (Chromium)
    - `any`, `@ts-ignore`, `@ts-expect-error`, `eslint-disable`, `test.skip`으로 검증 게이트를 우회하는 것을 엄격히 금지합니다.
 4. **3-Strike Circuit Breaker**:
    - 동일한 빌드/테스트 오류가 3회 연속 반복되면 무작정 재시도하지 말고, 원인 분석과 대안을 정리하여 사용자에게 보고합니다.
+5. **README.md 필수 최신화 (Always Sync README)**:
+   - 어떤 기능이든 새로 추가하거나 기존 기능을 수정한 경우, 반드시 `README.md`에도 해당 기능 설명·표·테스트 수치를 함께 수정 또는 추가합니다.
 
 ---
 
