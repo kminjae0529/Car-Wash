@@ -8,7 +8,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Zod](https://img.shields.io/badge/Zod_Validation-3E67B1?style=flat-square&logo=zod&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-115%2F115_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-120%2F120_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright_E2E-81%2F81_PASS-2EAD33?style=flat-square&logo=playwright&logoColor=white)
 
 ---
@@ -20,7 +20,7 @@
 | **프로젝트명** | 카워시 가이드 (Car Wash Guide) |
 | **플랫폼** | Next.js 16 풀스택 웹 · macOS 상단바 동반 앱 · 모바일 PWA |
 | **등록 데이터** | 12개 제조사 · 246개 차종 (100% 실사 PNG) · 세차용품 34종 · 8대 재질 |
-| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 115/115 · `E2E` 81/81 |
+| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 120/120 · `E2E` 81/81 |
 | **테스트 리포트** | [`WORK_REPORT.md`](WORK_REPORT.md) |
 
 ### 🎬 라이브 데모 (현대자동차 공식 360° VR 기준)
@@ -50,7 +50,7 @@
 | **용품 안전** | 내 차 재질에 안전한 제품인지 모름 | 8대 재질별 맞춤 추천 & 금지 성분 경고 |
 | **사용 방법** | 사용 부위·희석 비율·순서를 모름 | 단계별 활용법 · 희석비 계산기 · 3단계 체크리스트 |
 | **기후 판단** | 세차 직후 비가 오거나 타이밍을 놓침 | Open-Meteo 3일 예보 기반 ‘오늘 세차 지수’ |
-| **코팅 주기** | 마지막 세차일·코팅 주기를 잊어버림 | 내 차고 저장 · 세차 일지 · 14일 D-Day 알림 |
+| **코팅 주기** | 마지막 세차일·제품별 코팅 주기를 잊어버림 | 제품별 코팅 지속일수 추적 · 종료일 기준 D-14 자동 계산 |
 | **상태 확인** | 내 차 오염 상태를 직관적으로 보기 어려움 | 360° 뷰어 · 7부위 오염도 · 뷰 전용 실시간 위젯 |
 | **세차장** | 주변의 안전한 세차장을 찾기 어려움 | 실시간 GPS 세차장 레이더 · 무광/PPF 안전 표시 |
 
@@ -91,12 +91,37 @@
 
 ## ✨ 4. 주요 기능 & 화면 미리보기
 
-1. **메인 상단 헤더 통합 차량 선택 (12사 · 246종 · VIN 자동 인식)**
-2. **360° 어라운드 뷰 · 무료 Canvas 리컬러 · 7부위 오염도 & 60fps 자동 세차 애니메이션**
-3. **사용자 360° 동영상 촬영 안내 규칙 & 실시간 품질 진단** (밝기·채도·속도·부족 구간)
-4. **기후 예보 기반 ‘오늘 세차 지수’ & 초보자 3단계 체크리스트 + 내 차고 & 세차 일지** (작성 완료 확인 알림창 & 자동 스크롤)
-5. **뷰 전용 멀티 플랫폼 위젯 + 차량 애칭(변경/초기화) + 호버/터치 반응형 이모티콘 & 꽃 이펙트** (`🥰🌸🌼✨`)
-6. **실시간 GPS 세차장 레이더 맵 & 재질별 맞춤 세차용품·희석비 계산기**
+### 구현된 전체 기능 목록
+
+1. **통합 차량 카탈로그 & 헤더 선택기 (12사 · 246종 · VIN 자동 인식)**
+   - 국산 6사(현대·기아·제네시스·KGM·쉐보레·르노) 및 수입 6사(BMW·벤츠·아우디·볼보·포르쉐·테슬라) **246종 100% 실사 PNG** 수록
+   - 메인 상단 헤더 통합 선택기, 17자리 **VIN(차대번호) 자동 인식**, 모바일(375px) `document.body` 포털 바텀시트 지원
+2. **360° 어라운드 뷰 & 무료 Canvas OEM 도장 리컬러링 (1,425개 순정 색상)**
+   - 현대·기아·제네시스 46종 공식 360° 턴테이블 + 200종 실사 누끼 컷아웃
+   - 유료 API 없이 3-Pass 픽셀 분류 Canvas 리컬러링으로 유광·메탈릭·무광 순정 색상 실시간 변경
+3. **7부위 오염도 시각화 & 60fps 자동 세차 애니메이션**
+   - 전면·보닛·루프·측면·후면·휠·유리 7부위 개별 오염도 조절 및 실시간 캔버스 합성
+   - 고압수 → 거품 → 헹굼 → 광택 60fps 자동 세차 시뮬레이션
+4. **사용자 360° 동영상 촬영 규칙 안내 & 실시간 품질 분석기**
+   - 촬영 전 4대 규칙(밝기·채도·속도·4구간 완주) 사전 안내 후 12프레임 로컬 분석
+   - **밝기 · 채도 · 촬영 속도 · 더 찍어야 하는 구간(전면/우측/후면/좌측)** 진단 및 4방면 뷰어 원클릭 적용
+5. **기후 예보 기반 ‘오늘 세차 지수’ & 초보자 3단계 세차 체크리스트**
+   - Open-Meteo 3일 기상 예보(강수확률·기온) 기반 세차 추천/보류 지수 제공 및 프리워시→본세차→마무리 3단계 체크리스트
+6. **내 차고 & 세차 일지 — 코팅 제품별 지속일수 & 종료일 D-14 자동 계산**
+   - **코팅 제품 10종 프리셋(30일~365일) + 직접 입력**으로 사용 제품별 코팅 만료일 자동 추적
+   - **다음 세차일 4단계 규칙**: 사용자 직접 지정일 우선 / 기본은 **코팅 종료일로부터 D-14** / 재코팅 시 새 세차일 기준 자동 연장 / **코팅 미시공 시 이전 세차 기준 유지**
+   - 작성 완료 시 **확인 알림창**(`확인하러 가기` 클릭 시 저장된 내역 자동 스크롤·하이라이트) 및 JSON 백업/복원 지원
+7. **뷰 전용 멀티 플랫폼 위젯 · 차량 별명(애칭) · 반응형 이모티콘**
+   - 맥북 상단바 동반 앱(`NSStatusBar`) · 독립 팝업 위젯(`/widget`) · 모바일 잠금화면 PWA 미리보기/알림 (100% 뷰 전용, 도장+오염도 스냅샷 실시간 동기화)
+   - **차량 별명 설정(변경 / 초기화)** 및 위젯 호버·터치 시 청결도에 따른 **반응형 이모티콘 & 꽃/거품 이펙트** (`😊→🥰 + 🌸🌼✨🌷`)
+8. **재질별 맞춤 세차용품 추천 · 금지 경고 · 희석비 계산기 · 차종별 인기 순위**
+   - 8대 재질(유광·무광·PPF·가죽·알칸타라·크롬·유리·휠/타이어)별 안전/주의/금지 판정 + 도장 톤(다크/라이트/무광) 맞춤 추천
+   - 세차용품 34종 상세 활용법, 물/약재 실시간 희석비 계산기, 국산/수입 차종별 세차용품 인기 순위
+9. **내 위치 기반 실시간 GPS 세차장 레이더 맵**
+   - 탭 진입 시 고정밀 GPS 자동 탐색 + `watchPosition` 실시간 위치 추적 + 다중 Overpass 미러 & Nominatim 한국어 주소 변환
+   - 무광/PPF 안전(노브러쉬·셀프·손세차) 필터 및 거리순 정렬
+
+### 화면 미리보기
 
 #### 1) 홈 · 아이오닉 5 360° VR & 위젯 바
 ![홈 360 히어로](docs/media/01-home-360-hero.png)
@@ -139,7 +164,7 @@
 - **Full-Stack**: Next.js 16 (App Router, Turbopack) · React 19 · TypeScript (`strict`) · Tailwind CSS v4 · Zod
 - **Graphics & Widget**: HTML5 Canvas 2D · macOS Swift (`NSStatusBar` + `NSTrackingArea`) · PWA Service Worker (`public/sw.js`)
 - **Open APIs**: Open-Meteo · NHTSA vPIC · OpenStreetMap Overpass & Nominatim · (선택) Kakao Local
-- **Verification**: Vitest (**115/115 PASS**) · Playwright E2E (**81/81 PASS**)
+- **Verification**: Vitest (**120/120 PASS**) · Playwright E2E (**81/81 PASS**)
 
 ```bash
 # 의존성 설치 및 로컬 실행
@@ -149,7 +174,7 @@ npm run dev         # http://localhost:3000
 # 5-Gate 하네스 전체 검증
 npm run typecheck   # tsc --noEmit (0 errors)
 npm run lint        # eslint src tests --max-warnings=0 (0 warnings)
-npm run test:run    # vitest run (115/115 PASS)
+npm run test:run    # vitest run (120/120 PASS)
 npm run build       # next build
 npm run test:e2e    # playwright test (81/81 PASS)
 ```
