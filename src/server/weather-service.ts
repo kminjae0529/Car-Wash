@@ -1,3 +1,15 @@
+export type DustRiskLevel = 'low' | 'moderate' | 'high';
+export type CoatingWorkStatus =
+  | 'optimal'
+  | 'caution_humidity'
+  | 'caution_wind'
+  | 'caution_temp';
+export type DrivingAlertTag =
+  | 'black_ice'
+  | 'heavy_rain'
+  | 'strong_wind'
+  | 'high_dust';
+
 export interface DailyWeatherSummary {
   dateLabel: string;
   weatherCode: number;
@@ -15,11 +27,20 @@ export interface WashWeatherIndexResult {
   currentTemp: number;
   humidity: number;
   windKmh: number;
+  pm10: number | null;
+  pm25: number | null;
+  dustLevel: DustRiskLevel;
+  dustLabel: string;
+  coatingWorkStatus: CoatingWorkStatus;
+  coatingWorkLabel: string;
+  cleanStreakDays: number;
+  drivingAlerts: DrivingAlertTag[];
   days: DailyWeatherSummary[];
   source: 'open_meteo_live' | 'fallback';
 }
 
 const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast';
+const OPEN_METEO_AQ_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 
 function describeWmoCode(code: number): string {
   if (code === 0) return '맑음';
@@ -33,13 +54,95 @@ function describeWmoCode(code: number): string {
   return '뇌우/강수';
 }
 
+export interface WashWeatherScoreOptions {
+  humidity?: number;
+  windKmh?: number;
+  pm10?: number | null;
+  pm25?: number | null;
+}
+
+export function evaluatePaintWorkEnvironment(input: {
+  currentTemp: number;
+  humidity: number;
+  windKmh: number;
+  pm10: number | null;
+  pm25: number | null;
+  days: readonly DailyWeatherSummary[];
+}): Pick<
+  WashWeatherIndexResult,
+  | 'dustLevel'
+  | 'dustLabel'
+  | 'coatingWorkStatus'
+  | 'coatingWorkLabel'
+  | 'cleanStreakDays'
+  | 'drivingAlerts'
+> {
+  const pm10Val = input.pm10 ?? 25;
+  const pm25Val = input.pm25 ?? 12;
+
+  let dustLevel: DustRiskLevel = 'low';
+  let dustLabel = '미세먼지 낮음 · 도장 청결 유지 유리';
+  if (pm10Val >= 81 || pm25Val >= 36) {
+    dustLevel = 'high';
+    dustLabel = '미세먼지 나쁨 · 프리워시 필수';
+  } else if (pm10Val >= 31 || pm25Val >= 16) {
+    dustLevel = 'moderate';
+    dustLabel = '미세먼지 보통 · 가벼운 헹굼 권장';
+  }
+
+  let coatingWorkStatus: CoatingWorkStatus = 'optimal';
+  let coatingWorkLabel = '코팅·실런트 경화 쾌적';
+  if (input.currentTemp < 2 || input.currentTemp > 33) {
+    coatingWorkStatus = 'caution_temp';
+    coatingWorkLabel =
+      input.currentTemp < 2
+        ? '저온 결빙 주의 · 실내 베이 권장'
+        : '고온 도장 주의 · 그늘 작업 필수';
+  } else if (input.windKmh >= 25) {
+    coatingWorkStatus = 'caution_wind';
+    coatingWorkLabel = `강풍(${input.windKmh}km/h) · 약재·거품 날림 주의`;
+  } else if (input.humidity >= 80) {
+    coatingWorkStatus = 'caution_humidity';
+    coatingWorkLabel = `고습도(${input.humidity}%) · 코팅 경화 지연 주의`;
+  }
+
+  let cleanStreakDays = 0;
+  for (const day of input.days) {
+    if (day.rainProb < 45) {
+      cleanStreakDays += 1;
+    } else {
+      break;
+    }
+  }
+
+  const drivingAlerts: DrivingAlertTag[] = [];
+  if (input.currentTemp <= 0) drivingAlerts.push('black_ice');
+  if ((input.days[0]?.rainProb ?? 0) >= 65) drivingAlerts.push('heavy_rain');
+  if (input.windKmh >= 30) drivingAlerts.push('strong_wind');
+  if (dustLevel === 'high') drivingAlerts.push('high_dust');
+
+  return {
+    dustLevel,
+    dustLabel,
+    coatingWorkStatus,
+    coatingWorkLabel,
+    cleanStreakDays,
+    drivingAlerts,
+  };
+}
+
 export function computeWashWeatherScore(
   days: readonly DailyWeatherSummary[],
   currentTemp: number,
+  options?: WashWeatherScoreOptions,
 ): Pick<WashWeatherIndexResult, 'score' | 'verdict' | 'verdictLabel' | 'headline'> {
   const todayRain = days[0]?.rainProb ?? 10;
   const tomorrowRain = days[1]?.rainProb ?? 10;
   const dayAfterRain = days[2]?.rainProb ?? 10;
+  const humidity = options?.humidity ?? 48;
+  const windKmh = options?.windKmh ?? 9;
+  const pm10 = options?.pm10 ?? null;
+  const pm25 = options?.pm25 ?? null;
 
   let score = 95;
   score -= Math.round(todayRain * 0.75);
@@ -47,6 +150,11 @@ export function computeWashWeatherScore(
   score -= Math.round(dayAfterRain * 0.2);
   if (currentTemp < 0) score -= 25;
   else if (currentTemp > 33) score -= 15;
+  if (windKmh >= 25) score -= 10;
+  if (humidity >= 80) score -= 8;
+  if ((pm10 !== null && pm10 >= 81) || (pm25 !== null && pm25 >= 36)) {
+    score -= 12;
+  }
   score = Math.max(10, Math.min(100, score));
 
   if (todayRain >= 50) {
@@ -73,6 +181,14 @@ export function computeWashWeatherScore(
       headline: `현재 ${currentTemp}°C 영하권이에요. 야외 셀프세차 시 도어 고무 결빙에 주의하고 실내 베이 세차장을 권장해요.`,
     };
   }
+  if ((pm10 !== null && pm10 >= 81) || (pm25 !== null && pm25 >= 36)) {
+    return {
+      score: Math.min(score, 65),
+      verdict: 'moderate',
+      verdictLabel: '미세먼지 주의 · 프리워시 권장',
+      headline: `대기 중 미세먼지 농도가 높아요(PM10 ${pm10 ?? '-'} / PM2.5 ${pm25 ?? '-'}). 마른 걸레질은 피하고 고압수 프리워시 중심으로 관리하세요.`,
+    };
+  }
   if (score >= 75) {
     return {
       score,
@@ -85,7 +201,7 @@ export function computeWashWeatherScore(
     score,
     verdict: 'moderate',
     verdictLabel: '세차 무난',
-    headline: `오늘은 세차하기 괜찮지만 모레 강수 가능성(${dayAfterRain}%)이 있어요. 빠른 프리워시 + 미트질 위주로 추천해요.`,
+    headline: `오늘은 세차하기 괜찮지만 모레 강수 가능성(${dayAfterRain}%)이나 바람·습도를 고려해 빠른 프리워시 + 미트질 위주로 추천해요.`,
   };
 }
 
@@ -105,6 +221,13 @@ interface OpenMeteoResponse {
   };
 }
 
+interface OpenMeteoAirQualityResponse {
+  current?: {
+    pm10?: number;
+    pm2_5?: number;
+  };
+}
+
 export async function getWashWeatherIndex(
   lat: number,
   lng: number,
@@ -119,15 +242,45 @@ export async function getWashWeatherIndex(
     forecast_days: '3',
   });
 
+  const aqParams = new URLSearchParams({
+    latitude: lat.toFixed(4),
+    longitude: lng.toFixed(4),
+    current: 'pm10,pm2_5',
+    timezone: 'Asia/Seoul',
+  });
+
   try {
-    const res = await fetch(`${OPEN_METEO_URL}?${params.toString()}`, {
-      signal: AbortSignal.timeout(4000),
-      cache: 'no-store',
-    });
+    const [res, aqRes] = await Promise.all([
+      fetch(`${OPEN_METEO_URL}?${params.toString()}`, {
+        signal: AbortSignal.timeout(4000),
+        cache: 'no-store',
+      }),
+      fetch(`${OPEN_METEO_AQ_URL}?${aqParams.toString()}`, {
+        signal: AbortSignal.timeout(3500),
+        cache: 'no-store',
+      }).catch(() => null),
+    ]);
+
     if (!res.ok) {
       throw new Error(`Open-Meteo HTTP ${res.status}`);
     }
     const data = (await res.json()) as OpenMeteoResponse;
+    let pm10: number | null = null;
+    let pm25: number | null = null;
+    if (aqRes && aqRes.ok) {
+      try {
+        const aqData = (await aqRes.json()) as OpenMeteoAirQualityResponse;
+        if (typeof aqData.current?.pm10 === 'number') {
+          pm10 = Math.round(aqData.current.pm10);
+        }
+        if (typeof aqData.current?.pm2_5 === 'number') {
+          pm25 = Math.round(aqData.current.pm2_5);
+        }
+      } catch {
+        // Non-blocking AQ parse failure
+      }
+    }
+
     const currentTemp = Math.round(data.current?.temperature_2m ?? 18);
     const humidity = Math.round(data.current?.relative_humidity_2m ?? 48);
     const windKmh = Math.round(data.current?.wind_speed_10m ?? 9);
@@ -150,12 +303,28 @@ export async function getWashWeatherIndex(
       };
     });
 
-    const summary = computeWashWeatherScore(days, currentTemp);
-    return {
-      ...summary,
+    const summary = computeWashWeatherScore(days, currentTemp, {
+      humidity,
+      windKmh,
+      pm10,
+      pm25,
+    });
+    const env = evaluatePaintWorkEnvironment({
       currentTemp,
       humidity,
       windKmh,
+      pm10,
+      pm25,
+      days,
+    });
+    return {
+      ...summary,
+      ...env,
+      currentTemp,
+      humidity,
+      windKmh,
+      pm10,
+      pm25,
       days,
       source: 'open_meteo_live',
     };
@@ -165,12 +334,28 @@ export async function getWashWeatherIndex(
       { dateLabel: '내일', weatherCode: 2, conditionKo: '구름 조금', rainProb: 20, tempMax: 15, tempMin: 6 },
       { dateLabel: '모레', weatherCode: 1, conditionKo: '맑음', rainProb: 15, tempMax: 17, tempMin: 8 },
     ];
-    const summary = computeWashWeatherScore(fallbackDays, 14);
-    return {
-      ...summary,
+    const summary = computeWashWeatherScore(fallbackDays, 14, {
+      humidity: 45,
+      windKmh: 8,
+      pm10: 24,
+      pm25: 11,
+    });
+    const env = evaluatePaintWorkEnvironment({
       currentTemp: 14,
       humidity: 45,
       windKmh: 8,
+      pm10: 24,
+      pm25: 11,
+      days: fallbackDays,
+    });
+    return {
+      ...summary,
+      ...env,
+      currentTemp: 14,
+      humidity: 45,
+      windKmh: 8,
+      pm10: 24,
+      pm25: 11,
       days: fallbackDays,
       source: 'fallback',
     };

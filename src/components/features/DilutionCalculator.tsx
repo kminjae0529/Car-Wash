@@ -119,7 +119,18 @@ export function calculateClientDilutionAmount(
   };
 }
 
-const WATER_PRESETS_ML = [1000, 5000, 10000, 20000] as const;
+const WATER_TOOL_PRESETS = [
+  { ml: 1000, label: '폼랜스 1L (1000 mL)' },
+  { ml: 1500, label: '압축분무기 1.5L (1500 mL)' },
+  { ml: 10000, label: '버킷 10L (10000 mL)' },
+  { ml: 20000, label: '대형 버킷 20L (20000 mL)' },
+] as const;
+
+function formatCapEquivalent(ml: number): string {
+  if (!Number.isFinite(ml) || ml <= 0) return '';
+  const caps = Math.round((ml / 10) * 10) / 10;
+  return `약 ${caps}뚜껑 (일반 10mL 캡 기준)`;
+}
 
 export interface DilutionCalculatorProps {
   product: WashProduct;
@@ -343,22 +354,22 @@ export function DilutionCalculator({ product }: DilutionCalculatorProps) {
             <p className="text-sm font-semibold text-slate-900">빠른 용량 선택</p>
             <p className="text-xs text-slate-600">자주 쓰는 버킷·분무기 용량</p>
             <div className="flex flex-wrap gap-2">
-              {WATER_PRESETS_ML.map((preset) => (
+              {WATER_TOOL_PRESETS.map((preset) => (
                 <button
-                  key={preset}
+                  key={preset.ml}
                   type="button"
                   onClick={() => {
-                    setWaterInput(String(preset));
+                    setWaterInput(String(preset.ml));
                     setHasEditedWater(true);
                   }}
                   className={cn(
                     'min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors',
-                    parsedWater === preset
+                    parsedWater === preset.ml
                       ? 'border-sky-700 bg-sky-50 text-sky-950'
                       : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100',
                   )}
                 >
-                  {preset >= 1000 ? `${preset / 1000}L (${preset} mL)` : `${preset} mL`}
+                  {preset.label}
                 </button>
               ))}
             </div>
@@ -384,6 +395,14 @@ export function DilutionCalculator({ product }: DilutionCalculatorProps) {
             <p className="mt-0.5 text-xl font-extrabold text-sky-900">
               {calculation.productMl} mL
             </p>
+            {calculation.productMl > 0 ? (
+              <p
+                data-testid="dilution-cap-hint"
+                className="mt-0.5 text-[11px] font-semibold text-slate-500"
+              >
+                {formatCapEquivalent(calculation.productMl)}
+              </p>
+            ) : null}
           </div>
           <div className="text-right">
             <p className="text-xs font-semibold text-slate-600">

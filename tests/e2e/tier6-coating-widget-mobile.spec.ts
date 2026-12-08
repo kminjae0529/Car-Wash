@@ -157,4 +157,33 @@ test.describe('Tier 6: Coating D-14 Wash Log, Nickname, Reactive Widget, Video G
     await page.getByTestId('toggle-wash-log-form-btn').click();
     await expect(page.getByLabel('세차 일지 메모')).toBeVisible();
   });
+
+  test('T6-6: paint weather condition strip, care planner (kit + coating check), cap hint & carwash safe filters', async ({
+    page,
+  }) => {
+    await page.goto('/', { waitUntil: 'networkidle' });
+
+    // 1) Home tab: paint weather condition strip (clean streak + dust + coating work)
+    await expect(page.getByTestId('paint-weather-condition-strip')).toBeVisible();
+
+    // 2) Products tab: starter kit builder, coating self-check, and dilution cap hint
+    await page.getByTestId('nav-tab-products').click();
+    const planner = page.getByTestId('car-care-planner-card');
+    await expect(planner).toBeVisible();
+    await page.getByTestId('kit-tier-thorough').click();
+    await expect(page.getByTestId('starter-kit-panel')).toContainText('예상 준비 범위');
+
+    await page.getByTestId('planner-tab-coating').click();
+    await expect(page.getByTestId('coating-self-check-result')).toContainText('도장 보호력');
+    await page.getByRole('tab', { name: /상세/ }).first().click();
+    await expect(page.getByTestId('dilution-cap-hint')).toContainText('뚜껑');
+
+    // 3) Carwashes tab: paint-safe filter chip, price sort, and area search
+    await page.getByTestId('nav-tab-carwashes').click();
+    await expect(page.getByTestId('carwash-filter-paint-safe')).toBeVisible();
+    await page.getByTestId('carwash-filter-paint-safe').click();
+    await page.getByTestId('wash-sort-price').click();
+    await page.getByTestId('carwash-area-search').fill('강남');
+    await expect(page.getByTestId('car-wash-results-grid')).toBeVisible();
+  });
 });

@@ -205,7 +205,7 @@ export function WashWeatherChecklist({
               <span className="text-[11px] font-semibold text-slate-500">
                 {locationLabel}
                 {weather
-                  ? ` · 현재 ${weather.currentTemp}°C · 습도 ${weather.humidity}%`
+                  ? ` · 현재 ${weather.currentTemp}°C · 습도 ${weather.humidity}% · 풍속 ${weather.windKmh}km/h`
                   : ''}
               </span>
             </div>
@@ -216,6 +216,39 @@ export function WashWeatherChecklist({
               {weather?.headline ??
                 '오늘~모레 기상 예보를 불러와 세차 추천 여부를 계산하고 있습니다.'}
             </p>
+            {weather ? (
+              <div
+                data-testid="paint-weather-condition-strip"
+                className="mt-2 flex flex-wrap items-center gap-1.5"
+              >
+                <span className="rounded-lg border border-sky-200 bg-white/90 px-2 py-0.5 text-[11px] font-bold text-sky-900">
+                  {weather.cleanStreakDays > 0
+                    ? `맑음 유지 예상 ${weather.cleanStreakDays}일`
+                    : '오늘 강수 주의'}
+                </span>
+                <span
+                  className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
+                    weather.coatingWorkStatus === 'optimal'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                      : 'border-amber-200 bg-amber-50 text-amber-800'
+                  }`}
+                >
+                  {weather.coatingWorkLabel}
+                </span>
+                <span
+                  className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
+                    weather.dustLevel === 'high'
+                      ? 'border-rose-200 bg-rose-50 text-rose-800'
+                      : weather.dustLevel === 'moderate'
+                        ? 'border-amber-200 bg-amber-50 text-amber-800'
+                        : 'border-slate-200 bg-white/90 text-slate-700'
+                  }`}
+                >
+                  {weather.dustLabel}
+                  {weather.pm10 !== null ? ` (PM10 ${weather.pm10})` : ''}
+                </span>
+              </div>
+            ) : null}
           </div>
 
           <button

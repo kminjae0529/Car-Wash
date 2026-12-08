@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Clock,
   ExternalLink,
@@ -8,6 +8,7 @@ import {
   MapPin,
   Navigation,
   Radio,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Star,
@@ -73,6 +74,11 @@ export function NearbyCarWashFinder({
   );
   const [isLoading, setIsLoading] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
+  const [areaQuery, setAreaQuery] = useState('');
+  const [onlyPaintSafe, setOnlyPaintSafe] = useState(false);
+  const [onlyLateNight, setOnlyLateNight] = useState(false);
+  const [onlyIndoorBay, setOnlyIndoorBay] = useState(false);
+  const [sortByPriceLow, setSortByPriceLow] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const watchIdRef = useRef<number | null>(null);
@@ -273,6 +279,7 @@ export function NearbyCarWashFinder({
   };
 
   const handleSortChange = (nextSort: CarWashSort) => {
+    setSortByPriceLow(false);
     setSortBy(nextSort);
     void fetchCarWashes({
       lat: coords.lat,
@@ -283,10 +290,56 @@ export function NearbyCarWashFinder({
     });
   };
 
+  const visiblePlaces = useMemo(() => {
+    const q = areaQuery.trim().toLowerCase();
+    const parseMinKrw = (hint: string): number => {
+      const m = hint.replace(/,/g, '').match(/(\d{3,6})/);
+      return m?.[1] ? Number.parseInt(m[1], 10) : 999_999;
+    };
+
+    const filtered = result.places.filter((place) => {
+      if (q) {
+        const hay = `${place.name} ${place.address} ${place.features.join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (onlyPaintSafe) {
+        const safe =
+          place.matteSafe ||
+          place.ppfSafe ||
+          place.washTypes.includes('hand') ||
+          place.washTypes.includes('self');
+        if (!safe) return false;
+      }
+      if (onlyLateNight) {
+        const h = `${place.hours} ${place.features.join(' ')}`;
+        if (!/24시간|24시|심야|00:|23:/i.test(h)) return false;
+      }
+      if (onlyIndoorBay) {
+        const f = `${place.name} ${place.address} ${place.features.join(' ')}`;
+        if (!/실내|지하|노브러|하부|스노우폼|베이/i.test(f)) return false;
+      }
+      return true;
+    });
+
+    if (sortByPriceLow) {
+      return [...filtered].sort(
+        (a, b) => parseMinKrw(a.priceSummary) - parseMinKrw(b.priceSummary),
+      );
+    }
+    return filtered;
+  }, [
+    result.places,
+    areaQuery,
+    onlyPaintSafe,
+    onlyLateNight,
+    onlyIndoorBay,
+    sortByPriceLow,
+  ]);
+
   const isMatteSelected = selectedMaterialId === 'matte-paint';
   const isPpfSelected = selectedMaterialId === 'ppf';
   const selectedPlace =
-    result.places.find((p) => p.id === selectedPlaceId) ?? result.places[0] ?? null;
+    visiblePlaces.find((p) => p.id === selectedPlaceId) ?? visiblePlaces[0] ?? null;
 
   // Compute radar pin offsets (max range auto-scaled between 3km and 12km)
   const maxPlotKm = Math.max(
@@ -586,7 +639,7 @@ export function NearbyCarWashFinder({
             })}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-semibold text-slate-500">정렬:</span>
             {(
               [
@@ -598,10 +651,10 @@ export function NearbyCarWashFinder({
                 key={opt.key}
                 type="button"
                 data-testid={`wash-sort-${opt.key}`}
-                aria-pressed={sortBy === opt.key}
+                aria-pressed={!sortByPriceLow && sortBy === opt.key}
                 onClick={() => handleSortChange(opt.key)}
                 className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
-                  sortBy === opt.key
+                  !sortByPriceLow && sortBy === opt.key
                     ? 'border-sky-600 bg-sky-50 text-sky-900'
                     : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                 }`}
@@ -609,6 +662,83 @@ export function NearbyCarWashFinder({
                 {opt.label}
               </button>
             ))}
+            <button
+              type="button"
+              data-testid="wash-sort-price"
+              aria-pressed={sortByPriceLow}
+              onClick={() => setSortByPriceLow((prev) => !prev)}
+              className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
+                sortByPriceLow
+                  ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              이용료 부담 적은 순
+            </button>
+          </div>
+        </div>
+
+        {/* Original Paint-Protection Condition Chips & Area Search */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-extrabold text-slate-600">
+              내 차 보호 조건:
+            </span>
+            <button
+              type="button"
+              data-testid="carwash-filter-paint-safe"
+              aria-pressed={onlyPaintSafe}
+              onClick={() => setOnlyPaintSafe((prev) => !prev)}
+              className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                onlyPaintSafe
+                  ? 'border-emerald-600 bg-emerald-600 text-white'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              브러쉬 없는 안전한 곳
+            </button>
+            <button
+              type="button"
+              data-testid="carwash-filter-late-night"
+              aria-pressed={onlyLateNight}
+              onClick={() => setOnlyLateNight((prev) => !prev)}
+              className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                onlyLateNight
+                  ? 'border-sky-600 bg-sky-600 text-white'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              심야 · 24시 이용
+            </button>
+            <button
+              type="button"
+              data-testid="carwash-filter-indoor"
+              aria-pressed={onlyIndoorBay}
+              onClick={() => setOnlyIndoorBay((prev) => !prev)}
+              className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                onlyIndoorBay
+                  ? 'border-indigo-600 bg-indigo-600 text-white'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              실내 · 폼/하부 설비
+            </button>
+          </div>
+
+          <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              aria-label="세차장 이름 또는 동네명 검색"
+              data-testid="carwash-area-search"
+              value={areaQuery}
+              onChange={(e) => setAreaQuery(e.target.value)}
+              placeholder="타지 동네명·매장명 검색 (예: 강남, 송파)"
+              className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pr-3 pl-8 text-xs font-medium text-slate-900 placeholder:text-slate-400"
+            />
           </div>
         </div>
 
@@ -617,7 +747,12 @@ export function NearbyCarWashFinder({
           data-testid="car-wash-results-grid"
           className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
         >
-          {result.places.map((place: CarWashPlace) => (
+          {visiblePlaces.length === 0 ? (
+            <div className="col-span-full rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-600">
+              선택한 조건에 맞는 세차장이 없습니다. 보호 조건 필터나 검색어를 초기화해 보세요.
+            </div>
+          ) : null}
+          {visiblePlaces.map((place: CarWashPlace) => (
             <article
               key={place.id}
               data-testid={`car-wash-card-${place.id}`}

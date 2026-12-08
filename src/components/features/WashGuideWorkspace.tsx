@@ -18,6 +18,7 @@ import { RecommendationSection } from '@/components/features/RecommendationSecti
 import { ScreenWidgetLauncher } from '@/components/features/ScreenWidgetLauncher';
 import { UsageGuidePanel } from '@/components/features/UsageGuidePanel';
 import { VehicleMaterialSelector } from '@/components/features/VehicleMaterialSelector';
+import { CarCarePlannerCard } from '@/components/features/CarCarePlannerCard';
 import { WashLogPanel } from '@/components/features/WashLogPanel';
 import { WashWeatherChecklist } from '@/components/features/WashWeatherChecklist';
 import {
@@ -952,6 +953,18 @@ export function WashGuideWorkspace({
             onMaterialChange={handleMaterialChange}
             isUpdating={isUpdatingRecs || isUpdatingRankings}
             mode={activeTab === 'products' ? 'materials-only' : 'full'}
+          />
+
+          <CarCarePlannerCard
+            vehicleLabel={`${selectedVehicle.brand} ${selectedVehicle.modelNameKo}`}
+            materialId={materialId}
+            materialNameKo={selectedMaterial.nameKo}
+            recommendedProducts={recommendations.allRecommended.map(
+              (r) => r.product,
+            )}
+            onSelectProduct={(id) =>
+              handleSelectProduct(id, { scrollToGuide: true })
+            }
           />
 
           <div className="grid items-start gap-8 lg:grid-cols-12">
