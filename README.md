@@ -8,7 +8,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Zod](https://img.shields.io/badge/Zod_Validation-3E67B1?style=flat-square&logo=zod&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-123%2F123_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-124%2F124_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright_E2E-87%2F87_PASS-2EAD33?style=flat-square&logo=playwright&logoColor=white)
 
 ---
@@ -20,7 +20,7 @@
 | **프로젝트명** | 카워시 가이드 (Car Wash Guide) |
 | **플랫폼** | Next.js 16 풀스택 웹 · macOS 상단바 동반 앱 · 모바일 PWA |
 | **등록 데이터** | 12개 제조사 · 246개 차종 (100% 실사 PNG) · 세차용품 34종 · 8대 재질 |
-| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 123/123 · `E2E` 87/87 |
+| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 124/124 · `E2E` 87/87 |
 | **테스트 리포트** | [`WORK_REPORT.md`](WORK_REPORT.md) |
 
 ### 🎬 라이브 데모 (현대자동차 공식 360° VR 기준)
@@ -120,8 +120,9 @@
    - 8대 재질(유광·무광·PPF·가죽·알칸타라·크롬·유리·휠/타이어)별 안전/주의/금지 판정 + 도장 톤(다크/라이트/무광) 맞춤 추천
    - **내 차 맞춤 첫 세차 준비물 조합기**(가볍게/표준/풀 케어 3단계 안전 세트 & 예상 준비 범위) 및 **3문항 발수·코팅 셀프 체크**(도장 보호력 점수 & 추천 코팅제·D-14 연동)
    - 세차용품 34종 상세 활용법, **도구별 용량 프리셋(폼랜스·압축분무기·버킷) + 뚜껑(10mL) 환산** 희석비 계산기, 차종별 인기 순위
-9. **내 위치 기반 실시간 GPS 세차장 레이더 맵 & 도장 보호 조건 필터**
-   - 탭 진입 시 고정밀 GPS 자동 탐색 + `watchPosition` 실시간 위치 추적 + 다중 Overpass 미러 & Nominatim 한국어 주소 변환
+9. **내 위치 기반 실시간 GPS 세차장 지도 & 이동 시간별 색상 선택**
+   - 실제 OpenStreetMap 도로 지도 위 드래그·확대/축소 + 고정밀 GPS 자동 탐색 & `watchPosition` 실시간 위치 추적
+   - **이동 시간별 마커 색상 구분 및 선택 필터**: **초록(10분 이내)** · **노랑(11~20분)** · **빨강(21분 이상)**으로 가까운 세차장을 한눈에 선택
    - **내 차 보호 조건 필터**(브러쉬 없는 안전한 곳·심야/24시·실내/폼 설비), **무료 Nominatim 타지 동네 실시간 검색**, **이용료 부담 적은 순 정렬** 지원
 
 ### 화면 미리보기
@@ -167,7 +168,7 @@
 - **Full-Stack**: Next.js 16 (App Router, Turbopack) · React 19 · TypeScript (`strict`) · Tailwind CSS v4 · Zod
 - **Graphics & Widget**: HTML5 Canvas 2D · macOS Swift (`NSStatusBar` + `NSTrackingArea`) · PWA Service Worker (`public/sw.js`)
 - **Open APIs**: Open-Meteo · NHTSA vPIC · OpenStreetMap Overpass & Nominatim · (선택) Kakao Local
-- **Verification**: Vitest (**123/123 PASS**) · Playwright E2E (**87/87 PASS**)
+- **Verification**: Vitest (**124/124 PASS**) · Playwright E2E (**87/87 PASS**)
 
 ```bash
 # 의존성 설치 및 로컬 실행
@@ -177,7 +178,7 @@ npm run dev         # http://localhost:3000
 # 5-Gate 하네스 전체 검증
 npm run typecheck   # tsc --noEmit (0 errors)
 npm run lint        # eslint src tests --max-warnings=0 (0 warnings)
-npm run test:run    # vitest run (123/123 PASS)
+npm run test:run    # vitest run (124/124 PASS)
 npm run build       # next build
 npm run test:e2e    # playwright test (87/87 PASS)
 ```

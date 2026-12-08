@@ -16,7 +16,12 @@ import {
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { SectionHeading } from '@/components/ui/SectionHeading';
+import { InteractiveCarWashMap } from '@/components/features/InteractiveCarWashMap';
 import { REGION_PRESETS } from '@/data/car-washes';
+import {
+  getDriveTimeStyle,
+  type DriveTimeTier,
+} from '@/lib/car-wash-map-utils';
 import {
   CarWashSearchResultSchema,
   createApiSuccessSchema,
@@ -79,6 +84,9 @@ export function NearbyCarWashFinder({
   const [onlyLateNight, setOnlyLateNight] = useState(false);
   const [onlyIndoorBay, setOnlyIndoorBay] = useState(false);
   const [sortByPriceLow, setSortByPriceLow] = useState(false);
+  const [driveTimeFilter, setDriveTimeFilter] = useState<'all' | DriveTimeTier>(
+    'all',
+  );
 
   const abortRef = useRef<AbortController | null>(null);
   const watchIdRef = useRef<number | null>(null);
@@ -325,6 +333,10 @@ export function NearbyCarWashFinder({
         const f = `${place.name} ${place.address} ${place.features.join(' ')}`;
         if (!/실내|지하|노브러|하부|스노우폼|베이/i.test(f)) return false;
       }
+      if (driveTimeFilter !== 'all') {
+        const tier = getDriveTimeStyle(place.distanceKm).tier;
+        if (tier !== driveTimeFilter) return false;
+      }
       return true;
     });
 
@@ -340,6 +352,7 @@ export function NearbyCarWashFinder({
     onlyPaintSafe,
     onlyLateNight,
     onlyIndoorBay,
+    driveTimeFilter,
     sortByPriceLow,
   ]);
 
@@ -347,15 +360,6 @@ export function NearbyCarWashFinder({
   const isPpfSelected = selectedMaterialId === 'ppf';
   const selectedPlace =
     visiblePlaces.find((p) => p.id === selectedPlaceId) ?? visiblePlaces[0] ?? null;
-
-  // Compute radar pin offsets (max range auto-scaled between 3km and 12km)
-  const maxPlotKm = Math.max(
-    3,
-    Math.min(
-      12,
-      Math.max(...result.places.slice(0, 12).map((p) => p.distanceKm), 3),
-    ),
-  );
 
   return (
     <section
@@ -427,98 +431,79 @@ export function NearbyCarWashFinder({
           </div>
         ) : null}
 
-        {/* Interactive Live GPS Radar Map + Selected Place Quick Navigation */}
-        <div className="mt-4 grid gap-4 rounded-2xl border border-slate-200 bg-slate-950 p-4 text-white lg:grid-cols-12">
-          <div className="relative flex min-h-[230px] items-center justify-center overflow-hidden rounded-xl border border-slate-800 bg-radial from-slate-900 via-slate-950 to-slate-950 lg:col-span-7">
-            <svg
-              viewBox="0 0 400 240"
-              className="h-full w-full max-h-60"
-              aria-label="내 주변 실시간 세차장 레이더 맵"
-            >
-              {/* Radar Distance Rings */}
-              <circle cx="200" cy="120" r="35" fill="none" stroke="rgba(56,189,248,0.18)" strokeDasharray="3 3" />
-              <circle cx="200" cy="120" r="70" fill="none" stroke="rgba(56,189,248,0.18)" strokeDasharray="3 3" />
-              <circle cx="200" cy="120" r="105" fill="none" stroke="rgba(56,189,248,0.22)" />
-              <line x1="200" y1="8" x2="200" y2="232" stroke="rgba(148,163,184,0.12)" />
-              <line x1="20" y1="120" x2="380" y2="120" stroke="rgba(148,163,184,0.12)" />
-              <text x="205" y="20" fill="rgba(148,163,184,0.6)" fontSize="9" fontWeight="bold">N · 반경 {maxPlotKm.toFixed(0)}km</text>
+        {/* Travel-Time Color Selector Bar */}
+        <div
+          data-testid="drive-time-color-bar"
+          className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5"
+        >
+          <span className="text-xs font-extrabold text-slate-700">
+            이동 시간별 색상 선택:
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                {
+                  id: 'all',
+                  label: '전체 보기',
+                  dot: 'bg-slate-500',
+                  activeClass: 'border-slate-900 bg-slate-900 text-white',
+                },
+                {
+                  id: 'under10',
+                  label: '10분 이내 (초록)',
+                  dot: 'bg-emerald-500',
+                  activeClass: 'border-emerald-600 bg-emerald-600 text-white',
+                },
+                {
+                  id: 'under20',
+                  label: '11~20분 (노랑)',
+                  dot: 'bg-amber-500',
+                  activeClass: 'border-amber-500 bg-amber-500 text-white',
+                },
+                {
+                  id: 'over20',
+                  label: '21분 이상 (빨강)',
+                  dot: 'bg-rose-500',
+                  activeClass: 'border-rose-500 bg-rose-500 text-white',
+                },
+              ] as const
+            ).map((item) => {
+              const active = driveTimeFilter === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-testid={`drive-time-filter-${item.id}`}
+                  aria-pressed={active}
+                  onClick={() => setDriveTimeFilter(item.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-bold transition ${
+                    active
+                      ? item.activeClass
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <span
+                    className={`h-2.5 w-2.5 rounded-full ${
+                      active ? 'bg-white' : item.dot
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-              {/* Plot nearby car wash pins relative to user's live coords */}
-              {result.places.slice(0, 14).map((place) => {
-                const dLatKm = (place.lat - coords.lat) * 111;
-                const dLngKm =
-                  (place.lng - coords.lng) *
-                  111 *
-                  Math.cos((coords.lat * Math.PI) / 180);
-                const px = Math.max(
-                  24,
-                  Math.min(376, 200 + (dLngKm / maxPlotKm) * 105),
-                );
-                const py = Math.max(
-                  20,
-                  Math.min(220, 120 - (dLatKm / maxPlotKm) * 105),
-                );
-                const isActive = selectedPlace?.id === place.id;
-                const pinColor = place.washTypes.includes('self')
-                  ? '#38bdf8'
-                  : place.washTypes.includes('hand')
-                    ? '#34d399'
-                    : '#fbbf24';
-                return (
-                  <g
-                    key={place.id}
-                    className="cursor-pointer"
-                    onClick={() => setSelectedPlaceId(place.id)}
-                  >
-                    {isActive ? (
-                      <circle
-                        cx={px}
-                        cy={py}
-                        r="12"
-                        fill={pinColor}
-                        opacity="0.25"
-                      />
-                    ) : null}
-                    <circle
-                      cx={px}
-                      cy={py}
-                      r={isActive ? '6.5' : '4.8'}
-                      fill={pinColor}
-                      stroke="#0f172a"
-                      strokeWidth="1.5"
-                    />
-                    <text
-                      x={px + 8}
-                      y={py + 3}
-                      fill={isActive ? '#ffffff' : 'rgba(226,232,240,0.82)'}
-                      fontSize={isActive ? '10' : '8.5'}
-                      fontWeight={isActive ? '800' : '600'}
-                    >
-                      {place.name.slice(0, 10)}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {/* Center User Live GPS Dot */}
-              <circle cx="200" cy="120" r="11" fill="rgba(14,165,233,0.28)" />
-              <circle cx="200" cy="120" r="5.5" fill="#0ea5e9" stroke="#ffffff" strokeWidth="2" />
-            </svg>
-
-            <div className="pointer-events-none absolute bottom-2 left-2.5 flex flex-wrap items-center gap-2 text-[10px] text-slate-300">
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-sky-500 ring-1 ring-white" /> 내 위치
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" /> 손세차
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-sky-400" /> 셀프세차
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-amber-400" /> 자동세차
-              </span>
-            </div>
+        {/* Interactive OpenStreetMap View + Selected Place Quick Navigation */}
+        <div className="mt-3 grid gap-4 rounded-2xl border border-slate-200 bg-slate-950 p-3.5 text-white lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            <InteractiveCarWashMap
+              center={coords}
+              places={visiblePlaces}
+              selectedPlaceId={selectedPlace?.id ?? null}
+              onSelectPlace={setSelectedPlaceId}
+            />
           </div>
 
           <div className="flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-900/90 p-3.5 lg:col-span-5">
@@ -786,7 +771,9 @@ export function NearbyCarWashFinder({
               선택한 조건에 맞는 세차장이 없습니다. 보호 조건 필터나 검색어를 초기화해 보세요.
             </div>
           ) : null}
-          {visiblePlaces.map((place: CarWashPlace) => (
+          {visiblePlaces.map((place: CarWashPlace) => {
+            const drive = getDriveTimeStyle(place.distanceKm);
+            return (
             <article
               key={place.id}
               data-testid={`car-wash-card-${place.id}`}
@@ -806,9 +793,21 @@ export function NearbyCarWashFinder({
                       </Badge>
                     ))}
                   </div>
-                  <span className="text-xs font-extrabold text-sky-800">
-                    {place.distanceKm.toFixed(1)} km
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${drive.badgeClass}`}
+                    >
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: drive.dotColorHex }}
+                        aria-hidden="true"
+                      />
+                      약 {drive.shortLabel}
+                    </span>
+                    <span className="text-xs font-extrabold text-sky-800">
+                      {place.distanceKm.toFixed(1)} km
+                    </span>
+                  </div>
                 </div>
 
                 <h3 className="mt-2.5 text-sm font-extrabold text-slate-950">
@@ -909,7 +908,8 @@ export function NearbyCarWashFinder({
                 </a>
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       </Card>
     </section>

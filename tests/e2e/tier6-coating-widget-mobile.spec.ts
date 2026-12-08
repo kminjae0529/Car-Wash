@@ -178,8 +178,12 @@ test.describe('Tier 6: Coating D-14 Wash Log, Nickname, Reactive Widget, Video G
     await page.getByRole('tab', { name: /상세/ }).first().click();
     await expect(page.getByTestId('dilution-cap-hint')).toContainText('뚜껑');
 
-    // 3) Carwashes tab: paint-safe filter chip, price sort, and area search
+    // 3) Carwashes tab: interactive OSM map, 10-min green filter, paint-safe chip, price sort & area search
     await page.getByTestId('nav-tab-carwashes').click();
+    await expect(page.getByTestId('car-wash-interactive-map')).toBeVisible();
+    await expect(page.getByTestId('map-color-legend')).toContainText('10분 이내');
+    await page.getByTestId('drive-time-filter-under10').click();
+    await page.getByTestId('drive-time-filter-all').click();
     await expect(page.getByTestId('carwash-filter-paint-safe')).toBeVisible();
     await page.getByTestId('carwash-filter-paint-safe').click();
     await page.getByTestId('wash-sort-price').click();

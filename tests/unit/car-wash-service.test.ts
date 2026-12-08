@@ -2,6 +2,11 @@ import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
 import { GET as getCarWashesRoute } from '@/app/api/car-washes/route';
 import {
+  estimateDriveMinutes,
+  getDriveTimeStyle,
+  latLngToWorldPixel,
+} from '@/lib/car-wash-map-utils';
+import {
   calculateDistanceKm,
   searchNearbyCarWashes,
 } from '@/server/car-wash-service';
@@ -79,5 +84,21 @@ describe('car-wash-service & /api/car-washes', () => {
     );
     const invalidRes = await getCarWashesRoute(invalidReq);
     expect(invalidRes.status).toBe(400);
+  });
+
+  it('classifies drive-time map markers into green (<=10m), amber (11-20m), and rose (>20m)', () => {
+    expect(estimateDriveMinutes(1.5)).toBeLessThanOrEqual(10);
+    expect(getDriveTimeStyle(1.5).tier).toBe('under10');
+    expect(getDriveTimeStyle(1.5).dotColorHex).toBe('#10b981');
+
+    expect(getDriveTimeStyle(5.0).tier).toBe('under20');
+    expect(getDriveTimeStyle(5.0).dotColorHex).toBe('#f59e0b');
+
+    expect(getDriveTimeStyle(9.0).tier).toBe('over20');
+    expect(getDriveTimeStyle(9.0).dotColorHex).toBe('#f43f5e');
+
+    const pt = latLngToWorldPixel(37.4979, 127.0276, 13);
+    expect(Number.isFinite(pt.x)).toBe(true);
+    expect(Number.isFinite(pt.y)).toBe(true);
   });
 });
