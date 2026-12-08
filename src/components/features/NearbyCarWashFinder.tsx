@@ -1,11 +1,13 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Clock,
   ExternalLink,
   LocateFixed,
   MapPin,
+  Navigation,
+  Radio,
   ShieldAlert,
   ShieldCheck,
   Star,
@@ -47,11 +49,13 @@ const WASH_TYPE_BADGE_VARIANT: Record<
 export interface NearbyCarWashFinderProps {
   initialResult: CarWashSearchResult;
   selectedMaterialId: SurfaceMaterialId;
+  autoLocateOnMount?: boolean;
 }
 
 export function NearbyCarWashFinder({
   initialResult,
   selectedMaterialId,
+  autoLocateOnMount = false,
 }: NearbyCarWashFinderProps) {
   const [result, setResult] = useState<CarWashSearchResult>(initialResult);
   const [washType, setWashType] = useState<CarWashType | 'all'>(
@@ -59,6 +63,11 @@ export function NearbyCarWashFinder({
   );
   const [sortBy, setSortBy] = useState<CarWashSort>(initialResult.sortBy);
   const [coords, setCoords] = useState(initialResult.center);
+  const [isLiveGps, setIsLiveGps] = useState(false);
+  const [isWatchingGps, setIsWatchingGps] = useState(false);
+  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(
+    initialResult.places[0]?.id ?? null,
+  );
   const [locationLabel, setLocationLabel] = useState<string>(
     REGION_PRESETS[0]?.label ?? '서울 강남·서초',
   );
@@ -66,6 +75,8 @@ export function NearbyCarWashFinder({
   const [geoError, setGeoError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const watchIdRef = useRef<number | null>(null);
+  const autoLocatedOnceRef = useRef(false);
 
   const fetchCarWashes = useCallback(
     async (params: {
@@ -73,7 +84,8 @@ export function NearbyCarWashFinder({
       lng: number;
       nextWashType: CarWashType | 'all';
       nextSortBy: CarWashSort;
-      liveOsm?: '0' | '1';
+      liveOsm: '0' | '1';
+      fallbackLabel?: string;
     }) => {
       abortRef.current?.abort();
       const controller = new AbortController();
@@ -88,8 +100,8 @@ export function NearbyCarWashFinder({
           lng: String(params.lng),
           washType: params.nextWashType,
           sortBy: params.nextSortBy,
-          radiusKm: '15',
-          liveOsm: params.liveOsm ?? '1',
+          radiusKm: '10',
+          liveOsm: params.liveOsm,
         });
 
         const response = await fetch(`/api/car-washes?${query.toString()}`, {
@@ -103,7 +115,14 @@ export function NearbyCarWashFinder({
         if (!parsed.success) {
           throw new Error('세차장 응답 형식을 확인하지 못했습니다.');
         }
-        setResult(parsed.data.data);
+        const nextData = parsed.data.data;
+        setResult(nextData);
+        setSelectedPlaceId(nextData.places[0]?.id ?? null);
+        if (nextData.resolvedLocationLabel) {
+          setLocationLabel(`${nextData.resolvedLocationLabel} (내 실시간 위치)`);
+        } else if (params.fallbackLabel) {
+          setLocationLabel(params.fallbackLabel);
+        }
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') {
           return;
@@ -116,7 +135,7 @@ export function NearbyCarWashFinder({
     [],
   );
 
-  const handleUseMyLocation = () => {
+  const handleUseMyLocation = useCallback(() => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
       setGeoError(
         '현재 브라우저에서 위치 정보(GPS)를 지원하지 않습니다. 아래 지역을 선택해 주세요.',
@@ -129,25 +148,93 @@ export function NearbyCarWashFinder({
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        const nextLat = Math.round(position.coords.latitude * 10000) / 10000;
-        const nextLng = Math.round(position.coords.longitude * 10000) / 10000;
+        const nextLat = Math.round(position.coords.latitude * 100000) / 100000;
+        const nextLng = Math.round(position.coords.longitude * 100000) / 100000;
         setCoords({ lat: nextLat, lng: nextLng });
-        setLocationLabel(`내 현재 위치 (${nextLat.toFixed(3)}, ${nextLng.toFixed(3)})`);
+        setIsLiveGps(true);
+        const coordText = `내 현재 위치 (${nextLat.toFixed(4)}, ${nextLng.toFixed(4)})`;
+        setLocationLabel(coordText);
         void fetchCarWashes({
           lat: nextLat,
           lng: nextLng,
           nextWashType: washType,
           nextSortBy: sortBy,
           liveOsm: '1',
+          fallbackLabel: coordText,
         });
       },
       () => {
         setIsLoading(false);
         setGeoError(
-          '위치 권한이 거부되었거나 가져올 수 없습니다. 아래 지역 버튼을 눌러 주변 세차장을 확인해 보세요.',
+          '위치 권한이 거부되었거나 GPS 신호를 가져올 수 없습니다. 브라우저 주소창 왼쪽 위치 권한을 허용해 주세요.',
         );
       },
-      { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 },
+    );
+  }, [fetchCarWashes, sortBy, washType]);
+
+  // Auto-locate when user explicitly enters the Nearby Car Wash tab
+  useEffect(() => {
+    if (!autoLocateOnMount || autoLocatedOnceRef.current) {
+      return;
+    }
+    autoLocatedOnceRef.current = true;
+    handleUseMyLocation();
+  }, [autoLocateOnMount, handleUseMyLocation]);
+
+  // Clean up GPS watch on unmount
+  useEffect(() => {
+    return () => {
+      if (watchIdRef.current !== null && typeof navigator !== 'undefined' && 'geolocation' in navigator) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+      }
+    };
+  }, []);
+
+  const handleToggleWatchGps = () => {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+      setGeoError('브라우저에서 실시간 GPS 추적을 지원하지 않습니다.');
+      return;
+    }
+    if (isWatchingGps) {
+      if (watchIdRef.current !== null) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
+      setIsWatchingGps(false);
+      return;
+    }
+
+    setGeoError(null);
+    setIsWatchingGps(true);
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (position) => {
+        const nextLat = Math.round(position.coords.latitude * 100000) / 100000;
+        const nextLng = Math.round(position.coords.longitude * 100000) / 100000;
+        setCoords((prev) => {
+          const moved =
+            Math.abs(prev.lat - nextLat) > 0.001 ||
+            Math.abs(prev.lng - nextLng) > 0.001;
+          if (moved || !isLiveGps) {
+            setIsLiveGps(true);
+            void fetchCarWashes({
+              lat: nextLat,
+              lng: nextLng,
+              nextWashType: washType,
+              nextSortBy: sortBy,
+              liveOsm: '1',
+              fallbackLabel: `실시간 이동 추적 (${nextLat.toFixed(4)}, ${nextLng.toFixed(4)})`,
+            });
+            return { lat: nextLat, lng: nextLng };
+          }
+          return prev;
+        });
+      },
+      () => {
+        setIsWatchingGps(false);
+        setGeoError('실시간 GPS 추적 권한이 거부되었거나 신호가 약합니다.');
+      },
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 10000 },
     );
   };
 
@@ -156,6 +243,12 @@ export function NearbyCarWashFinder({
     if (!preset) {
       return;
     }
+    if (watchIdRef.current !== null && typeof navigator !== 'undefined') {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+      setIsWatchingGps(false);
+    }
+    setIsLiveGps(false);
     setCoords({ lat: preset.lat, lng: preset.lng });
     setLocationLabel(preset.label);
     void fetchCarWashes({
@@ -163,7 +256,8 @@ export function NearbyCarWashFinder({
       lng: preset.lng,
       nextWashType: washType,
       nextSortBy: sortBy,
-      liveOsm: '0',
+      liveOsm: '1',
+      fallbackLabel: preset.label,
     });
   };
 
@@ -174,7 +268,7 @@ export function NearbyCarWashFinder({
       lng: coords.lng,
       nextWashType: nextType,
       nextSortBy: sortBy,
-      liveOsm: '0',
+      liveOsm: isLiveGps ? '1' : '0',
     });
   };
 
@@ -185,12 +279,23 @@ export function NearbyCarWashFinder({
       lng: coords.lng,
       nextWashType: washType,
       nextSortBy: nextSort,
-      liveOsm: '0',
+      liveOsm: isLiveGps ? '1' : '0',
     });
   };
 
   const isMatteSelected = selectedMaterialId === 'matte-paint';
   const isPpfSelected = selectedMaterialId === 'ppf';
+  const selectedPlace =
+    result.places.find((p) => p.id === selectedPlaceId) ?? result.places[0] ?? null;
+
+  // Compute radar pin offsets (max range auto-scaled between 3km and 12km)
+  const maxPlotKm = Math.max(
+    3,
+    Math.min(
+      12,
+      Math.max(...result.places.slice(0, 12).map((p) => p.distanceKm), 3),
+    ),
+  );
 
   return (
     <section
@@ -202,21 +307,40 @@ export function NearbyCarWashFinder({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <SectionHeading
             id="nearby-car-wash-heading"
-            eyebrow="LOCATION-BASED CAR WASH FINDER"
-            title="내 주변 세차장 찾기 (손세차 · 자동세차 · 셀프)"
-            description={`기준 위치: ${locationLabel} · 평점과 거리, 무광/PPF 안전 여부를 한눈에 비교하세요.`}
+            eyebrow="REAL-TIME GPS CAR WASH RADAR"
+            title="내 주변 실시간 세차장 찾기 (손세차 · 자동세차 · 셀프)"
+            description={`기준 위치: ${locationLabel} · 실시간 지도 데이터(${result.liveOsmUsed ? '실시간 연동됨' : '주변 추천'}) ${result.totalCount}곳`}
           />
 
-          <button
-            type="button"
-            onClick={handleUseMyLocation}
-            disabled={isLoading}
-            data-testid="gps-locate-btn"
-            className="inline-flex items-center gap-2 rounded-xl bg-sky-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-sky-800 disabled:opacity-60"
-          >
-            <LocateFixed className="h-4 w-4" aria-hidden="true" />
-            {isLoading ? '주변 검색 중...' : '내 현재 위치로 찾기'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleUseMyLocation}
+              disabled={isLoading}
+              data-testid="gps-locate-btn"
+              className="inline-flex items-center gap-2 rounded-xl bg-sky-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-sky-800 disabled:opacity-60"
+            >
+              <LocateFixed className="h-4 w-4" aria-hidden="true" />
+              {isLoading ? '실시간 주변 탐색 중...' : '내 현재 위치로 실시간 찾기'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleWatchGps}
+              aria-pressed={isWatchingGps}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-bold transition ${
+                isWatchingGps
+                  ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
+                  : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+              }`}
+            >
+              <Radio
+                className={`h-3.5 w-3.5 ${isWatchingGps ? 'animate-pulse' : 'text-emerald-600'}`}
+                aria-hidden="true"
+              />
+              {isWatchingGps ? '실시간 GPS 추적 중' : '이동 중 실시간 추적'}
+            </button>
+          </div>
         </div>
 
         {/* Material safety banner for matte / PPF */}
@@ -243,12 +367,177 @@ export function NearbyCarWashFinder({
           </div>
         ) : null}
 
+        {/* Interactive Live GPS Radar Map + Selected Place Quick Navigation */}
+        <div className="mt-4 grid gap-4 rounded-2xl border border-slate-200 bg-slate-950 p-4 text-white lg:grid-cols-12">
+          <div className="relative flex min-h-[230px] items-center justify-center overflow-hidden rounded-xl border border-slate-800 bg-radial from-slate-900 via-slate-950 to-slate-950 lg:col-span-7">
+            <svg
+              viewBox="0 0 400 240"
+              className="h-full w-full max-h-60"
+              aria-label="내 주변 실시간 세차장 레이더 맵"
+            >
+              {/* Radar Distance Rings */}
+              <circle cx="200" cy="120" r="35" fill="none" stroke="rgba(56,189,248,0.18)" strokeDasharray="3 3" />
+              <circle cx="200" cy="120" r="70" fill="none" stroke="rgba(56,189,248,0.18)" strokeDasharray="3 3" />
+              <circle cx="200" cy="120" r="105" fill="none" stroke="rgba(56,189,248,0.22)" />
+              <line x1="200" y1="8" x2="200" y2="232" stroke="rgba(148,163,184,0.12)" />
+              <line x1="20" y1="120" x2="380" y2="120" stroke="rgba(148,163,184,0.12)" />
+              <text x="205" y="20" fill="rgba(148,163,184,0.6)" fontSize="9" fontWeight="bold">N · 반경 {maxPlotKm.toFixed(0)}km</text>
+
+              {/* Plot nearby car wash pins relative to user's live coords */}
+              {result.places.slice(0, 14).map((place) => {
+                const dLatKm = (place.lat - coords.lat) * 111;
+                const dLngKm =
+                  (place.lng - coords.lng) *
+                  111 *
+                  Math.cos((coords.lat * Math.PI) / 180);
+                const px = Math.max(
+                  24,
+                  Math.min(376, 200 + (dLngKm / maxPlotKm) * 105),
+                );
+                const py = Math.max(
+                  20,
+                  Math.min(220, 120 - (dLatKm / maxPlotKm) * 105),
+                );
+                const isActive = selectedPlace?.id === place.id;
+                const pinColor = place.washTypes.includes('self')
+                  ? '#38bdf8'
+                  : place.washTypes.includes('hand')
+                    ? '#34d399'
+                    : '#fbbf24';
+                return (
+                  <g
+                    key={place.id}
+                    className="cursor-pointer"
+                    onClick={() => setSelectedPlaceId(place.id)}
+                  >
+                    {isActive ? (
+                      <circle
+                        cx={px}
+                        cy={py}
+                        r="12"
+                        fill={pinColor}
+                        opacity="0.25"
+                      />
+                    ) : null}
+                    <circle
+                      cx={px}
+                      cy={py}
+                      r={isActive ? '6.5' : '4.8'}
+                      fill={pinColor}
+                      stroke="#0f172a"
+                      strokeWidth="1.5"
+                    />
+                    <text
+                      x={px + 8}
+                      y={py + 3}
+                      fill={isActive ? '#ffffff' : 'rgba(226,232,240,0.82)'}
+                      fontSize={isActive ? '10' : '8.5'}
+                      fontWeight={isActive ? '800' : '600'}
+                    >
+                      {place.name.slice(0, 10)}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {/* Center User Live GPS Dot */}
+              <circle cx="200" cy="120" r="11" fill="rgba(14,165,233,0.28)" />
+              <circle cx="200" cy="120" r="5.5" fill="#0ea5e9" stroke="#ffffff" strokeWidth="2" />
+            </svg>
+
+            <div className="pointer-events-none absolute bottom-2 left-2.5 flex flex-wrap items-center gap-2 text-[10px] text-slate-300">
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-sky-500 ring-1 ring-white" /> 내 위치
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-emerald-400" /> 손세차
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-sky-400" /> 셀프세차
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-amber-400" /> 자동세차
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-900/90 p-3.5 lg:col-span-5">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-400">
+                  <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
+                  {isLiveGps ? '실시간 GPS 좌표 연동 중' : '선택 지역 중심 탐색'}
+                </span>
+                <span className="font-mono text-[10px] text-slate-400">
+                  {coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}
+                </span>
+              </div>
+
+              {selectedPlace ? (
+                <div className="mt-2.5 space-y-1.5">
+                  <p className="text-sm font-extrabold text-white">
+                    {selectedPlace.name}{' '}
+                    <span className="text-xs font-bold text-sky-400">
+                      ({selectedPlace.distanceKm.toFixed(1)}km)
+                    </span>
+                  </p>
+                  <p className="text-xs text-slate-300">{selectedPlace.address}</p>
+                  <p className="text-[11px] text-slate-400">
+                    {selectedPlace.hours} ·{' '}
+                    {selectedPlace.dataSource === 'curated'
+                      ? '검증 추천 매장'
+                      : '실시간 지도 검색 매장'}
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-3 text-xs text-slate-400">
+                  주변 세차장을 탐색 중입니다.
+                </p>
+              )}
+            </div>
+
+            <div className="mt-3 space-y-2 border-t border-slate-800 pt-3">
+              {selectedPlace ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <a
+                    href={selectedPlace.naverMapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-2 text-xs font-bold text-white transition hover:bg-emerald-500"
+                  >
+                    네이버 길찾기
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                  <a
+                    href={selectedPlace.kakaoMapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1 rounded-lg bg-amber-400 px-2.5 py-2 text-xs font-extrabold text-slate-950 transition hover:bg-amber-300"
+                  >
+                    카카오맵 길찾기
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                </div>
+              ) : null}
+              <a
+                href={`https://map.naver.com/p/search/${encodeURIComponent('내 주변 세차장')}?c=${coords.lng},${coords.lat},14,0,0,0,dh`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex w-full items-center justify-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-3 py-1.5 text-[11px] font-bold text-slate-200 transition hover:bg-slate-700"
+              >
+                현재 좌표 기준 네이버지도 실시간 전체 세차장 열기
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+        </div>
+
         {/* Region presets */}
         <div className="mt-4">
           <p className="text-[11px] font-bold text-slate-500">빠른 지역 선택</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {REGION_PRESETS.map((preset) => {
-              const isSelected = locationLabel === preset.label;
+              const isSelected = !isLiveGps && locationLabel === preset.label;
               return (
                 <button
                   key={preset.id}
@@ -332,7 +621,12 @@ export function NearbyCarWashFinder({
             <article
               key={place.id}
               data-testid={`car-wash-card-${place.id}`}
-              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/60 p-4 transition hover:border-sky-300 hover:bg-white"
+              onClick={() => setSelectedPlaceId(place.id)}
+              className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-4 transition ${
+                selectedPlace?.id === place.id
+                  ? 'border-sky-500 bg-white ring-2 ring-sky-100'
+                  : 'border-slate-200 bg-slate-50/60 hover:border-sky-300 hover:bg-white'
+              }`}
             >
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -366,8 +660,8 @@ export function NearbyCarWashFinder({
                       </span>
                     </span>
                   ) : (
-                    <span className="text-xs font-semibold text-slate-500">
-                      실시간 지도 등록 (평점 지도 확인)
+                    <span className="text-xs font-semibold text-emerald-700">
+                      실시간 영업 위치 확인됨
                     </span>
                   )}
                 </div>
@@ -428,6 +722,7 @@ export function NearbyCarWashFinder({
                   href={place.naverMapUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
                   className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-900 transition hover:bg-emerald-100"
                 >
                   네이버지도
@@ -437,6 +732,7 @@ export function NearbyCarWashFinder({
                   href={place.kakaoMapUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
                   className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-950 transition hover:bg-amber-100"
                 >
                   카카오맵

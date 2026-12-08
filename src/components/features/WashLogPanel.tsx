@@ -152,8 +152,7 @@ export function WashLogPanel({
             내 차고 저장 &amp; 세차 일지
           </h3>
           <p className="mt-0.5 text-xs text-slate-600">
-            내 차종·출시 색상·오염도·세차 기록을 브라우저에 영구 저장하고, JSON
-            백업으로 다른 기기에서도 그대로 이어볼 수 있습니다.
+            내 차종·출시 색상·오염도·세차 기록을 브라우저에 자동 저장합니다.
           </p>
         </div>
 

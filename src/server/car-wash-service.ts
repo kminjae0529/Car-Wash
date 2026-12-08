@@ -8,7 +8,12 @@ import type {
 } from '@/types/wash';
 
 const EARTH_RADIUS_KM = 6371;
-const OVERPASS_API_URL = 'https://overpass-api.de/api/interpreter';
+const OVERPASS_ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+] as const;
+const NOMINATIM_REVERSE_URL =
+  'https://nominatim.openstreetmap.org/reverse';
 const KAKAO_LOCAL_KEYWORD_URL =
   'https://dapi.kakao.com/v2/local/search/keyword.json';
 
@@ -90,81 +95,165 @@ function inferWashTypesFromOsm(tags: Record<string, string | undefined>): CarWas
   return Array.from(new Set(types));
 }
 
+interface NominatimReverseResponse {
+  display_name?: string;
+  address?: {
+    city?: string;
+    province?: string;
+    state?: string;
+    county?: string;
+    borough?: string;
+    suburb?: string;
+    quarter?: string;
+    neighbourhood?: string;
+    town?: string;
+    village?: string;
+    road?: string;
+  };
+}
+
+async function reverseGeocodeKoreanLabel(
+  lat: number,
+  lng: number,
+): Promise<string | undefined> {
+  try {
+    const params = new URLSearchParams({
+      format: 'jsonv2',
+      lat: String(lat),
+      lon: String(lng),
+      zoom: '16',
+      'accept-language': 'ko',
+    });
+    const res = await fetch(`${NOMINATIM_REVERSE_URL}?${params.toString()}`, {
+      headers: {
+        'User-Agent': 'CarWashGuideWebApp/1.0 (https://github.com/minjae0529-blip/Car-Wash)',
+      },
+      signal: AbortSignal.timeout(3500),
+      cache: 'no-store',
+    });
+    if (!res.ok) return undefined;
+    const data = (await res.json()) as NominatimReverseResponse;
+    const addr = data.address;
+    if (addr) {
+      const parts = [
+        addr.city || addr.province || addr.state,
+        addr.borough || addr.county || addr.town,
+        addr.suburb || addr.quarter || addr.neighbourhood || addr.village || addr.road,
+      ].filter((p): p is string => Boolean(p && p.trim().length > 0));
+      const deduped = Array.from(new Set(parts));
+      if (deduped.length > 0) {
+        return deduped.join(' ');
+      }
+    }
+    return data.display_name?.split(',').slice(0, 3).join(' ').trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function fetchOsmNearbyCarWashes(
   lat: number,
   lng: number,
   radiusKm: number,
 ): Promise<CarWashPlace[]> {
-  const radiusMeters = Math.min(Math.round(radiusKm * 1000), 10000);
-  const overpassQuery = `[out:json][timeout:3];(node["amenity"="car_wash"](around:${radiusMeters},${lat},${lng});way["amenity"="car_wash"](around:${radiusMeters},${lat},${lng}););out center 12;`;
+  const radiusMeters = Math.min(Math.max(1500, Math.round(radiusKm * 1000)), 15000);
+  const overpassQuery = `[out:json][timeout:7];(node["amenity"="car_wash"](around:${radiusMeters},${lat},${lng});way["amenity"="car_wash"](around:${radiusMeters},${lat},${lng});relation["amenity"="car_wash"](around:${radiusMeters},${lat},${lng});node["shop"="car_detailing"](around:${radiusMeters},${lat},${lng});way["shop"="car_detailing"](around:${radiusMeters},${lat},${lng});node["name"~"세차|워시존|컴인워시|디테일링|스팀세차"](around:${radiusMeters},${lat},${lng});way["name"~"세차|워시존|컴인워시|디테일링|스팀세차"](around:${radiusMeters},${lat},${lng}););out center 36;`;
 
-  try {
-    const response = await fetch(OVERPASS_API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-      },
-      body: `data=${encodeURIComponent(overpassQuery)}`,
-      signal: AbortSignal.timeout(3000),
-      cache: 'no-store',
-    });
+  for (const endpoint of OVERPASS_ENDPOINTS) {
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+          'User-Agent': 'CarWashGuideWebApp/1.0',
+        },
+        body: `data=${encodeURIComponent(overpassQuery)}`,
+        signal: AbortSignal.timeout(7500),
+        cache: 'no-store',
+      });
 
-    if (!response.ok) {
-      return [];
-    }
-
-    const payload = (await response.json()) as OsmResponse;
-    const elements = Array.isArray(payload.elements) ? payload.elements : [];
-    const results: CarWashPlace[] = [];
-
-    for (const el of elements) {
-      const elLat = el.lat ?? el.center?.lat;
-      const elLng = el.lon ?? el.center?.lon;
-      const tags = el.tags ?? {};
-      const name = tags.name?.trim();
-      if (elLat === undefined || elLng === undefined || !name) {
+      if (!response.ok) {
         continue;
       }
 
-      const washTypes = inferWashTypesFromOsm(tags);
-      const addressParts = [
-        tags['addr:city'],
-        tags['addr:district'],
-        tags['addr:street'],
-        tags['addr:housenumber'],
-      ].filter((part): part is string => Boolean(part && part.trim().length > 0));
-      const address =
-        addressParts.length > 0
-          ? addressParts.join(' ')
-          : tags['addr:full']?.trim() || '주변 지도 위치 (상세 주소 지도 확인)';
+      const payload = (await response.json()) as OsmResponse;
+      const elements = Array.isArray(payload.elements) ? payload.elements : [];
+      const results: CarWashPlace[] = [];
+      const seenIds = new Set<string>();
 
-      const isHandOrSelf = washTypes.includes('hand') || washTypes.includes('self');
-      results.push({
-        id: `osm-${el.id}`,
-        name,
-        washTypes,
-        rating: null,
-        reviewCount: 0,
-        address,
-        region: '주변 실시간 검색',
-        lat: elLat,
-        lng: elLng,
-        distanceKm: calculateDistanceKm(lat, lng, elLat, elLng),
-        hours: tags.opening_hours?.trim() || '운영시간 지도 확인',
-        priceSummary: '현장/지도 가격 확인',
-        features: ['OpenStreetMap 실시간 위치'],
-        matteSafe: isHandOrSelf,
-        ppfSafe: isHandOrSelf || name.includes('노터치'),
-        dataSource: 'osm_live',
-        naverMapUrl: buildNaverMapUrl(name, address),
-        kakaoMapUrl: buildKakaoMapUrl(name, elLat, elLng),
-      });
+      for (const el of elements) {
+        const elLat = el.lat ?? el.center?.lat;
+        const elLng = el.lon ?? el.center?.lon;
+        const tags = el.tags ?? {};
+        const name = tags.name?.trim() || tags['name:ko']?.trim();
+        if (elLat === undefined || elLng === undefined || !name) {
+          continue;
+        }
+        const osmKey = `${name}-${elLat.toFixed(4)}-${elLng.toFixed(4)}`;
+        if (seenIds.has(osmKey)) {
+          continue;
+        }
+        seenIds.add(osmKey);
+
+        const washTypes = inferWashTypesFromOsm(tags);
+        const addressParts = [
+          tags['addr:province'] || tags['addr:city'],
+          tags['addr:borough'] || tags['addr:district'],
+          tags['addr:suburb'] || tags['addr:quarter'],
+          tags['addr:street'],
+          tags['addr:housenumber'],
+        ].filter((part): part is string => Boolean(part && part.trim().length > 0));
+        const address =
+          addressParts.length > 0
+            ? Array.from(new Set(addressParts)).join(' ')
+            : tags['addr:full']?.trim() ||
+              `위도 ${elLat.toFixed(4)}, 경도 ${elLng.toFixed(4)} (지도에서 상세 주소 확인)`;
+
+        const isHandOrSelf = washTypes.includes('hand') || washTypes.includes('self');
+        const features: string[] = ['실시간 위치 검색 (OSM)'];
+        if (tags.phone?.trim()) {
+          features.push(`☎ ${tags.phone.trim()}`);
+        }
+        if (tags.self_service === 'yes') {
+          features.push('셀프 베이');
+        }
+        if (tags.opening_hours === '24/7') {
+          features.push('24시간 영업');
+        }
+
+        results.push({
+          id: `osm-${el.id}`,
+          name,
+          washTypes,
+          rating: null,
+          reviewCount: 0,
+          address,
+          region: '내 주변 실시간',
+          lat: elLat,
+          lng: elLng,
+          distanceKm: calculateDistanceKm(lat, lng, elLat, elLng),
+          hours:
+            tags.opening_hours === '24/7'
+              ? '연중무휴 24시간'
+              : tags.opening_hours?.trim() || '실시간 영업시간 지도 확인',
+          priceSummary: '현장/지도 요금 확인',
+          features,
+          matteSafe: isHandOrSelf,
+          ppfSafe: isHandOrSelf || name.includes('노터치') || name.includes('노브러쉬'),
+          dataSource: 'osm_live',
+          naverMapUrl: buildNaverMapUrl(name, addressParts.length > 0 ? address : ''),
+          kakaoMapUrl: buildKakaoMapUrl(name, elLat, elLng),
+        });
+      }
+
+      if (results.length > 0) {
+        return results;
+      }
+    } catch {
+      // Try next Overpass mirror
     }
-
-    return results;
-  } catch {
-    return [];
   }
+  return [];
 }
 
 interface KakaoLocalDocument {
@@ -320,16 +409,27 @@ export async function searchNearbyCarWashes(
   }));
 
   let livePlaces: CarWashPlace[] = [];
-  if (KAKAO_REST_API_KEY) {
+  let resolvedLocationLabel: string | undefined;
+
+  if (liveOsm === '1') {
+    const [geoLabel, fetchedPlaces] = await Promise.all([
+      reverseGeocodeKoreanLabel(lat, lng),
+      KAKAO_REST_API_KEY
+        ? fetchKakaoNearbyCarWashes(lat, lng, radiusKm, KAKAO_REST_API_KEY)
+        : fetchOsmNearbyCarWashes(lat, lng, radiusKm),
+    ]);
+    resolvedLocationLabel = geoLabel;
+    livePlaces = fetchedPlaces;
+    if (livePlaces.length === 0 && KAKAO_REST_API_KEY) {
+      livePlaces = await fetchOsmNearbyCarWashes(lat, lng, radiusKm);
+    }
+  } else if (KAKAO_REST_API_KEY) {
     livePlaces = await fetchKakaoNearbyCarWashes(
       lat,
       lng,
       radiusKm,
       KAKAO_REST_API_KEY,
     );
-  }
-  if (livePlaces.length === 0 && liveOsm === '1') {
-    livePlaces = await fetchOsmNearbyCarWashes(lat, lng, radiusKm);
   }
 
   // Merge and deduplicate by normalized name proximity
@@ -379,6 +479,7 @@ export async function searchNearbyCarWashes(
 
   return {
     center: { lat, lng },
+    ...(resolvedLocationLabel ? { resolvedLocationLabel } : {}),
     washTypeFilter: washType,
     sortBy,
     radiusKm,

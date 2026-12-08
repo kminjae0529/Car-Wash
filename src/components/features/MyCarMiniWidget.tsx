@@ -405,7 +405,6 @@ export function MyCarMiniWidget({
   );
   const [isExpanded, setIsExpanded] = useState(false);
 
-  const vehicleColors = getVehicleColorPresets(vehicle.id);
   const selectedColor = resolveVehicleColorPreset(
     vehicle.id,
     garageState.colorId,
@@ -540,44 +539,11 @@ export function MyCarMiniWidget({
 
       {isExpanded ? (
         <div className="mt-2 space-y-1.5">
-          <div className="grid grid-cols-4 gap-1">
-            {ANGLE_ORDER.map((angle) => (
-              <button
-                key={angle}
-                type="button"
-                onClick={() => setGarageViewAngle(vehicle.id, angle)}
-                className={`rounded-lg py-1 text-[10px] font-bold ${
-                  activeAngle === angle
-                    ? 'bg-sky-600 text-white'
-                    : 'bg-slate-100 text-slate-700'
-                }`}
-              >
-                {SHORT_ANGLE_LABELS[angle]}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            {vehicleColors.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                title={preset.nameKo}
-                aria-label={preset.nameKo}
-                onClick={() =>
-                  updateClientGarageState(vehicle.id, (prev) => ({
-                    ...prev,
-                    colorId: preset.id,
-                    viewMode: 'model',
-                  }))
-                }
-                className={`h-4 w-4 rounded-full border ${
-                  preset.id === selectedColor.id
-                    ? 'border-sky-600 ring-2 ring-sky-200'
-                    : 'border-slate-300'
-                }`}
-                style={{ backgroundColor: preset.hex }}
-              />
-            ))}
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[10px] font-semibold text-slate-600">
+            {selectedColor.nameKo} ·{' '}
+            {dirt.overallDirtScore > 0
+              ? `오염도 ${dirt.overallDirtScore}% (${dirt.statusLabel})`
+              : '청결 100%'}
           </div>
           <button
             type="button"
@@ -588,13 +554,13 @@ export function MyCarMiniWidget({
             className="inline-flex w-full items-center justify-center gap-1 rounded-xl bg-slate-950 py-1.5 text-[11px] font-bold text-white"
           >
             <Palette className="h-3 w-3" aria-hidden="true" />
-            내 차 상태 수정
+            메인 화면에서 수정
           </button>
         </div>
       ) : (
         <div className="mt-1 flex items-center justify-between gap-1">
           <span className="text-[9px] font-semibold text-slate-500">
-            드래그 360°
+            뷰 전용 위젯
           </span>
           <button
             type="button"
@@ -602,7 +568,7 @@ export function MyCarMiniWidget({
             className="inline-flex items-center gap-0.5 rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-extrabold text-sky-900"
           >
             <Palette className="h-2.5 w-2.5" aria-hidden="true" />
-            수정
+            메인에서 수정
           </button>
         </div>
       )}

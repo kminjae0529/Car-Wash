@@ -65,6 +65,7 @@ export interface VehicleMaterialSelectorProps {
   onYearChange?: (variant: VehicleYearVariant) => void;
   onMaterialChange: (materialId: SurfaceMaterialId) => void;
   isUpdating?: boolean;
+  mode?: 'full' | 'vehicle-only' | 'materials-only';
 }
 
 export function VehicleMaterialSelector({
@@ -77,6 +78,7 @@ export function VehicleMaterialSelector({
   onYearChange,
   onMaterialChange,
   isUpdating = false,
+  mode = 'full',
 }: VehicleMaterialSelectorProps) {
   const vehicleSelectId = useId();
   const vehicleHintId = useId();
@@ -245,11 +247,20 @@ export function VehicleMaterialSelector({
     tabRefs.current.at(nextIndex)?.focus();
   };
 
+  const showVehicleSection = mode === 'full' || mode === 'vehicle-only';
+  const showMaterialSection = mode === 'full' || mode === 'materials-only';
+
   return (
     <Card className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left: Clean Category-based Brand → Model → Year Selector */}
-        <div className="min-w-0 space-y-3 lg:col-span-7">
+        {showVehicleSection ? (
+        <div
+          className={cn(
+            'min-w-0 space-y-3',
+            mode === 'vehicle-only' ? 'lg:col-span-12' : 'lg:col-span-7',
+          )}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <CarFront className="h-4 w-4 text-sky-800" aria-hidden="true" />
@@ -606,9 +617,16 @@ export function VehicleMaterialSelector({
             </div>
           </div>
         </div>
+        ) : null}
 
         {/* Right: Surface Material Selector */}
-        <div className="min-w-0 space-y-2.5 lg:col-span-5">
+        {showMaterialSection ? (
+        <div
+          className={cn(
+            'min-w-0 space-y-2.5',
+            mode === 'materials-only' ? 'lg:col-span-12' : 'lg:col-span-5',
+          )}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ShieldCheck
@@ -675,8 +693,10 @@ export function VehicleMaterialSelector({
             })}
           </div>
         </div>
+        ) : null}
       </div>
 
+      {mode !== 'vehicle-only' ? (
       <div className="grid gap-4 border-t border-slate-200 pt-5 lg:grid-cols-12">
         <div className="min-w-0 space-y-3 lg:col-span-7">
           <h2 className="text-sm font-bold text-slate-950">
@@ -732,6 +752,7 @@ export function VehicleMaterialSelector({
           />
         </div>
       </div>
+      ) : null}
     </Card>
   );
 }

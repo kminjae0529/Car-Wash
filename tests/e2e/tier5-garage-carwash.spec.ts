@@ -44,19 +44,14 @@ test.describe('Tier 5 — 4-Tab Menu, My Car Hero Tap-to-Edit, 360° VR, Dirtine
       );
     }
 
-    // On Desktop (>= 768px), floating-car-widget opens inside the toolbar popover via toolbar-car-trigger
-    const toolbarTrigger = page.getByTestId('toolbar-car-trigger');
-    await expect(toolbarTrigger).toBeVisible();
-    await toolbarTrigger.click();
-    const floatingWidget = page.getByTestId('floating-car-widget');
-    await expect(floatingWidget).toBeVisible();
-    await expect(floatingWidget.getByTestId('car-360-stage-compact')).toBeVisible();
-    if (chosenColorName) {
-      await expect(floatingWidget).toContainText(chosenColorName);
-    }
-    expect(
-      await floatingWidget.locator('button[aria-label$="색상 적용"]').count(),
-    ).toBeGreaterThanOrEqual(2);
+    // On Desktop (>= 768px), main header exposes HeaderVehicleSelector and Home exposes ScreenWidgetLauncher
+    const headerTrigger = page.getByTestId('header-vehicle-trigger');
+    await expect(headerTrigger).toBeVisible();
+    await headerTrigger.click();
+    const headerPopover = page.getByTestId('header-vehicle-popover');
+    await expect(headerPopover).toBeVisible();
+    await headerPopover.getByRole('button', { name: '차량 선택 닫기' }).click();
+    await expect(headerPopover).toHaveCount(0);
 
     // Apply dirtiness via numeric input -> car gets dirty & dirt zone markers appear on the car
     await page.getByTestId('dirt-overall-number-input').fill('72');
@@ -68,16 +63,18 @@ test.describe('Tier 5 — 4-Tab Menu, My Car Hero Tap-to-Edit, 360° VR, Dirtine
     await expect(page.getByTestId('dirt-zone-marker-mudLevel')).toBeVisible();
     await expect(page.getByTestId('dirt-zone-marker-bugLevel')).toBeVisible();
     await expect(
-      toolbarTrigger.getByTestId('car-dirt-badge-compact'),
+      page.getByTestId('screen-widget-dirt-badge'),
     ).toContainText('오염도 72%');
-    await expect(
-      floatingWidget.getByTestId('car-dirt-badge-compact'),
-    ).toContainText('오염도 72%');
-    await expect(floatingWidget).toContainText('오염도 72%');
 
-    // Close desktop toolbar popover cleanly
-    await floatingWidget.getByRole('button', { name: '툴바 위젯 닫기' }).click();
-    await expect(floatingWidget).toHaveCount(0);
+    await page.getByTestId('mobile-lockscreen-widget-btn').click();
+    const widgetModal = page.getByTestId('widget-setup-modal');
+    await expect(widgetModal).toBeVisible();
+    if (chosenColorName) {
+      await expect(widgetModal).toContainText(chosenColorName);
+    }
+    await expect(widgetModal).toContainText('오염도 72%');
+    await widgetModal.getByRole('button', { name: '위젯 설정 닫기' }).click();
+    await expect(widgetModal).toHaveCount(0);
 
     // Switch to mobile viewport (< 768px) to test mobile-floating-car-widget, toggle & reopen buttons
     await page.setViewportSize({ width: 375, height: 812 });

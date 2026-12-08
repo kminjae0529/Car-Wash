@@ -517,6 +517,7 @@ export const CarWashSearchResultSchema = z.object({
     lat: z.number().finite(),
     lng: z.number().finite(),
   }),
+  resolvedLocationLabel: z.string().optional(),
   washTypeFilter: z.union([CarWashTypeSchema, z.literal('all')]),
   sortBy: CarWashSortSchema,
   radiusKm: z.number().finite(),

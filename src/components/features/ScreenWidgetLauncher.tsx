@@ -1,0 +1,567 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  BellRing,
+  Check,
+  Copy,
+  ExternalLink,
+  Laptop,
+  MonitorUp,
+  Smartphone,
+  X,
+} from 'lucide-react';
+import { CarSilhouette360 } from '@/components/features/CarSilhouette360';
+import { resolveVehicleColorPreset } from '@/data/vehicle-colors';
+import { getVehicleTurntableData } from '@/data/vehicle-photos';
+import {
+  getClientGarageSnapshot,
+  getClientGarageViewSnapshot,
+  getServerGarageSnapshot,
+  getServerGarageViewSnapshot,
+  setGarageViewAngle,
+  subscribeGarageStore,
+} from '@/lib/car-garage-storage';
+import type { SurfaceMaterialId, VehicleModel } from '@/types/wash';
+
+export interface ScreenWidgetLauncherProps {
+  vehicle: VehicleModel;
+  materialId: SurfaceMaterialId;
+  overridePhotoSrc?: string;
+}
+
+interface DocumentPictureInPictureApi {
+  requestWindow: (options?: {
+    width?: number;
+    height?: number;
+  }) => Promise<Window>;
+}
+
+export function ScreenWidgetLauncher({
+  vehicle,
+  materialId,
+  overridePhotoSrc,
+}: ScreenWidgetLauncherProps) {
+  const garageState = useSyncExternalStore(
+    subscribeGarageStore,
+    () => getClientGarageSnapshot(vehicle.id),
+    getServerGarageSnapshot,
+  );
+  const viewState = useSyncExternalStore(
+    subscribeGarageStore,
+    () => getClientGarageViewSnapshot(vehicle.id),
+    getServerGarageViewSnapshot,
+  );
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [lockScreenEnabled, setLockScreenEnabled] = useState(false);
+  const [lockScreenFeedback, setLockScreenFeedback] = useState<string | null>(
+    null,
+  );
+  const [copiedScript, setCopiedScript] = useState(false);
+  const [liveSnapshotUrl, setLiveSnapshotUrl] = useState<string | null>(null);
+  const pillPreviewRef = useRef<HTMLDivElement | null>(null);
+
+  const selectedColor = resolveVehicleColorPreset(
+    vehicle.id,
+    garageState.colorId,
+  );
+  const { dirt } = garageState;
+  const turntable = getVehicleTurntableData(vehicle.id);
+  const primaryImageSrc =
+    overridePhotoSrc ??
+    turntable.frames[turntable.defaultFrameIndex]?.src ??
+    turntable.frames[0]?.src ??
+    '/favicon.ico';
+
+  const statusText =
+    dirt.overallDirtScore > 0
+      ? `오염도 ${dirt.overallDirtScore}%`
+      : '청결 100%';
+
+  const captureCompositeCarSnapshot = useCallback((): string | null => {
+    if (typeof document === 'undefined') return null;
+    const stageEl =
+      document.querySelector<HTMLElement>('[data-testid="car-360-stage"]') ??
+      pillPreviewRef.current;
+    if (!stageEl) return null;
+
+    const outW = 128;
+    const outH = 72;
+    const offscreen = document.createElement('canvas');
+    offscreen.width = outW;
+    offscreen.height = outH;
+    const ctx = offscreen.getContext('2d');
+    if (!ctx) return null;
+
+    const canvases = Array.from(stageEl.querySelectorAll('canvas'));
+    const paintCanvas =
+      stageEl.querySelector<HTMLCanvasElement>(
+        '[data-testid="car-360-canvas"], [data-testid="car-360-canvas-compact"]',
+      ) ?? canvases[0] ?? null;
+    const dirtCanvas =
+      canvases.find((c) => c !== paintCanvas && c.width > 0 && c.height > 0) ??
+      null;
+    const rawImg = stageEl.querySelector<HTMLImageElement>('img');
+
+    let drewBase = false;
+    if (paintCanvas && paintCanvas.width > 0 && paintCanvas.height > 0) {
+      const style = window.getComputedStyle(paintCanvas);
+      if (style.opacity !== '0' && style.display !== 'none') {
+        try {
+          ctx.drawImage(paintCanvas, 0, 0, outW, outH);
+          drewBase = true;
+        } catch {
+          drewBase = false;
+        }
+      }
+    }
+    if (!drewBase && rawImg && rawImg.complete && rawImg.naturalWidth > 0) {
+      try {
+        ctx.drawImage(rawImg, 0, 0, outW, outH);
+        drewBase = true;
+      } catch {
+        drewBase = false;
+      }
+    }
+    if (!drewBase) return null;
+
+    if (dirtCanvas) {
+      try {
+        ctx.drawImage(dirtCanvas, 0, 0, outW, outH);
+      } catch {
+        // Ignore dirt draw failure
+      }
+    }
+
+    try {
+      return offscreen.toDataURL('image/png');
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // 1) Broadcast live updates (including exact recolored + dirty car composite image)
+  // to standalone /widget windows, native macOS Menu Bar app, and Mobile Lock Screen
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel('car-wash-widget-sync');
+      channel.postMessage({
+        vehicleId: vehicle.id,
+        materialId,
+        colorId: selectedColor.id,
+        dirtScore: dirt.overallDirtScore,
+        updatedAt: Date.now(),
+      });
+      channel.close();
+    }
+
+    const syncTimer = window.setTimeout(() => {
+      const snapshotDataUrl = captureCompositeCarSnapshot();
+      if (snapshotDataUrl) {
+        setLiveSnapshotUrl(snapshotDataUrl);
+      }
+
+      // Push live telemetry + exact dirty/recolored PNG to native macOS Menu Bar app
+      // Use text/plain so Chrome/Safari sends a direct CORS simple request with zero preflight issues
+      if (window.location.port === '3000') {
+        const payload = {
+          vehicleId: vehicle.id,
+          brand: vehicle.brand,
+          modelNameKo: vehicle.modelNameKo,
+          colorNameKo: selectedColor.nameKo,
+          colorHex: selectedColor.hex,
+          dirtScore: dirt.overallDirtScore,
+          statusText,
+          imageSrc: primaryImageSrc,
+          snapshotDataUrl: snapshotDataUrl ?? undefined,
+        };
+        void fetch('http://127.0.0.1:17321/sync', {
+          method: 'POST',
+          mode: 'cors',
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body: JSON.stringify(payload),
+        }).catch(() => {
+          // Ignore silently when native macOS Menu Bar companion is closed
+        });
+      }
+
+      // Update active Mobile Lock Screen notification with exact current car image
+      if (
+        lockScreenEnabled &&
+        'serviceWorker' in navigator &&
+        typeof Notification !== 'undefined' &&
+        Notification.permission === 'granted'
+      ) {
+        void navigator.serviceWorker.ready.then((reg) => {
+          reg.active?.postMessage({
+            type: 'UPDATE_CAR_LOCKSCREEN_WIDGET',
+            payload: {
+              vehicleId: vehicle.id,
+              title: `${vehicle.brand} ${vehicle.modelNameKo} · ${statusText}`,
+              body: `${selectedColor.nameKo} · ${dirt.statusLabel} (터치하여 메인 화면 열기)`,
+              icon: snapshotDataUrl ?? primaryImageSrc,
+            },
+          });
+        });
+      }
+    }, 220);
+
+    return () => window.clearTimeout(syncTimer);
+  }, [
+    vehicle.id,
+    vehicle.brand,
+    vehicle.modelNameKo,
+    materialId,
+    selectedColor.id,
+    selectedColor.nameKo,
+    selectedColor.hex,
+    dirt.overallDirtScore,
+    dirt.dustLevel,
+    dirt.mudLevel,
+    dirt.waterSpotLevel,
+    dirt.bugLevel,
+    dirt.wheelDustLevel,
+    dirt.statusLabel,
+    viewState.activeAngle,
+    viewState.frameIndex,
+    statusText,
+    primaryImageSrc,
+    lockScreenEnabled,
+    captureCompositeCarSnapshot,
+  ]);
+
+  const handleOpenScreenWidget = useCallback(async () => {
+    if (typeof window === 'undefined') return;
+    const widgetUrl = `/widget?vehicle=${encodeURIComponent(vehicle.id)}&material=${encodeURIComponent(materialId)}`;
+
+    const pipApi = (
+      window as Window & {
+        documentPictureInPicture?: DocumentPictureInPictureApi;
+      }
+    ).documentPictureInPicture;
+
+    if (pipApi) {
+      try {
+        const pipWin = await pipApi.requestWindow({ width: 320, height: 280 });
+        pipWin.document.body.style.margin = '0';
+        pipWin.document.body.style.background = '#020617';
+        const iframe = pipWin.document.createElement('iframe');
+        iframe.src = widgetUrl;
+        iframe.style.width = '100%';
+        iframe.style.height = '100vh';
+        iframe.style.border = '0';
+        pipWin.document.body.appendChild(iframe);
+        return;
+      } catch {
+        // Fall through to popup window
+      }
+    }
+
+    window.open(
+      widgetUrl,
+      'CarWashScreenWidget',
+      'width=320,height=290,menubar=no,toolbar=no,location=no,status=no,resizable=yes',
+    );
+  }, [vehicle.id, materialId]);
+
+  const handleEnableMobileLockScreen = async () => {
+    if (
+      typeof window === 'undefined' ||
+      !('Notification' in window) ||
+      !('serviceWorker' in navigator)
+    ) {
+      setLockScreenFeedback(
+        '이 브라우저에서는 잠금화면 실시간 알림을 지원하지 않습니다. iOS Safari에서는 먼저 "홈 화면에 추가" 후 실행해 주세요.',
+      );
+      return;
+    }
+
+    try {
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') {
+        setLockScreenFeedback(
+          '알림 권한이 거부되었습니다. 휴대폰 설정에서 알림을 허용하면 잠금화면에 내 차 위젯이 상시 표시됩니다.',
+        );
+        return;
+      }
+      await navigator.serviceWorker.ready;
+      (reg.active ?? reg.installing ?? reg.waiting)?.postMessage({
+        type: 'UPDATE_CAR_LOCKSCREEN_WIDGET',
+        payload: {
+          vehicleId: vehicle.id,
+          title: `${vehicle.brand} ${vehicle.modelNameKo} · ${statusText}`,
+          body: `${selectedColor.nameKo} · ${dirt.statusLabel}`,
+          icon: primaryImageSrc,
+        },
+      });
+      setLockScreenEnabled(true);
+      setLockScreenFeedback(
+        '잠금화면 실시간 내 차 위젯이 활성화되었습니다! 이제 휴대폰 잠금화면에서 차량 상태와 청결도를 바로 확인할 수 있습니다.',
+      );
+    } catch {
+      setLockScreenFeedback(
+        '서비스 워커 등록 중 오류가 발생했습니다. HTTPS 또는 localhost 환경에서 다시 시도해 주세요.',
+      );
+    }
+  };
+
+  const iosScriptableCode = `// iOS 잠금화면 위젯 (무료 Scriptable 앱에 붙여넣기)
+const CAR_NAME = "${vehicle.brand} ${vehicle.modelNameKo}";
+const COLOR_NAME = "${selectedColor.nameKo}";
+const STATUS = "${statusText}";
+const w = new ListWidget();
+w.backgroundColor = new Color("#0f172a");
+const title = w.addText("🚗 " + CAR_NAME);
+title.font = Font.boldSystemFont(12);
+title.textColor = Color.white();
+w.addSpacer(2);
+const sub = w.addText(STATUS + " · " + COLOR_NAME);
+sub.font = Font.systemFont(11);
+sub.textColor = new Color("#34d399");
+Script.setWidget(w);
+Script.complete();`;
+
+  const handleCopyIosWidgetCode = async () => {
+    try {
+      await navigator.clipboard.writeText(iosScriptableCode);
+      setCopiedScript(true);
+      window.setTimeout(() => setCopiedScript(false), 2500);
+    } catch {
+      setCopiedScript(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-white shadow-sm">
+        {/* Preview of the exact compact MacBook-monitor Car Pill */}
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div
+            ref={pillPreviewRef}
+            className="pointer-events-none relative h-7 w-14 shrink-0 overflow-hidden rounded-full border border-white/15 bg-gradient-to-b from-slate-100 to-slate-200"
+          >
+            <CarSilhouette360
+              vehicleId={vehicle.id}
+              vehicleName={`${vehicle.brand} ${vehicle.modelNameKo}`}
+              segment={vehicle.segment}
+              color={selectedColor}
+              materialId={materialId}
+              activeAngle={viewState.activeAngle}
+              onAngleChange={(angle) => setGarageViewAngle(vehicle.id, angle)}
+              frameIndex={viewState.frameIndex}
+              studioTiltDeg={viewState.studioTiltDeg}
+              viewMode={garageState.viewMode}
+              photos={garageState.photos}
+              dirt={dirt}
+              dirtSeed={viewState.dirtSeed}
+              overridePhotoSrc={overridePhotoSrc}
+              compact
+              interactive={false}
+              className="h-full w-full rounded-none border-0"
+              showStatusBadges={false}
+              showDirtMarkers={false}
+              autoSpin={false}
+            />
+          </div>
+          <div className="min-w-0 leading-tight">
+            <div className="flex items-center gap-1.5">
+              <span
+                className="h-2 w-2 shrink-0 rounded-full ring-1 ring-white/50"
+                style={{ backgroundColor: selectedColor.hex }}
+                aria-hidden="true"
+              />
+              <span className="truncate text-xs font-extrabold text-slate-100">
+                {vehicle.modelNameKo}
+              </span>
+              <span
+                data-testid="screen-widget-dirt-badge"
+                className={`font-mono text-[10px] font-bold tabular-nums ${
+                  dirt.overallDirtScore > 45
+                    ? 'text-rose-300'
+                    : dirt.overallDirtScore > 0
+                      ? 'text-amber-300'
+                      : 'text-emerald-300'
+                }`}
+              >
+                {statusText}
+              </span>
+            </div>
+            <p className="truncate text-[11px] text-slate-400">
+              뷰 전용 실시간 모니터 · 차량 상태 수정은 메인 웹/앱에서 진행
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleOpenScreenWidget()}
+            data-testid="popout-screen-widget-btn"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-extrabold text-slate-950 transition hover:bg-sky-400"
+          >
+            <MonitorUp className="h-3.5 w-3.5" aria-hidden="true" />
+            화면 위젯으로 빼기
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsModalOpen(true)}
+            data-testid="mobile-lockscreen-widget-btn"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-100 transition hover:border-slate-500 hover:bg-slate-800"
+          >
+            <Smartphone className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+            맥북 상단바 · 휴대폰 잠금화면 위젯
+          </button>
+        </div>
+      </div>
+
+      {isModalOpen ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="맥북 상단 메뉴바 및 휴대폰 잠금화면 위젯 설정"
+          data-testid="widget-setup-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs"
+        >
+          <div className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-extrabold tracking-wider text-sky-700 uppercase">
+                  DESKTOP MENU BAR &amp; MOBILE LOCK SCREEN WIDGET
+                </p>
+                <h3 className="mt-1 text-base font-extrabold text-slate-950 sm:text-lg">
+                  맥북 상단바(날짜·시간 옆) &amp; 휴대폰 잠금화면 위젯
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                aria-label="위젯 설정 닫기"
+                className="rounded-xl border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {/* 1. MacBook Menu Bar & Desktop PIP */}
+              <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <div className="space-y-2">
+                  <div className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
+                    <Laptop className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                    MacBook 상단 메뉴바 (날짜·시간 옆)
+                  </div>
+                  <p className="text-xs leading-relaxed text-slate-700">
+                    맥북 우측 상단 <strong>날짜·시간 왼쪽 메뉴바</strong>에{' '}
+                    <strong>{vehicle.modelNameKo} · {statusText}</strong> 미니 차량
+                    뷰 전용 위젯이 실시간 표시됩니다. 차량 상태 수정은 메인 웹/앱 화면에서
+                    진행합니다.
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    웹 브라우저에서도 아래 버튼으로 항상 위에 떠 있는 독립 미니 위젯 창을
+                    바로 분리할 수 있습니다.
+                  </p>
+                </div>
+
+                <div className="mt-4 flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenScreenWidget()}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-950 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    독립 화면 위젯 창 띄우기
+                  </button>
+                </div>
+              </div>
+
+              {/* 2. Mobile Lock Screen Live Widget Preview & Activation */}
+              <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-950 p-4 text-white">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/20 px-2.5 py-1 text-xs font-bold text-emerald-300">
+                    <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+                    휴대폰 잠금화면 위젯 미리보기
+                  </div>
+
+                  {/* Realistic Mobile Lock Screen Mockup */}
+                  <div className="mt-3 rounded-2xl border border-white/15 bg-gradient-to-b from-slate-800 to-slate-900 p-3 text-center">
+                    <p className="text-[10px] font-medium text-slate-300">
+                      12월 7일 월요일
+                    </p>
+                    <p className="font-sans text-3xl font-extrabold tracking-tight text-white">
+                      09:41
+                    </p>
+
+                    {/* Lock Screen Rectangular Widget under Clock */}
+                    <div className="mt-2.5 flex items-center gap-2.5 rounded-2xl border border-white/20 bg-white/10 px-3 py-2 text-left backdrop-blur-md">
+                      <div
+                        role="img"
+                        aria-label={vehicle.modelNameKo}
+                        className="h-8 w-14 shrink-0 rounded-lg bg-white/90 bg-contain bg-center bg-no-repeat"
+                        style={{
+                          backgroundImage: `url(${liveSnapshotUrl ?? primaryImageSrc})`,
+                        }}
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-extrabold text-white">
+                          {vehicle.brand} {vehicle.modelNameKo}
+                        </p>
+                        <p className="truncate text-[11px] font-bold text-emerald-300">
+                          {statusText} · {selectedColor.nameKo}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-3 space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleEnableMobileLockScreen()}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-extrabold text-slate-950 transition hover:bg-emerald-400"
+                  >
+                    <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+                    {lockScreenEnabled
+                      ? '잠금화면 실시간 위젯 켜짐 (갱신하기)'
+                      : '휴대폰 잠금화면 실시간 위젯 켜기'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyIosWidgetCode()}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-slate-200 transition hover:bg-slate-800"
+                  >
+                    {copiedScript ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                        iOS 잠금화면 위젯 코드 복사됨!
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        iOS 잠금화면 고정 위젯(Scriptable) 복사
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {lockScreenFeedback ? (
+              <p
+                role="status"
+                className="mt-3 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-950"
+              >
+                {lockScreenFeedback}
+              </p>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}

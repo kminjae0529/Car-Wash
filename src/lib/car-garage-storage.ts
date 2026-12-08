@@ -94,8 +94,35 @@ function notifyListeners() {
   }
 }
 
+let storageListenerAttached = false;
+
+function handleCrossWindowStorage(event: StorageEvent) {
+  if (!event.key) {
+    snapshotCache.clear();
+    viewSnapshotCache.clear();
+    notifyListeners();
+    return;
+  }
+  if (event.key.startsWith(STORAGE_PREFIX)) {
+    const vehicleId = event.key.slice(STORAGE_PREFIX.length);
+    snapshotCache.delete(vehicleId);
+    notifyListeners();
+  } else if (event.key.startsWith(VIEW_STORAGE_PREFIX)) {
+    const vehicleId = event.key.slice(VIEW_STORAGE_PREFIX.length);
+    viewSnapshotCache.delete(vehicleId);
+    notifyListeners();
+  } else if (event.key === DOCK_STORAGE_KEY) {
+    viewSnapshotCache.clear();
+    notifyListeners();
+  }
+}
+
 export function subscribeGarageStore(listener: () => void): () => void {
   listeners.add(listener);
+  if (typeof window !== 'undefined' && !storageListenerAttached) {
+    window.addEventListener('storage', handleCrossWindowStorage);
+    storageListenerAttached = true;
+  }
   return () => {
     listeners.delete(listener);
   };

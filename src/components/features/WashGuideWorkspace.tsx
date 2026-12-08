@@ -9,14 +9,13 @@ import {
   Sparkles,
   Trophy,
 } from 'lucide-react';
+import { HeaderVehicleSelector } from '@/components/features/HeaderVehicleSelector';
 import { MyCarGarageWidget } from '@/components/features/MyCarGarageWidget';
-import {
-  MyCarMiniWidget,
-  MyCarToolbarWidget,
-} from '@/components/features/MyCarMiniWidget';
+import { MyCarMiniWidget } from '@/components/features/MyCarMiniWidget';
 import { NearbyCarWashFinder } from '@/components/features/NearbyCarWashFinder';
 import { PopularityRankingSection } from '@/components/features/PopularityRankingSection';
 import { RecommendationSection } from '@/components/features/RecommendationSection';
+import { ScreenWidgetLauncher } from '@/components/features/ScreenWidgetLauncher';
 import { UsageGuidePanel } from '@/components/features/UsageGuidePanel';
 import { VehicleMaterialSelector } from '@/components/features/VehicleMaterialSelector';
 import { WashLogPanel } from '@/components/features/WashLogPanel';
@@ -727,16 +726,22 @@ export function WashGuideWorkspace({
               })}
             </nav>
 
-            {/* Desktop / Laptop Only: Inline Car Model Widget inside Top Toolbar */}
-            <MyCarToolbarWidget
-              vehicle={selectedVehicle}
-              materialId={materialId}
-              overridePhotoSrc={
-                selectedYearByVehicle[selectedVehicle.id]?.overridePhotoSrc
+            {/* Main Header Vehicle Switcher (replaces old toolbar car widget slot) */}
+            <HeaderVehicleSelector
+              vehicles={catalog.vehicles}
+              materials={catalog.materials}
+              selectedVehicle={selectedVehicle}
+              selectedMaterialId={materialId}
+              selectedYearId={selectedYearByVehicle[selectedVehicle.id]?.id}
+              onVehicleChange={handleVehicleChange}
+              onYearChange={(variant) =>
+                setSelectedYearByVehicle((prev) => ({
+                  ...prev,
+                  [selectedVehicle.id]: variant,
+                }))
               }
-              onEditMyCar={handleEditMyCarFromWidget}
-              onViewRecommendations={navigateToDirtRecommendations}
-              isHomeTabActive={activeTab === 'home' || activeTab === 'all'}
+              onMaterialChange={handleMaterialChange}
+              isUpdating={isUpdatingRecs || isUpdatingRankings}
             />
           </div>
         </div>
@@ -754,6 +759,15 @@ export function WashGuideWorkspace({
       {/* TAB 1: HOME — MY CAR HERO FIRST */}
       {activeTab === 'home' || activeTab === 'all' ? (
         <div className="space-y-6" data-testid="tab-panel-home">
+          {/* Separated Screen Widget Bar (MacBook Top Menu Bar + Desktop Popout + Mobile Lock Screen) */}
+          <ScreenWidgetLauncher
+            vehicle={selectedVehicle}
+            materialId={materialId}
+            overridePhotoSrc={
+              selectedYearByVehicle[selectedVehicle.id]?.overridePhotoSrc
+            }
+          />
+
           <MyCarGarageWidget
             vehicle={selectedVehicle}
             materialId={materialId}
@@ -937,6 +951,7 @@ export function WashGuideWorkspace({
             }
             onMaterialChange={handleMaterialChange}
             isUpdating={isUpdatingRecs || isUpdatingRankings}
+            mode={activeTab === 'products' ? 'materials-only' : 'full'}
           />
 
           <div className="grid items-start gap-8 lg:grid-cols-12">
@@ -988,6 +1003,7 @@ export function WashGuideWorkspace({
           <NearbyCarWashFinder
             initialResult={initialCarWashes}
             selectedMaterialId={materialId}
+            autoLocateOnMount={activeTab === 'carwashes'}
           />
         </div>
       ) : null}

@@ -81,24 +81,20 @@ test.describe('Tier 3 — 6-Brand End-to-End Pairwise Flow, Garage Save, Widget 
     await page.getByTestId('save-my-garage-btn').click();
     await expect(page.getByTestId('wash-log-panel')).toContainText('내 차고 저장됨');
 
-    // 7. Verify Desktop Toolbar & Floating Widget sync
-    const toolbarTrigger = page.getByTestId('toolbar-car-trigger');
-    await expect(toolbarTrigger).toBeVisible();
-    await expect(toolbarTrigger).toContainText(selectedModelName);
-    await toolbarTrigger.click();
+    // 7. Verify Main Header Vehicle Selector & Separated Screen/Lock-Screen Widget sync
+    const headerTrigger = page.getByTestId('header-vehicle-trigger');
+    await expect(headerTrigger).toBeVisible();
+    await expect(headerTrigger).toContainText(selectedModelName);
 
-    const floatingWidget = page.getByTestId('floating-car-widget');
-    await expect(floatingWidget).toBeVisible();
-    await expect(floatingWidget).toContainText(selectedModelName);
+    await page.getByTestId('mobile-lockscreen-widget-btn').click();
+    const widgetModal = page.getByTestId('widget-setup-modal');
+    await expect(widgetModal).toBeVisible();
+    await expect(widgetModal).toContainText(selectedModelName);
     if (chosenColorName) {
-      await expect(floatingWidget).toContainText(chosenColorName);
+      await expect(widgetModal).toContainText(chosenColorName);
     }
-    await waitForStageVisualReady(
-      page,
-      'car-360-stage-compact',
-      15_000,
-      'floating-car-widget',
-    );
+    await widgetModal.getByRole('button', { name: '위젯 설정 닫기' }).click();
+    await expect(widgetModal).toHaveCount(0);
 
     guard.assertClean();
   });
