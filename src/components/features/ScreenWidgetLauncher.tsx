@@ -9,9 +9,11 @@ import {
   Laptop,
   MonitorUp,
   Smartphone,
+  Video,
   X,
 } from 'lucide-react';
 import { CarSilhouette360 } from '@/components/features/CarSilhouette360';
+import { Video360CaptureModal } from '@/components/features/Video360CaptureModal';
 import { resolveVehicleColorPreset } from '@/data/vehicle-colors';
 import { getVehicleTurntableData } from '@/data/vehicle-photos';
 import {
@@ -54,6 +56,7 @@ export function ScreenWidgetLauncher({
   );
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const [lockScreenEnabled, setLockScreenEnabled] = useState(false);
   const [lockScreenFeedback, setLockScreenFeedback] = useState<string | null>(
     null,
@@ -399,6 +402,16 @@ Script.complete();`;
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => setIsVideoModalOpen(true)}
+            data-testid="open-video-360-capture-btn"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-400/15 px-3 py-1.5 text-xs font-extrabold text-amber-200 transition hover:bg-amber-400/25"
+          >
+            <Video className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+            360° 동영상 촬영·진단
+          </button>
+
+          <button
+            type="button"
             onClick={() => void handleOpenScreenWidget()}
             data-testid="popout-screen-widget-btn"
             className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-extrabold text-slate-950 transition hover:bg-sky-400"
@@ -562,6 +575,11 @@ Script.complete();`;
           </div>
         </div>
       ) : null}
+      <Video360CaptureModal
+        vehicle={vehicle}
+        isOpen={isVideoModalOpen}
+        onClose={() => setIsVideoModalOpen(false)}
+      />
     </>
   );
 }
