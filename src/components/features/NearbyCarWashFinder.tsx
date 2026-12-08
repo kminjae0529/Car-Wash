@@ -16,7 +16,10 @@ import {
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { SectionHeading } from '@/components/ui/SectionHeading';
-import { InteractiveCarWashMap } from '@/components/features/InteractiveCarWashMap';
+import {
+  InteractiveCarWashMap,
+  type OsrmRouteOverlay,
+} from '@/components/features/InteractiveCarWashMap';
 import { REGION_PRESETS } from '@/data/car-washes';
 import {
   getDriveTimeStyle,
@@ -115,6 +118,9 @@ export function NearbyCarWashFinder({
   const [sortByPriceLow, setSortByPriceLow] = useState(false);
   const [driveTimeFilter, setDriveTimeFilter] = useState<'all' | DriveTimeTier>(
     'all',
+  );
+  const [routeOverlay, setRouteOverlay] = useState<OsrmRouteOverlay | null>(
+    null,
   );
 
   const abortRef = useRef<AbortController | null>(null);
@@ -463,6 +469,33 @@ export function NearbyCarWashFinder({
   const selectedPlace =
     visiblePlaces.find((p) => p.id === selectedPlaceId) ?? visiblePlaces[0] ?? null;
 
+  // Fetch real OSRM road driving route & duration for selected car wash
+  useEffect(() => {
+    if (!selectedPlace) return;
+    const controller = new AbortController();
+    const query = new URLSearchParams({
+      fromLat: String(coords.lat),
+      fromLng: String(coords.lng),
+      toLat: String(selectedPlace.lat),
+      toLng: String(selectedPlace.lng),
+    });
+    fetch(`/api/car-wash-route?${query.toString()}`, {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { ok?: boolean; data?: OsrmRouteOverlay } | null) => {
+        if (json?.ok && json.data) {
+          setRouteOverlay(json.data);
+        }
+      })
+      .catch(() => {
+        // Non-blocking fallback
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [coords.lat, coords.lng, selectedPlace]);
+
   return (
     <section
       aria-label="위치 기반 주변 세차장 찾기"
@@ -617,18 +650,19 @@ export function NearbyCarWashFinder({
           </div>
         </div>
 
-        {/* Interactive OpenStreetMap View + Selected Place Quick Navigation */}
-        <div className="mt-3 grid gap-4 rounded-2xl border border-slate-200 bg-slate-950 p-3.5 text-white lg:grid-cols-12">
-          <div className="lg:col-span-7">
+        {/* Interactive OpenStreetMap + OSRM Route View + Selected Place Quick Navigation */}
+        <div className="mt-3 grid gap-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 lg:grid-cols-12">
+          <div className="lg:col-span-8">
             <InteractiveCarWashMap
               center={coords}
               places={visiblePlaces}
               selectedPlaceId={selectedPlace?.id ?? null}
               onSelectPlace={setSelectedPlaceId}
+              routeOverlay={selectedPlace ? routeOverlay : null}
             />
           </div>
 
-          <div className="flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-900/90 p-3.5 lg:col-span-5">
+          <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-900 p-4 text-white lg:col-span-4">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-400">

@@ -23,29 +23,34 @@ export async function GET(
     return new Response('Tile out of bounds', { status: 400 });
   }
 
-  try {
-    const upstream = await fetch(
-      `https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`,
-      {
+  const tileUrls = [
+    `https://a.basemaps.cartocdn.com/rastertiles/voyager/${zoom}/${x}/${y}.png`,
+    `https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`,
+  ] as const;
+
+  for (const tileUrl of tileUrls) {
+    try {
+      const upstream = await fetch(tileUrl, {
         headers: {
           'User-Agent': 'CarWashGuideWebApp/1.0 (https://github.com/kminjae0529/Car-Wash)',
           Accept: 'image/png,image/*;q=0.8',
         },
         signal: AbortSignal.timeout(4500),
-      },
-    );
-    if (!upstream.ok) {
-      return new Response(null, { status: 502 });
+      });
+      if (!upstream.ok) {
+        continue;
+      }
+      const buffer = await upstream.arrayBuffer();
+      return new Response(buffer, {
+        status: 200,
+        headers: {
+          'Content-Type': 'image/png',
+          'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
+        },
+      });
+    } catch {
+      // Try next tile mirror
     }
-    const buffer = await upstream.arrayBuffer();
-    return new Response(buffer, {
-      status: 200,
-      headers: {
-        'Content-Type': 'image/png',
-        'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
-      },
-    });
-  } catch {
-    return new Response(null, { status: 504 });
   }
+  return new Response(null, { status: 502 });
 }
