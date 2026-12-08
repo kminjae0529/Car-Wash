@@ -308,41 +308,48 @@ export async function analyzeUploaded360Video(
   file: File,
 ): Promise<Video360AnalysisResult> {
   const objectUrl = URL.createObjectURL(file);
+  let video: HTMLVideoElement | null = null;
+  let analysisCanvas: HTMLCanvasElement | null = null;
+  let previewCanvas: HTMLCanvasElement | null = null;
   try {
-    const video = document.createElement('video');
+    video = document.createElement('video');
     video.muted = true;
     video.playsInline = true;
     video.preload = 'auto';
     video.src = objectUrl;
+    const activeVideo = video;
 
     await new Promise<void>((resolve, reject) => {
       const timeout = window.setTimeout(
         () => reject(new Error('동영상 메타데이터를 불러오는 데 시간이 초과되었습니다.')),
         10_000,
       );
-      video.onloadedmetadata = () => {
+      activeVideo.onloadedmetadata = () => {
         window.clearTimeout(timeout);
         resolve();
       };
-      video.onerror = () => {
+      activeVideo.onerror = () => {
         window.clearTimeout(timeout);
         reject(new Error('지원하지 않는 동영상 형식이거나 파일이 손상되었습니다.'));
       };
     });
 
-    const durationSec = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 1;
+    const durationSec =
+      Number.isFinite(activeVideo.duration) && activeVideo.duration > 0
+        ? activeVideo.duration
+        : 1;
     const sampleCount = 12;
     const analysisW = 160;
     const analysisH = 90;
     const previewW = 480;
     const previewH = 270;
 
-    const analysisCanvas = document.createElement('canvas');
+    analysisCanvas = document.createElement('canvas');
     analysisCanvas.width = analysisW;
     analysisCanvas.height = analysisH;
     const aCtx = analysisCanvas.getContext('2d', { willReadFrequently: true });
 
-    const previewCanvas = document.createElement('canvas');
+    previewCanvas = document.createElement('canvas');
     previewCanvas.width = previewW;
     previewCanvas.height = previewH;
     const pCtx = previewCanvas.getContext('2d');
@@ -362,19 +369,19 @@ export async function analyzeUploaded360Video(
 
       await new Promise<void>((resolve) => {
         const timer = window.setTimeout(resolve, 1500);
-        video.onseeked = () => {
+        activeVideo.onseeked = () => {
           window.clearTimeout(timer);
           resolve();
         };
-        video.currentTime = targetTime;
+        activeVideo.currentTime = targetTime;
       });
 
-      aCtx.drawImage(video, 0, 0, analysisW, analysisH);
+      aCtx.drawImage(activeVideo, 0, 0, analysisW, analysisH);
       const rgba = aCtx.getImageData(0, 0, analysisW, analysisH).data;
       const m = computeFrameMetrics(rgba, analysisW, analysisH, prevLuma);
       prevLuma = m.lumaBuffer;
 
-      pCtx.drawImage(video, 0, 0, previewW, previewH);
+      pCtx.drawImage(activeVideo, 0, 0, previewW, previewH);
       const previewDataUrl = previewCanvas.toDataURL('image/jpeg', 0.82);
 
       frames.push({
@@ -388,6 +395,22 @@ export async function analyzeUploaded360Video(
 
     return evaluateVideo360Metrics(durationSec, frames);
   } finally {
+    if (video) {
+      video.onloadedmetadata = null;
+      video.onerror = null;
+      video.onseeked = null;
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    }
+    if (analysisCanvas) {
+      analysisCanvas.width = 0;
+      analysisCanvas.height = 0;
+    }
+    if (previewCanvas) {
+      previewCanvas.width = 0;
+      previewCanvas.height = 0;
+    }
     URL.revokeObjectURL(objectUrl);
   }
 }

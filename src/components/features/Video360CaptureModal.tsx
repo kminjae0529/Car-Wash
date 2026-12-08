@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
@@ -75,6 +75,19 @@ export function Video360CaptureModal({
   const [analysis, setAnalysis] = useState<Video360AnalysisResult | null>(null);
   const [appliedNotice, setAppliedNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -247,6 +260,7 @@ export function Video360CaptureModal({
               type="file"
               accept="video/*"
               capture="environment"
+              aria-label="차량 360도 동영상 파일 선택"
               onChange={(e) => void handleVideoFileChange(e)}
               className="hidden"
             />

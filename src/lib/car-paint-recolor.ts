@@ -93,24 +93,41 @@ function lruGet<V>(cache: Map<string, V>, key: string): V | undefined {
   return value;
 }
 
+function releaseCanvasBackingStore(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
 function lruSet<V>(
   cache: Map<string, V>,
   key: string,
   value: V,
   maxEntries: number,
+  onEvict?: (evicted: V) => void,
 ): void {
   if (cache.has(key)) {
+    const existing = cache.get(key);
     cache.delete(key);
+    if (existing !== undefined && existing !== value) {
+      onEvict?.(existing);
+    }
   } else if (cache.size >= maxEntries) {
     const oldestKey = cache.keys().next().value;
     if (oldestKey !== undefined) {
+      const oldestValue = cache.get(oldestKey);
       cache.delete(oldestKey);
+      if (oldestValue !== undefined) {
+        onEvict?.(oldestValue);
+      }
     }
   }
   cache.set(key, value);
 }
 
 export function clearRecolorCaches(): void {
+  for (const canvas of canvasRecolorCache.values()) {
+    releaseCanvasBackingStore(canvas);
+  }
   recolorCache.clear();
   canvasRecolorCache.clear();
   sourceMaskCache.clear();
@@ -1386,7 +1403,13 @@ export function recolorCarImageToCanvas(
   outImageData.data.set(recolored);
   ctx.putImageData(outImageData, 0, 0);
 
-  lruSet(canvasRecolorCache, cacheKey, canvas, MAX_CANVAS_CACHE_ENTRIES);
+  lruSet(
+    canvasRecolorCache,
+    cacheKey,
+    canvas,
+    MAX_CANVAS_CACHE_ENTRIES,
+    releaseCanvasBackingStore,
+  );
   return canvas;
 }
 

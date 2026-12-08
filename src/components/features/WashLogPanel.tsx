@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   BookmarkCheck,
   CalendarClock,
@@ -94,6 +94,32 @@ export function WashLogPanel({
   const [highlightLatest, setHighlightLatest] = useState(false);
   const importRef = useRef<HTMLInputElement | null>(null);
   const washLogListRef = useRef<HTMLUListElement | null>(null);
+  const scrollTimerRef = useRef<number | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (scrollTimerRef.current !== null) {
+        window.clearTimeout(scrollTimerRef.current);
+      }
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showSavedConfirm) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowSavedConfirm(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showSavedConfirm]);
 
   const vehicleLogs = useMemo(
     () => allLogs.filter((l) => l.vehicleId === vehicle.id),
@@ -224,13 +250,19 @@ export function WashLogPanel({
   const handleGoCheckSavedLog = () => {
     setShowSavedConfirm(false);
     setHighlightLatest(true);
-    window.setTimeout(() => {
+    if (scrollTimerRef.current !== null) {
+      window.clearTimeout(scrollTimerRef.current);
+    }
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    scrollTimerRef.current = window.setTimeout(() => {
       washLogListRef.current?.scrollIntoView({
         behavior: 'smooth',
         block: 'center',
       });
     }, 60);
-    window.setTimeout(() => {
+    highlightTimerRef.current = window.setTimeout(() => {
       setHighlightLatest(false);
     }, 2800);
   };
@@ -342,6 +374,7 @@ export function WashLogPanel({
             ref={importRef}
             type="file"
             accept="application/json"
+            aria-label="내 차고 백업 JSON 파일 선택"
             onChange={(e) => void handleImport(e)}
             className="sr-only"
           />
@@ -543,6 +576,7 @@ export function WashLogPanel({
                   <div className="sm:col-span-3">
                     <input
                       type="text"
+                      aria-label="사용한 코팅 제품명 직접 입력"
                       value={customCoatingName}
                       onChange={(e) => setCustomCoatingName(e.target.value)}
                       placeholder="사용한 코팅 제품명 직접 입력 (예: 그래핀 세라믹 스프레이)"
@@ -629,6 +663,7 @@ export function WashLogPanel({
           <div className="flex flex-wrap gap-2">
             <input
               type="text"
+              aria-label="세차 일지 메모"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="메모 (예: 프리워시 + 휠 분진 집중 세척, 발수 코팅)"

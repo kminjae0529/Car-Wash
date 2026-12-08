@@ -135,4 +135,26 @@ test.describe('Tier 6: Coating D-14 Wash Log, Nickname, Reactive Widget, Video G
       expect(box.y + box.height).toBeLessThanOrEqual(813);
     }
   });
+
+  test('T6-5: modal dialogs dismiss cleanly via Escape key and form inputs have accessible names', async ({
+    page,
+  }) => {
+    await page.goto('/', { waitUntil: 'networkidle' });
+
+    // 1) Video 360 modal closes on Escape
+    await page.getByTestId('open-video-360-capture-btn').click();
+    await expect(page.getByTestId('video-360-capture-modal')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('video-360-capture-modal')).toBeHidden();
+
+    // 2) Widget setup modal closes on Escape
+    await page.getByTestId('mobile-lockscreen-widget-btn').click();
+    await expect(page.getByTestId('widget-setup-modal')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('widget-setup-modal')).toBeHidden();
+
+    // 3) Wash log form inputs have accessible names (no orphaned inputs)
+    await page.getByTestId('toggle-wash-log-form-btn').click();
+    await expect(page.getByLabel('세차 일지 메모')).toBeVisible();
+  });
 });
