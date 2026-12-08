@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 
 const TileParamSchema = z.object({
-  z: z.coerce.number().int().min(10).max(19),
+  z: z.coerce.number().int().min(6).max(19),
   x: z.coerce.number().int().min(0),
   y: z.coerce.number().int().min(0),
 });
@@ -23,10 +23,11 @@ export async function GET(
     return new Response('Tile out of bounds', { status: 400 });
   }
 
-  // 100% watermark-free, API-key-free OpenStreetMap tiles (Korean street labels up to z19)
+  // 100% watermark-free, API-key-free OpenStreetMap mirrors (z6 ~ z19)
   const tileUrls = [
     `https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`,
     `https://tile.openstreetmap.de/${zoom}/${x}/${y}.png`,
+    `https://a.tile.openstreetmap.fr/osmfr/${zoom}/${x}/${y}.png`,
   ] as const;
 
   for (const tileUrl of tileUrls) {
@@ -36,7 +37,7 @@ export async function GET(
           'User-Agent': 'CarWashGuideWebApp/1.0 (https://github.com/kminjae0529/Car-Wash)',
           Accept: 'image/png,image/*;q=0.8',
         },
-        signal: AbortSignal.timeout(4500),
+        signal: AbortSignal.timeout(5000),
       });
       const contentType = upstream.headers.get('content-type') ?? '';
       if (!upstream.ok || !contentType.startsWith('image/')) {
@@ -50,7 +51,7 @@ export async function GET(
         status: 200,
         headers: {
           'Content-Type': contentType,
-          'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
+          'Cache-Control': 'public, max-age=604800, immutable',
         },
       });
     } catch {

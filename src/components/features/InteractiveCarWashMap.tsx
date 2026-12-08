@@ -24,11 +24,61 @@ export interface InteractiveCarWashMapProps {
   routeOverlay?: OsrmRouteOverlay | null;
 }
 
-const MIN_ZOOM = 10.5;
+const MIN_ZOOM = 7;
 const MAX_ZOOM = 19;
 
 function clampZoom(z: number): number {
   return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
+}
+
+function buildTileList(
+  tileZoom: number,
+  currentZoom: number,
+  topLeftWorldX: number,
+  topLeftWorldY: number,
+  viewport: { width: number; height: number },
+): Array<{
+  key: string;
+  src: string;
+  left: number;
+  top: number;
+  size: number;
+}> {
+  const tileScale = 2 ** (currentZoom - tileZoom);
+  const renderedTileSize = OSM_TILE_SIZE * tileScale;
+  const maxTileIdx = 2 ** tileZoom - 1;
+  const minTx = Math.floor(topLeftWorldX / renderedTileSize);
+  const maxTx = Math.floor(
+    (topLeftWorldX + viewport.width) / renderedTileSize,
+  );
+  const minTy = Math.max(0, Math.floor(topLeftWorldY / renderedTileSize));
+  const maxTy = Math.min(
+    maxTileIdx,
+    Math.floor((topLeftWorldY + viewport.height) / renderedTileSize),
+  );
+
+  const list: Array<{
+    key: string;
+    src: string;
+    left: number;
+    top: number;
+    size: number;
+  }> = [];
+  for (let tx = minTx; tx <= maxTx; tx += 1) {
+    const wrappedTx =
+      ((tx % (maxTileIdx + 1)) + (maxTileIdx + 1)) % (maxTileIdx + 1);
+    for (let ty = minTy; ty <= maxTy; ty += 1) {
+      list.push({
+        key: `osm4-${tileZoom}-${tx}-${ty}`,
+        src: `/api/map-tiles/${tileZoom}/${wrappedTx}/${ty}?v=osm4`,
+        left: tx * renderedTileSize - topLeftWorldX,
+        top: ty * renderedTileSize - topLeftWorldY,
+        // +0.6px prevents sub-pixel hairline seams during fractional trackpad zoom
+        size: renderedTileSize + 0.6,
+      });
+    }
+  }
+  return list;
 }
 
 /**
@@ -187,10 +237,21 @@ export function InteractiveCarWashMap({
 
   const { zoom, panX, panY } = camera;
 
-  // Integer tile zoom & fractional scale for crisp OSM rendering (up to z19)
-  const tileZoom = Math.min(19, Math.max(10, Math.round(zoom)));
-  const tileScale = 2 ** (zoom - tileZoom);
-  const renderedTileSize = OSM_TILE_SIZE * tileScale;
+  // Debounce integer tileZoom slightly during rapid trackpad pinch/wheel so existing
+  // tiles scale smoothly without bursting OSM, and keep a base underlay zoom layer so
+  // zooming in or out NEVER flashes blank/white tiles.
+  const targetTileZoom = Math.min(19, Math.max(7, Math.round(zoom)));
+  const [activeTileZoom, setActiveTileZoom] = useState(targetTileZoom);
+  const [underlayTileZoom, setUnderlayTileZoom] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (targetTileZoom === activeTileZoom) return;
+    const timer = window.setTimeout(() => {
+      setUnderlayTileZoom(activeTileZoom);
+      setActiveTileZoom(targetTileZoom);
+    }, 110);
+    return () => window.clearTimeout(timer);
+  }, [targetTileZoom, activeTileZoom]);
 
   const centerWorld = useMemo(
     () => latLngToWorldPixel(center.lat, center.lng, zoom),
@@ -202,48 +263,41 @@ export function InteractiveCarWashMap({
   const topLeftWorldX = viewCenterWorldX - viewport.width / 2;
   const topLeftWorldY = viewCenterWorldY - viewport.height / 2;
 
-  const tiles = useMemo(() => {
-    const maxTileIdx = 2 ** tileZoom - 1;
-    const minTx = Math.floor(topLeftWorldX / renderedTileSize);
-    const maxTx = Math.floor(
-      (topLeftWorldX + viewport.width) / renderedTileSize,
-    );
-    const minTy = Math.max(0, Math.floor(topLeftWorldY / renderedTileSize));
-    const maxTy = Math.min(
-      maxTileIdx,
-      Math.floor((topLeftWorldY + viewport.height) / renderedTileSize),
-    );
-
-    const list: Array<{
-      key: string;
-      src: string;
-      left: number;
-      top: number;
-      size: number;
-    }> = [];
-    for (let tx = minTx; tx <= maxTx; tx += 1) {
-      const wrappedTx =
-        ((tx % (maxTileIdx + 1)) + (maxTileIdx + 1)) % (maxTileIdx + 1);
-      for (let ty = minTy; ty <= maxTy; ty += 1) {
-        list.push({
-          key: `osm3-${tileZoom}-${tx}-${ty}`,
-          src: `/api/map-tiles/${tileZoom}/${wrappedTx}/${ty}?v=osm3`,
-          left: tx * renderedTileSize - topLeftWorldX,
-          top: ty * renderedTileSize - topLeftWorldY,
-          // +0.5px prevents sub-pixel hairline seams during fractional trackpad zoom
-          size: renderedTileSize + 0.5,
-        });
-      }
+  const underlayTiles = useMemo(() => {
+    if (underlayTileZoom === null || underlayTileZoom === activeTileZoom) {
+      return [];
     }
-    return list;
+    // Only render underlay if within 2 zoom levels (keeps tile count tiny)
+    if (Math.abs(zoom - underlayTileZoom) > 2.2) {
+      return [];
+    }
+    return buildTileList(
+      underlayTileZoom,
+      zoom,
+      topLeftWorldX,
+      topLeftWorldY,
+      viewport,
+    );
   }, [
-    tileZoom,
-    renderedTileSize,
+    underlayTileZoom,
+    activeTileZoom,
+    zoom,
     topLeftWorldX,
     topLeftWorldY,
-    viewport.width,
-    viewport.height,
+    viewport,
   ]);
+
+  const tiles = useMemo(
+    () =>
+      buildTileList(
+        activeTileZoom,
+        zoom,
+        topLeftWorldX,
+        topLeftWorldY,
+        viewport,
+      ),
+    [activeTileZoom, zoom, topLeftWorldX, topLeftWorldY, viewport],
+  );
 
   const userPinPos = {
     left: centerWorld.x - topLeftWorldX,
@@ -332,7 +386,27 @@ export function InteractiveCarWashMap({
         onDoubleClick={handleDoubleClick}
         className="relative h-full w-full cursor-grab active:cursor-grabbing"
       >
-        {/* Crisp @2x HiDPI CARTO Voyager / OpenStreetMap Street Tiles */}
+        {/* Underlay previous zoom layer — keeps map visible while new zoom tiles load */}
+        {underlayTiles.map((tile) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={`underlay-${tile.key}`}
+            src={tile.src}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            decoding="async"
+            className="pointer-events-none absolute max-w-none"
+            style={{
+              left: tile.left,
+              top: tile.top,
+              width: tile.size,
+              height: tile.size,
+            }}
+          />
+        ))}
+
+        {/* Primary OpenStreetMap Street Tiles (watermark-free, auto-retry once on transient error) */}
         {tiles.map((tile) => (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -343,7 +417,15 @@ export function InteractiveCarWashMap({
             draggable={false}
             decoding="async"
             onError={(e) => {
-              e.currentTarget.style.opacity = '0';
+              const img = e.currentTarget;
+              if (!img.dataset.retried) {
+                img.dataset.retried = '1';
+                window.setTimeout(() => {
+                  img.src = `${tile.src}&r=1`;
+                }, 400);
+              } else {
+                img.style.opacity = '0';
+              }
             }}
             className="pointer-events-none absolute max-w-none"
             style={{
