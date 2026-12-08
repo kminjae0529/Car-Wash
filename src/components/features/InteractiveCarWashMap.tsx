@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Crosshair, Minus, Plus, Route } from 'lucide-react';
 import {
   getDriveTimeStyle,
@@ -25,7 +25,11 @@ export interface InteractiveCarWashMapProps {
 }
 
 const MIN_ZOOM = 11;
-const MAX_ZOOM = 16;
+const MAX_ZOOM = 18;
+
+function clampZoom(z: number): number {
+  return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
+}
 
 export function InteractiveCarWashMap({
   center,
@@ -36,8 +40,7 @@ export function InteractiveCarWashMap({
 }: InteractiveCarWashMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [viewport, setViewport] = useState({ width: 760, height: 420 });
-  const [zoom, setZoom] = useState(13);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [camera, setCamera] = useState({ zoom: 13.5, panX: 0, panY: 0 });
   const [centerKey, setCenterKey] = useState(
     `${center.lat.toFixed(4)},${center.lng.toFixed(4)}`,
   );
@@ -51,7 +54,7 @@ export function InteractiveCarWashMap({
   const currentCenterKey = `${center.lat.toFixed(4)},${center.lng.toFixed(4)}`;
   if (currentCenterKey !== centerKey) {
     setCenterKey(currentCenterKey);
-    setPan({ x: 0, y: 0 });
+    setCamera((prev) => ({ ...prev, panX: 0, panY: 0 }));
   }
 
   useEffect(() => {
@@ -72,24 +75,89 @@ export function InteractiveCarWashMap({
     return () => ro.disconnect();
   }, []);
 
+  /**
+   * Cursor-anchored continuous zoom: keeps the map coordinate under (anchorX, anchorY)
+   * pinned to the same screen pixel while zooming smoothly.
+   */
+  const zoomAtPoint = useCallback(
+    (deltaZoom: number, anchorX: number, anchorY: number) => {
+      setCamera((prev) => {
+        const nextZoom = clampZoom(prev.zoom + deltaZoom);
+        if (Math.abs(nextZoom - prev.zoom) < 0.0001) return prev;
+        const scaleFactor = 2 ** (nextZoom - prev.zoom);
+        const offsetFromCenterX = anchorX - viewport.width / 2;
+        const offsetFromCenterY = anchorY - viewport.height / 2;
+        const nextPanX =
+          (prev.panX - offsetFromCenterX) * scaleFactor + offsetFromCenterX;
+        const nextPanY =
+          (prev.panY - offsetFromCenterY) * scaleFactor + offsetFromCenterY;
+        return { zoom: nextZoom, panX: nextPanX, panY: nextPanY };
+      });
+    },
+    [viewport.width, viewport.height],
+  );
+
+  // Trackpad pinch-to-zoom (ctrlKey + wheel) & wheel zoom with non-passive listener
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const anchorX = event.clientX - rect.left;
+      const anchorY = event.clientY - rect.top;
+
+      // MacBook trackpad pinch fires wheel with ctrlKey=true; normal wheel/two-finger scroll has ctrlKey=false
+      const sensitivity = event.ctrlKey ? 0.014 : 0.0028;
+      const rawDelta = -event.deltaY * sensitivity;
+      const clampedDelta = Math.max(-0.85, Math.min(0.85, rawDelta));
+      if (Math.abs(clampedDelta) < 0.001) return;
+      zoomAtPoint(clampedDelta, anchorX, anchorY);
+    };
+
+    // Safari trackpad pinch fallback (prevent native browser zoom on map)
+    const preventGesture = (event: Event) => {
+      event.preventDefault();
+    };
+
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    el.addEventListener('gesturestart', preventGesture, { passive: false });
+    el.addEventListener('gesturechange', preventGesture, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', handleWheel);
+      el.removeEventListener('gesturestart', preventGesture);
+      el.removeEventListener('gesturechange', preventGesture);
+    };
+  }, [zoomAtPoint]);
+
+  const { zoom, panX, panY } = camera;
+
+  // Integer tile zoom & fractional scale for crisp @2x Retina rendering
+  const tileZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(zoom)));
+  const tileScale = 2 ** (zoom - tileZoom);
+  const renderedTileSize = OSM_TILE_SIZE * tileScale;
+
   const centerWorld = useMemo(
     () => latLngToWorldPixel(center.lat, center.lng, zoom),
     [center.lat, center.lng, zoom],
   );
 
-  const viewCenterWorldX = centerWorld.x - pan.x;
-  const viewCenterWorldY = centerWorld.y - pan.y;
+  const viewCenterWorldX = centerWorld.x - panX;
+  const viewCenterWorldY = centerWorld.y - panY;
   const topLeftWorldX = viewCenterWorldX - viewport.width / 2;
   const topLeftWorldY = viewCenterWorldY - viewport.height / 2;
 
   const tiles = useMemo(() => {
-    const maxTileIdx = 2 ** zoom - 1;
-    const minTx = Math.floor(topLeftWorldX / OSM_TILE_SIZE);
-    const maxTx = Math.floor((topLeftWorldX + viewport.width) / OSM_TILE_SIZE);
-    const minTy = Math.max(0, Math.floor(topLeftWorldY / OSM_TILE_SIZE));
+    const maxTileIdx = 2 ** tileZoom - 1;
+    const minTx = Math.floor(topLeftWorldX / renderedTileSize);
+    const maxTx = Math.floor(
+      (topLeftWorldX + viewport.width) / renderedTileSize,
+    );
+    const minTy = Math.max(0, Math.floor(topLeftWorldY / renderedTileSize));
     const maxTy = Math.min(
       maxTileIdx,
-      Math.floor((topLeftWorldY + viewport.height) / OSM_TILE_SIZE),
+      Math.floor((topLeftWorldY + viewport.height) / renderedTileSize),
     );
 
     const list: Array<{
@@ -97,21 +165,31 @@ export function InteractiveCarWashMap({
       src: string;
       left: number;
       top: number;
+      size: number;
     }> = [];
     for (let tx = minTx; tx <= maxTx; tx += 1) {
       const wrappedTx =
         ((tx % (maxTileIdx + 1)) + (maxTileIdx + 1)) % (maxTileIdx + 1);
       for (let ty = minTy; ty <= maxTy; ty += 1) {
         list.push({
-          key: `${zoom}-${tx}-${ty}`,
-          src: `/api/map-tiles/${zoom}/${wrappedTx}/${ty}`,
-          left: tx * OSM_TILE_SIZE - topLeftWorldX,
-          top: ty * OSM_TILE_SIZE - topLeftWorldY,
+          key: `${tileZoom}-${tx}-${ty}`,
+          src: `/api/map-tiles/${tileZoom}/${wrappedTx}/${ty}`,
+          left: tx * renderedTileSize - topLeftWorldX,
+          top: ty * renderedTileSize - topLeftWorldY,
+          // +0.5px prevents sub-pixel hairline seams during fractional trackpad zoom
+          size: renderedTileSize + 0.5,
         });
       }
     }
     return list;
-  }, [zoom, topLeftWorldX, topLeftWorldY, viewport.width, viewport.height]);
+  }, [
+    tileZoom,
+    renderedTileSize,
+    topLeftWorldX,
+    topLeftWorldY,
+    viewport.width,
+    viewport.height,
+  ]);
 
   const userPinPos = {
     left: centerWorld.x - topLeftWorldX,
@@ -156,41 +234,51 @@ export function InteractiveCarWashMap({
     dragStartRef.current = {
       pointerX: event.clientX,
       pointerY: event.clientY,
-      originX: pan.x,
-      originY: pan.y,
+      originX: panX,
+      originY: panY,
     };
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const start = dragStartRef.current;
     if (!start) return;
-    setPan({
-      x: start.originX + (event.clientX - start.pointerX),
-      y: start.originY + (event.clientY - start.pointerY),
-    });
+    setCamera((prev) => ({
+      ...prev,
+      panX: start.originX + (event.clientX - start.pointerX),
+      panY: start.originY + (event.clientY - start.pointerY),
+    }));
   };
 
   const handlePointerUp = () => {
     dragStartRef.current = null;
   };
 
+  const handleDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest('button')) return;
+    const el = containerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    zoomAtPoint(1, event.clientX - rect.left, event.clientY - rect.top);
+  };
+
   return (
     <div
       ref={containerRef}
       data-testid="car-wash-interactive-map"
-      className="relative h-[380px] w-full select-none overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 sm:h-[440px]"
+      className="relative h-[380px] w-full touch-none select-none overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 sm:h-[440px]"
     >
       {/* Full-Bleed Interactive Tile, Route & Marker Viewport */}
       <div
         role="region"
-        aria-label="내 위치 주변 세차장 지도 (드래그하여 이동)"
+        aria-label="내 위치 주변 세차장 지도 (트랙패드 핀치/휠 확대·축소, 드래그 이동)"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
+        onDoubleClick={handleDoubleClick}
         className="relative h-full w-full cursor-grab active:cursor-grabbing"
       >
-        {/* Clean Voyager / OpenStreetMap Street Tiles */}
+        {/* Crisp @2x HiDPI CARTO Voyager / OpenStreetMap Street Tiles */}
         {tiles.map((tile) => (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -199,12 +287,17 @@ export function InteractiveCarWashMap({
             alt=""
             aria-hidden="true"
             draggable={false}
-            loading="lazy"
+            decoding="async"
             onError={(e) => {
               e.currentTarget.style.opacity = '0';
             }}
-            className="pointer-events-none absolute h-[256px] w-[256px] max-w-none"
-            style={{ left: tile.left, top: tile.top }}
+            className="pointer-events-none absolute max-w-none"
+            style={{
+              left: tile.left,
+              top: tile.top,
+              width: tile.size,
+              height: tile.size,
+            }}
           />
         ))}
 
@@ -308,7 +401,9 @@ export function InteractiveCarWashMap({
           type="button"
           aria-label="지도 확대"
           data-testid="map-zoom-in-btn"
-          onClick={() => setZoom((z) => Math.min(MAX_ZOOM, z + 1))}
+          onClick={() =>
+            zoomAtPoint(1, viewport.width / 2, viewport.height / 2)
+          }
           className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white/95 text-slate-800 shadow-sm hover:bg-slate-50"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
@@ -317,7 +412,9 @@ export function InteractiveCarWashMap({
           type="button"
           aria-label="지도 축소"
           data-testid="map-zoom-out-btn"
-          onClick={() => setZoom((z) => Math.max(MIN_ZOOM, z - 1))}
+          onClick={() =>
+            zoomAtPoint(-1, viewport.width / 2, viewport.height / 2)
+          }
           className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white/95 text-slate-800 shadow-sm hover:bg-slate-50"
         >
           <Minus className="h-4 w-4" aria-hidden="true" />
@@ -326,14 +423,17 @@ export function InteractiveCarWashMap({
           type="button"
           aria-label="내 위치 중심으로 이동"
           data-testid="map-recenter-btn"
-          onClick={() => {
-            setZoom(13);
-            setPan({ x: 0, y: 0 });
-          }}
+          onClick={() => setCamera({ zoom: 13.5, panX: 0, panY: 0 })}
           className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white/95 text-sky-700 shadow-sm hover:bg-sky-50"
         >
           <Crosshair className="h-4 w-4" aria-hidden="true" />
         </button>
+        <div
+          data-testid="map-zoom-level-badge"
+          className="pointer-events-none rounded-lg border border-slate-200/80 bg-white/90 px-1.5 py-0.5 text-center font-mono text-[10px] font-bold text-slate-600 shadow-xs"
+        >
+          z{zoom.toFixed(1)}
+        </div>
       </div>
 
       {/* Bottom-Left Travel Time Color Legend */}
@@ -359,9 +459,9 @@ export function InteractiveCarWashMap({
         </span>
       </div>
 
-      {/* Bottom-Right OSM Attribution */}
-      <div className="pointer-events-none absolute right-3 bottom-2.5 z-40 rounded bg-white/90 px-1.5 py-0.5 text-[9px] font-medium text-slate-600">
-        © OpenStreetMap · CARTO · OSRM
+      {/* Bottom-Right Gesture Hint & Attribution */}
+      <div className="pointer-events-none absolute right-3 bottom-2.5 z-40 rounded-lg bg-white/90 px-2 py-0.5 text-[10px] font-medium text-slate-600 shadow-xs">
+        트랙패드 핀치·휠 확대/축소 · © OSM · CARTO · OSRM
       </div>
     </div>
   );
