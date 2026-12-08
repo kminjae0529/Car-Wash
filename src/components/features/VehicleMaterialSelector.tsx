@@ -366,7 +366,7 @@ export function VehicleMaterialSelector({
               role="group"
               aria-label="제조사 선택"
               data-testid="brand-selector-group"
-              className="max-h-60 divide-y divide-slate-100 overflow-y-auto border-b border-slate-200 bg-slate-50/70 sm:col-span-4 sm:border-r sm:border-b-0"
+              className="max-h-36 divide-y divide-slate-100 overflow-y-auto border-b border-slate-200 bg-slate-50/70 sm:col-span-4 sm:max-h-60 sm:border-r sm:border-b-0"
             >
               {visibleBrandList.map((brand) => {
                 const isActiveBrand =

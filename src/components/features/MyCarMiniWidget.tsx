@@ -2,7 +2,6 @@
 
 import { useState, useSyncExternalStore } from 'react';
 import {
-  CarFront,
   ChevronDown,
   ChevronUp,
   Maximize2,
@@ -36,6 +35,7 @@ import {
   CAR_PART_META_MAP,
   getPartDirtLevels,
 } from '@/lib/dirt-analyzer';
+import { getCarMoodReaction } from '@/lib/car-mood-reaction';
 import type {
   CarAngleId,
   CarPartId,
@@ -404,12 +404,16 @@ export function MyCarMiniWidget({
     getServerGarageViewSnapshot,
   );
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isTouched, setIsTouched] = useState(false);
 
   const selectedColor = resolveVehicleColorPreset(
     vehicle.id,
     garageState.colorId,
   );
+  const customName = garageState.customName?.trim() || '';
+  const displayName = customName || vehicle.modelNameKo;
   const { dirt } = garageState;
+  const mood = getCarMoodReaction(dirt.overallDirtScore);
   const partDirt = getPartDirtLevels(dirt);
   const topDirtyParts = CAR_PART_META.filter((p) => partDirt[p.id] >= 20)
     .sort((a, b) => partDirt[b.id] - partDirt[a.id])
@@ -427,13 +431,10 @@ export function MyCarMiniWidget({
         aria-label="내 차 모바일 위젯 열기"
         className="fixed right-3 bottom-3 z-50 inline-flex items-center gap-2 rounded-full border border-slate-700/80 bg-slate-900/95 px-3 py-1.5 text-xs font-bold text-white shadow-xl ring-1 ring-white/10 backdrop-blur-md transition hover:bg-slate-800 md:hidden"
       >
-        <span
-          className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/50"
-          style={{ backgroundColor: selectedColor.hex }}
-          aria-hidden="true"
-        />
-        <CarFront className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-        <span className="max-w-[96px] truncate">{vehicle.modelNameKo}</span>
+        <span className="text-sm leading-none" aria-hidden="true">
+          {mood.idleEmoji}
+        </span>
+        <span className="max-w-[96px] truncate">{displayName}</span>
         <span
           className={`font-mono text-[10px] font-bold tabular-nums ${
             dirt.overallDirtScore > 45
@@ -453,19 +454,37 @@ export function MyCarMiniWidget({
     <aside
       aria-label="내 차 모바일 상시 위젯"
       data-testid="mobile-floating-car-widget"
+      onMouseEnter={() => setIsTouched(true)}
+      onMouseLeave={() => setIsTouched(false)}
+      onTouchStart={() => setIsTouched((prev) => !prev)}
       className={`fixed right-3 bottom-3 z-50 rounded-2xl border border-slate-200/95 bg-white/95 p-2 shadow-2xl backdrop-blur-md transition-all md:hidden ${
         isExpanded ? 'w-72' : 'w-44'
       }`}
     >
+      {isTouched ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-2 -top-4 flex justify-around text-sm"
+        >
+          {mood.particles.map((emoji, idx) => (
+            <span
+              key={`${emoji}-${idx}`}
+              className="animate-widget-bloom"
+              style={{ animationDelay: `${idx * 160}ms` }}
+            >
+              {emoji}
+            </span>
+          ))}
+        </div>
+      ) : null}
+
       <div className="mb-1 flex items-center justify-between gap-1">
         <div className="flex min-w-0 items-center gap-1">
-          <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full border border-slate-300"
-            style={{ backgroundColor: selectedColor.hex }}
-            aria-hidden="true"
-          />
+          <span className="text-sm leading-none" aria-hidden="true">
+            {isTouched ? mood.hoverEmoji : mood.idleEmoji}
+          </span>
           <span className="truncate text-[11px] font-extrabold text-slate-950">
-            {vehicle.modelNameKo}
+            {displayName}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-1">

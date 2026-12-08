@@ -8,6 +8,8 @@ import {
   ExternalLink,
   Laptop,
   MonitorUp,
+  Pencil,
+  RotateCcw,
   Smartphone,
   Video,
   X,
@@ -23,7 +25,9 @@ import {
   getServerGarageViewSnapshot,
   setGarageViewAngle,
   subscribeGarageStore,
+  updateClientGarageState,
 } from '@/lib/car-garage-storage';
+import { getCarMoodReaction } from '@/lib/car-mood-reaction';
 import type { SurfaceMaterialId, VehicleModel } from '@/types/wash';
 
 export interface ScreenWidgetLauncherProps {
@@ -57,6 +61,9 @@ export function ScreenWidgetLauncher({
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [draftName, setDraftName] = useState('');
+  const [isWidgetHovered, setIsWidgetHovered] = useState(false);
   const [lockScreenEnabled, setLockScreenEnabled] = useState(false);
   const [lockScreenFeedback, setLockScreenFeedback] = useState<string | null>(
     null,
@@ -81,6 +88,35 @@ export function ScreenWidgetLauncher({
     dirt.overallDirtScore > 0
       ? `오염도 ${dirt.overallDirtScore}%`
       : '청결 100%';
+  const customName = garageState.customName?.trim() || '';
+  const displayName = customName || vehicle.modelNameKo;
+  const mood = getCarMoodReaction(dirt.overallDirtScore);
+
+  const handleOpenNameEditor = () => {
+    setDraftName(customName || vehicle.modelNameKo);
+    setIsEditingName(true);
+  };
+
+  const handleSaveCustomName = () => {
+    const trimmed = draftName.trim().slice(0, 24);
+    updateClientGarageState(vehicle.id, (prev) => ({
+      ...prev,
+      customName:
+        trimmed.length > 0 && trimmed !== vehicle.modelNameKo
+          ? trimmed
+          : undefined,
+    }));
+    setIsEditingName(false);
+  };
+
+  const handleResetCustomName = () => {
+    updateClientGarageState(vehicle.id, (prev) => ({
+      ...prev,
+      customName: undefined,
+    }));
+    setDraftName(vehicle.modelNameKo);
+    setIsEditingName(false);
+  };
 
   const captureCompositeCarSnapshot = useCallback((): string | null => {
     if (typeof document === 'undefined') return null;
@@ -173,7 +209,7 @@ export function ScreenWidgetLauncher({
         const payload = {
           vehicleId: vehicle.id,
           brand: vehicle.brand,
-          modelNameKo: vehicle.modelNameKo,
+          modelNameKo: displayName,
           colorNameKo: selectedColor.nameKo,
           colorHex: selectedColor.hex,
           dirtScore: dirt.overallDirtScore,
@@ -203,7 +239,7 @@ export function ScreenWidgetLauncher({
             type: 'UPDATE_CAR_LOCKSCREEN_WIDGET',
             payload: {
               vehicleId: vehicle.id,
-              title: `${vehicle.brand} ${vehicle.modelNameKo} · ${statusText}`,
+              title: `${customName ? displayName : `${vehicle.brand} ${vehicle.modelNameKo}`} · ${statusText}`,
               body: `${selectedColor.nameKo} · ${dirt.statusLabel} (터치하여 메인 화면 열기)`,
               icon: snapshotDataUrl ?? primaryImageSrc,
             },
@@ -217,6 +253,8 @@ export function ScreenWidgetLauncher({
     vehicle.id,
     vehicle.brand,
     vehicle.modelNameKo,
+    customName,
+    displayName,
     materialId,
     selectedColor.id,
     selectedColor.nameKo,
@@ -341,60 +379,145 @@ Script.complete();`;
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-white shadow-sm">
-        {/* Preview of the exact compact MacBook-monitor Car Pill */}
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div
-            ref={pillPreviewRef}
-            className="pointer-events-none relative h-7 w-14 shrink-0 overflow-hidden rounded-full border border-white/15 bg-gradient-to-b from-slate-100 to-slate-200"
-          >
-            <CarSilhouette360
-              vehicleId={vehicle.id}
-              vehicleName={`${vehicle.brand} ${vehicle.modelNameKo}`}
-              segment={vehicle.segment}
-              color={selectedColor}
-              materialId={materialId}
-              activeAngle={viewState.activeAngle}
-              onAngleChange={(angle) => setGarageViewAngle(vehicle.id, angle)}
-              frameIndex={viewState.frameIndex}
-              studioTiltDeg={viewState.studioTiltDeg}
-              viewMode={garageState.viewMode}
-              photos={garageState.photos}
-              dirt={dirt}
-              dirtSeed={viewState.dirtSeed}
-              overridePhotoSrc={overridePhotoSrc}
-              compact
-              interactive={false}
-              className="h-full w-full rounded-none border-0"
-              showStatusBadges={false}
-              showDirtMarkers={false}
-              autoSpin={false}
-            />
-          </div>
-          <div className="min-w-0 leading-tight">
-            <div className="flex items-center gap-1.5">
-              <span
-                className="h-2 w-2 shrink-0 rounded-full ring-1 ring-white/50"
-                style={{ backgroundColor: selectedColor.hex }}
-                aria-hidden="true"
+        {/* Interactive Reactive Mood Car Pill (hover/touch triggers smiling emoji & blooming flowers!) */}
+        <div
+          onMouseEnter={() => setIsWidgetHovered(true)}
+          onMouseLeave={() => setIsWidgetHovered(false)}
+          onTouchStart={() => setIsWidgetHovered((prev) => !prev)}
+          data-testid="widget-mood-preview"
+          className="flex min-w-0 items-center gap-2.5"
+        >
+          <div className="relative shrink-0">
+            <div
+              ref={pillPreviewRef}
+              className="pointer-events-none relative h-8 w-16 overflow-hidden rounded-full border border-white/20 bg-gradient-to-b from-slate-100 to-slate-200 transition-transform duration-200"
+              style={{
+                transform: isWidgetHovered ? 'scale(1.06)' : 'scale(1)',
+              }}
+            >
+              <CarSilhouette360
+                vehicleId={vehicle.id}
+                vehicleName={`${vehicle.brand} ${displayName}`}
+                segment={vehicle.segment}
+                color={selectedColor}
+                materialId={materialId}
+                activeAngle={viewState.activeAngle}
+                onAngleChange={(angle) => setGarageViewAngle(vehicle.id, angle)}
+                frameIndex={viewState.frameIndex}
+                studioTiltDeg={viewState.studioTiltDeg}
+                viewMode={garageState.viewMode}
+                photos={garageState.photos}
+                dirt={dirt}
+                dirtSeed={viewState.dirtSeed}
+                overridePhotoSrc={overridePhotoSrc}
+                compact
+                interactive={false}
+                className="h-full w-full rounded-none border-0"
+                showStatusBadges={false}
+                showDirtMarkers={false}
+                autoSpin={false}
               />
-              <span className="truncate text-xs font-extrabold text-slate-100">
-                {vehicle.modelNameKo}
-              </span>
-              <span
-                data-testid="screen-widget-dirt-badge"
-                className={`font-mono text-[10px] font-bold tabular-nums ${
-                  dirt.overallDirtScore > 45
-                    ? 'text-rose-300'
-                    : dirt.overallDirtScore > 0
-                      ? 'text-amber-300'
-                      : 'text-emerald-300'
-                }`}
-              >
-                {statusText}
-              </span>
             </div>
-            <p className="truncate text-[11px] text-slate-400">
-              뷰 전용 실시간 모니터 · 차량 상태 수정은 메인 웹/앱에서 진행
+
+            {/* Blooming flowers / sparkles / droplets rising out of the car when widget is touched/hovered */}
+            {isWidgetHovered ? (
+              <div
+                aria-hidden="true"
+                data-testid="widget-bloom-particles"
+                className="pointer-events-none absolute -inset-x-2 -top-4 flex justify-around text-xs"
+              >
+                {mood.particles.map((emoji, idx) => (
+                  <span
+                    key={`${emoji}-${idx}`}
+                    className="animate-widget-bloom"
+                    style={{ animationDelay: `${idx * 180}ms` }}
+                  >
+                    {emoji}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="min-w-0 leading-tight">
+            {isEditingName ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  type="text"
+                  value={draftName}
+                  onChange={(e) => setDraftName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSaveCustomName();
+                    if (e.key === 'Escape') setIsEditingName(false);
+                  }}
+                  maxLength={24}
+                  placeholder="내 차 애칭 입력"
+                  aria-label="차량 커스텀 이름 입력"
+                  data-testid="custom-car-name-input"
+                  className="w-full min-w-[120px] max-w-[180px] rounded-lg border border-sky-400 bg-slate-900 px-2 py-1 text-xs font-bold text-white outline-none sm:w-36"
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveCustomName}
+                  data-testid="save-custom-car-name-btn"
+                  className="rounded-lg bg-sky-500 px-2 py-0.5 text-[11px] font-extrabold text-slate-950 hover:bg-sky-400"
+                >
+                  변경
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetCustomName}
+                  data-testid="reset-custom-car-name-btn"
+                  className="inline-flex items-center gap-0.5 rounded-lg border border-slate-600 bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-slate-200 hover:bg-slate-700"
+                >
+                  <RotateCcw className="h-2.5 w-2.5" aria-hidden="true" />
+                  초기화
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className="text-sm leading-none transition-transform duration-200"
+                  style={{
+                    transform: isWidgetHovered ? 'scale(1.25)' : 'scale(1)',
+                  }}
+                  aria-hidden="true"
+                >
+                  {isWidgetHovered ? mood.hoverEmoji : mood.idleEmoji}
+                </span>
+                <span
+                  data-testid="widget-display-car-name"
+                  className="truncate text-xs font-extrabold text-slate-100"
+                >
+                  {displayName}
+                </span>
+                {customName ? (
+                  <span className="text-[10px] font-semibold text-slate-400">
+                    ({vehicle.modelNameKo})
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={handleOpenNameEditor}
+                  data-testid="edit-custom-car-name-btn"
+                  title="차량 이름(애칭) 변경 또는 초기화"
+                  className="inline-flex items-center gap-0.5 rounded-md border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 transition hover:border-sky-400 hover:text-white"
+                >
+                  <Pencil className="h-2.5 w-2.5" aria-hidden="true" />
+                  이름 변경
+                </button>
+                <span
+                  data-testid="screen-widget-dirt-badge"
+                  className={`font-mono text-[10px] font-bold tabular-nums ${mood.badgeTextClass}`}
+                >
+                  {statusText}
+                </span>
+              </div>
+            )}
+            <p className="mt-0.5 truncate text-[11px] text-slate-400">
+              {isWidgetHovered
+                ? `${mood.hoverEmoji} ${mood.hoverCaption}`
+                : '위젯에 마우스를 올리면 반응형 이모티콘이 나타납니다 · 상태 수정은 메인에서 진행'}
             </p>
           </div>
         </div>

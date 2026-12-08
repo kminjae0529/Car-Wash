@@ -65,7 +65,10 @@ export function WashLogPanel({
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [showSavedConfirm, setShowSavedConfirm] = useState(false);
+  const [highlightLatest, setHighlightLatest] = useState(false);
   const importRef = useRef<HTMLInputElement | null>(null);
+  const washLogListRef = useRef<HTMLUListElement | null>(null);
 
   const vehicleLogs = allLogs.filter((l) => l.vehicleId === vehicle.id);
   const latestLog = vehicleLogs[0] ?? null;
@@ -97,6 +100,21 @@ export function WashLogPanel({
     setNote('');
     setIsFormOpen(false);
     setNotice('오늘 세차 일지가 기록되었습니다! (+14일 뒤 다음 세차 추천일 자동 설정)');
+    setShowSavedConfirm(true);
+  };
+
+  const handleGoCheckSavedLog = () => {
+    setShowSavedConfirm(false);
+    setHighlightLatest(true);
+    window.setTimeout(() => {
+      washLogListRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    }, 60);
+    window.setTimeout(() => {
+      setHighlightLatest(false);
+    }, 2800);
   };
 
   const handleExport = () => {
@@ -315,11 +333,15 @@ export function WashLogPanel({
 
       {/* History List */}
       {vehicleLogs.length > 0 ? (
-        <ul className="space-y-2">
-          {vehicleLogs.slice(0, 5).map((entry) => (
+        <ul ref={washLogListRef} className="space-y-2">
+          {vehicleLogs.slice(0, 5).map((entry, idx) => (
             <li
               key={entry.id}
-              className="flex items-start justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs"
+              className={`flex items-start justify-between gap-2 rounded-xl border bg-white px-3 py-2.5 text-xs transition ${
+                idx === 0 && highlightLatest
+                  ? 'border-emerald-500 ring-2 ring-emerald-200'
+                  : 'border-slate-200'
+              }`}
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -357,6 +379,44 @@ export function WashLogPanel({
           누르거나 <strong>세차 기록 추가</strong>로 첫 세차를 기록해 보세요!
         </p>
       )}
+      {showSavedConfirm ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="세차일지 작성 완료 알림"
+          data-testid="wash-log-saved-dialog"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl">
+            <p className="text-xs font-extrabold tracking-wider text-emerald-700 uppercase">
+              WASH LOG SAVED
+            </p>
+            <h4 className="mt-1 text-base font-extrabold text-slate-950">
+              세차일지 작성이 완료되었습니다.
+            </h4>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+              방금 저장한 세차 일지 내역을 바로 확인하러 가시겠습니까?
+            </p>
+            <div className="mt-4 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSavedConfirm(false)}
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                닫기
+              </button>
+              <button
+                type="button"
+                onClick={handleGoCheckSavedLog}
+                data-testid="wash-log-confirm-go-btn"
+                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-emerald-700"
+              >
+                확인하러 가기
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </Card>
   );
 }

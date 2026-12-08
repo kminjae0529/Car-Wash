@@ -180,11 +180,30 @@ textarea:focus-visible,
   animation: carwash-shine-sweep 0.95s ease-out 1.45s forwards;
 }
 
+@keyframes widget-particle-bloom {
+  0% {
+    transform: translateY(6px) scale(0.55) rotate(-12deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-20px) scale(1.15) rotate(14deg);
+    opacity: 0;
+  }
+}
+
+.animate-widget-bloom {
+  animation: widget-particle-bloom 1.15s ease-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-carwash-gantry,
   .animate-carwash-dirt-wipe,
   .animate-carwash-curtain,
-  .animate-carwash-shine {
+  .animate-carwash-shine,
+  .animate-widget-bloom {
     animation-duration: 0.25s !important;
     animation-delay: 0s !important;
   }

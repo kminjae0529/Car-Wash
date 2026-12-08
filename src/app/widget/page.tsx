@@ -14,11 +14,12 @@ import {
   setGarageViewAngle,
   subscribeGarageStore,
 } from '@/lib/car-garage-storage';
+import { getCarMoodReaction } from '@/lib/car-mood-reaction';
 import type { SurfaceMaterialId } from '@/types/wash';
 
 /**
  * Pure View-Only Car Monitor Widget (/widget)
- * Displays live vehicle visual, OEM color, and cleanliness/dirt status ONLY.
+ * Hovering or touching the widget triggers reactive mood emojis & blooming flower/sparkle effects.
  * All state modifications must be performed in the main Web/App workspace.
  */
 function StandaloneWidgetContent() {
@@ -32,6 +33,7 @@ function StandaloneWidgetContent() {
   );
   const [broadcastMaterialId, setBroadcastMaterialId] =
     useState<SurfaceMaterialId | null>(null);
+  const [isTouched, setIsTouched] = useState(false);
 
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') return;
@@ -76,6 +78,9 @@ function StandaloneWidgetContent() {
   );
   const { dirt } = garageState;
   const { activeAngle, frameIndex, studioTiltDeg, dirtSeed } = viewState;
+  const customName = garageState.customName?.trim() || '';
+  const displayName = customName || `${vehicle.brand} ${vehicle.modelNameKo}`;
+  const mood = getCarMoodReaction(dirt.overallDirtScore);
 
   const handleOpenMainAppToEdit = () => {
     const mainUrl = `${window.location.origin}/?tab=home&vehicle=${encodeURIComponent(vehicle.id)}&material=${encodeURIComponent(syncedMaterialId)}`;
@@ -88,72 +93,85 @@ function StandaloneWidgetContent() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-between bg-slate-950 p-3 text-white select-none">
-      {/* View-Only Status Header */}
+    <div
+      onMouseEnter={() => setIsTouched(true)}
+      onMouseLeave={() => setIsTouched(false)}
+      onTouchStart={() => setIsTouched((prev) => !prev)}
+      className="flex min-h-screen flex-col justify-between bg-slate-950 p-3 text-white select-none"
+    >
+      {/* View-Only Status Header with Reactive Mood Emoji */}
       <div className="flex items-center justify-between gap-2 px-1">
         <div className="flex min-w-0 items-center gap-1.5">
           <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/50"
-            style={{ backgroundColor: selectedColor.hex }}
+            className="text-base leading-none transition-transform duration-200"
+            style={{ transform: isTouched ? 'scale(1.25)' : 'scale(1)' }}
             aria-hidden="true"
-          />
+          >
+            {isTouched ? mood.hoverEmoji : mood.idleEmoji}
+          </span>
           <span className="truncate text-xs font-extrabold text-white">
-            {vehicle.brand} {vehicle.modelNameKo}
+            {displayName}
           </span>
         </div>
 
         <span
-          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
-            dirt.overallDirtScore > 45
-              ? 'bg-rose-500/20 text-rose-300'
-              : dirt.overallDirtScore > 0
-                ? 'bg-amber-500/20 text-amber-300'
-                : 'bg-emerald-500/20 text-emerald-300'
-          }`}
+          className={`inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-900 px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${mood.badgeTextClass}`}
         >
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              dirt.overallDirtScore > 45
-                ? 'bg-rose-400'
-                : dirt.overallDirtScore > 0
-                  ? 'bg-amber-400'
-                  : 'bg-emerald-400'
-            }`}
-          />
           {dirt.overallDirtScore > 0
             ? `오염도 ${dirt.overallDirtScore}%`
             : '청결 100%'}
         </span>
       </div>
 
-      {/* Pure View-Only Car Visual (Non-Interactive) */}
-      <div className="pointer-events-none my-2 overflow-hidden rounded-2xl border border-slate-800 bg-white">
-        <CarSilhouette360
-          vehicleId={vehicle.id}
-          vehicleName={`${vehicle.brand} ${vehicle.modelNameKo}`}
-          segment={vehicle.segment}
-          color={selectedColor}
-          materialId={syncedMaterialId}
-          activeAngle={activeAngle}
-          onAngleChange={(angle) => setGarageViewAngle(vehicle.id, angle)}
-          frameIndex={frameIndex}
-          studioTiltDeg={studioTiltDeg}
-          viewMode={garageState.viewMode}
-          photos={garageState.photos}
-          dirt={dirt}
-          dirtSeed={dirtSeed}
-          compact
-          interactive={false}
-          showStatusBadges={false}
-          showDirtMarkers={false}
-          autoSpin={false}
-        />
+      {/* Pure View-Only Car Visual + Blooming Flowers / Sparkles on Hover/Touch */}
+      <div className="relative my-2">
+        <div className="pointer-events-none overflow-hidden rounded-2xl border border-slate-800 bg-white">
+          <CarSilhouette360
+            vehicleId={vehicle.id}
+            vehicleName={displayName}
+            segment={vehicle.segment}
+            color={selectedColor}
+            materialId={syncedMaterialId}
+            activeAngle={activeAngle}
+            onAngleChange={(angle) => setGarageViewAngle(vehicle.id, angle)}
+            frameIndex={frameIndex}
+            studioTiltDeg={studioTiltDeg}
+            viewMode={garageState.viewMode}
+            photos={garageState.photos}
+            dirt={dirt}
+            dirtSeed={dirtSeed}
+            compact
+            interactive={false}
+            showStatusBadges={false}
+            showDirtMarkers={false}
+            autoSpin={false}
+          />
+        </div>
+
+        {isTouched ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-4 top-2 flex justify-around text-lg"
+          >
+            {mood.particles.map((emoji, idx) => (
+              <span
+                key={`${emoji}-${idx}`}
+                className="animate-widget-bloom"
+                style={{ animationDelay: `${idx * 170}ms` }}
+              >
+                {emoji}
+              </span>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       {/* Read-Only Footer + Jump to Main Web/App for Editing */}
       <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/90 px-2.5 py-2">
-        <span className="truncate text-[11px] font-semibold text-slate-400">
-          {selectedColor.nameKo} · {dirt.statusLabel}
+        <span className="truncate text-[11px] font-semibold text-slate-300">
+          {isTouched
+            ? `${mood.hoverEmoji} ${mood.hoverCaption}`
+            : `${selectedColor.nameKo} · ${dirt.statusLabel}`}
         </span>
         <button
           type="button"

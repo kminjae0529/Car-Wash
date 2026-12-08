@@ -45,6 +45,7 @@ export type CarPhotoMap = Partial<Record<CarAngleId, string>>;
 
 export interface VehicleGarageState {
   colorId: string;
+  customName?: string;
   viewMode: 'model' | 'photos';
   photos: CarPhotoMap;
   dirt: DirtAnalysisResult;
@@ -360,8 +361,14 @@ export function loadVehicleGarageState(vehicleId: string): VehicleGarageState {
         ? parsed.lastDirtPhotoPreview
         : undefined;
 
+    const customName =
+      typeof parsed.customName === 'string' && parsed.customName.trim().length > 0
+        ? parsed.customName.trim().slice(0, 24)
+        : undefined;
+
     return {
       colorId: validColor,
+      customName,
       viewMode,
       photos,
       dirt: parsedDirt.success
