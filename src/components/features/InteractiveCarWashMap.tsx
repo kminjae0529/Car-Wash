@@ -24,11 +24,63 @@ export interface InteractiveCarWashMapProps {
   routeOverlay?: OsrmRouteOverlay | null;
 }
 
-const MIN_ZOOM = 11;
-const MAX_ZOOM = 18;
+const MIN_ZOOM = 10.5;
+const MAX_ZOOM = 19;
 
 function clampZoom(z: number): number {
   return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
+}
+
+/**
+ * Computes a comfortable zoom & pan so both "내 위치" and the nearest car washes
+ * (or selected place) fit clearly inside the map viewport without clipping off-screen.
+ */
+function computeFitCamera(
+  center: { lat: number; lng: number },
+  places: readonly CarWashPlace[],
+  viewport: { width: number; height: number },
+): { zoom: number; panX: number; panY: number } {
+  const targets = places.slice(0, 5);
+  if (targets.length === 0) {
+    return { zoom: 13.5, panX: 0, panY: 0 };
+  }
+
+  let minLat = center.lat;
+  let maxLat = center.lat;
+  let minLng = center.lng;
+  let maxLng = center.lng;
+
+  for (const p of targets) {
+    if (p.lat < minLat) minLat = p.lat;
+    if (p.lat > maxLat) maxLat = p.lat;
+    if (p.lng < minLng) minLng = p.lng;
+    if (p.lng > maxLng) maxLng = p.lng;
+  }
+
+  const padW = Math.max(180, viewport.width * 0.72);
+  const padH = Math.max(160, viewport.height * 0.66);
+
+  let bestZoom = 14;
+  for (let z = 14.5; z >= 11; z -= 0.25) {
+    const tl = latLngToWorldPixel(maxLat, minLng, z);
+    const br = latLngToWorldPixel(minLat, maxLng, z);
+    if (br.x - tl.x <= padW && br.y - tl.y <= padH) {
+      bestZoom = z;
+      break;
+    }
+    bestZoom = z;
+  }
+
+  const midLat = (minLat + maxLat) / 2;
+  const midLng = (minLng + maxLng) / 2;
+  const centerPx = latLngToWorldPixel(center.lat, center.lng, bestZoom);
+  const midPx = latLngToWorldPixel(midLat, midLng, bestZoom);
+
+  return {
+    zoom: clampZoom(bestZoom),
+    panX: centerPx.x - midPx.x,
+    panY: centerPx.y - midPx.y,
+  };
 }
 
 export function InteractiveCarWashMap({
@@ -40,9 +92,11 @@ export function InteractiveCarWashMap({
 }: InteractiveCarWashMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [viewport, setViewport] = useState({ width: 760, height: 420 });
-  const [camera, setCamera] = useState({ zoom: 13.5, panX: 0, panY: 0 });
-  const [centerKey, setCenterKey] = useState(
-    `${center.lat.toFixed(4)},${center.lng.toFixed(4)}`,
+  const [camera, setCamera] = useState(() =>
+    computeFitCamera(center, places, { width: 760, height: 420 }),
+  );
+  const [fitKey, setFitKey] = useState(
+    `${center.lat.toFixed(4)},${center.lng.toFixed(4)},${places[0]?.id ?? ''}`,
   );
   const dragStartRef = useRef<{
     pointerX: number;
@@ -51,10 +105,10 @@ export function InteractiveCarWashMap({
     originY: number;
   } | null>(null);
 
-  const currentCenterKey = `${center.lat.toFixed(4)},${center.lng.toFixed(4)}`;
-  if (currentCenterKey !== centerKey) {
-    setCenterKey(currentCenterKey);
-    setCamera((prev) => ({ ...prev, panX: 0, panY: 0 }));
+  const currentFitKey = `${center.lat.toFixed(4)},${center.lng.toFixed(4)},${places[0]?.id ?? ''}`;
+  if (currentFitKey !== fitKey) {
+    setFitKey(currentFitKey);
+    setCamera(computeFitCamera(center, places, viewport));
   }
 
   useEffect(() => {
@@ -133,8 +187,8 @@ export function InteractiveCarWashMap({
 
   const { zoom, panX, panY } = camera;
 
-  // Integer tile zoom & fractional scale for crisp @2x Retina rendering
-  const tileZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(zoom)));
+  // Integer tile zoom & fractional scale for crisp OSM rendering (up to z19)
+  const tileZoom = Math.min(19, Math.max(10, Math.round(zoom)));
   const tileScale = 2 ** (zoom - tileZoom);
   const renderedTileSize = OSM_TILE_SIZE * tileScale;
 
@@ -172,8 +226,8 @@ export function InteractiveCarWashMap({
         ((tx % (maxTileIdx + 1)) + (maxTileIdx + 1)) % (maxTileIdx + 1);
       for (let ty = minTy; ty <= maxTy; ty += 1) {
         list.push({
-          key: `${tileZoom}-${tx}-${ty}`,
-          src: `/api/map-tiles/${tileZoom}/${wrappedTx}/${ty}`,
+          key: `osm3-${tileZoom}-${tx}-${ty}`,
+          src: `/api/map-tiles/${tileZoom}/${wrappedTx}/${ty}?v=osm3`,
           left: tx * renderedTileSize - topLeftWorldX,
           top: ty * renderedTileSize - topLeftWorldY,
           // +0.5px prevents sub-pixel hairline seams during fractional trackpad zoom
@@ -421,9 +475,9 @@ export function InteractiveCarWashMap({
         </button>
         <button
           type="button"
-          aria-label="내 위치 중심으로 이동"
+          aria-label="내 위치와 주변 세차장 한눈에 보기"
           data-testid="map-recenter-btn"
-          onClick={() => setCamera({ zoom: 13.5, panX: 0, panY: 0 })}
+          onClick={() => setCamera(computeFitCamera(center, places, viewport))}
           className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white/95 text-sky-700 shadow-sm hover:bg-sky-50"
         >
           <Crosshair className="h-4 w-4" aria-hidden="true" />
@@ -461,7 +515,7 @@ export function InteractiveCarWashMap({
 
       {/* Bottom-Right Gesture Hint & Attribution */}
       <div className="pointer-events-none absolute right-3 bottom-2.5 z-40 rounded-lg bg-white/90 px-2 py-0.5 text-[10px] font-medium text-slate-600 shadow-xs">
-        트랙패드 핀치·휠 확대/축소 · © OSM · CARTO · OSRM
+        트랙패드 핀치·휠 확대/축소 · © OpenStreetMap · OSRM
       </div>
     </div>
   );

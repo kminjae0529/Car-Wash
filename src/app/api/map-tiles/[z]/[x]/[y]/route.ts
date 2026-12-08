@@ -2,12 +2,10 @@ import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 
 const TileParamSchema = z.object({
-  z: z.coerce.number().int().min(10).max(18),
+  z: z.coerce.number().int().min(10).max(19),
   x: z.coerce.number().int().min(0),
   y: z.coerce.number().int().min(0),
 });
-
-const CARTO_SUBDOMAINS = ['a', 'b', 'c', 'd'] as const;
 
 export async function GET(
   _request: NextRequest,
@@ -25,12 +23,10 @@ export async function GET(
     return new Response('Tile out of bounds', { status: 400 });
   }
 
-  const sub = CARTO_SUBDOMAINS[(x + y) % CARTO_SUBDOMAINS.length] ?? 'a';
+  // 100% watermark-free, API-key-free OpenStreetMap tiles (Korean street labels up to z19)
   const tileUrls = [
-    // 512x512 HiDPI Retina tiles — razor-sharp when zoomed in, zero API key required
-    `https://${sub}.basemaps.cartocdn.com/rastertiles/voyager/${zoom}/${x}/${y}@2x.png`,
-    `https://${sub}.basemaps.cartocdn.com/rastertiles/voyager/${zoom}/${x}/${y}.png`,
     `https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`,
+    `https://tile.openstreetmap.de/${zoom}/${x}/${y}.png`,
   ] as const;
 
   for (const tileUrl of tileUrls) {
