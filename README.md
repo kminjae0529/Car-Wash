@@ -9,7 +9,7 @@
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Zod](https://img.shields.io/badge/Zod_Validation-3E67B1?style=flat-square&logo=zod&logoColor=white)
 ![Vitest](https://img.shields.io/badge/Vitest-120%2F120_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
-![Playwright](https://img.shields.io/badge/Playwright_E2E-81%2F81_PASS-2EAD33?style=flat-square&logo=playwright&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright_E2E-85%2F85_PASS-2EAD33?style=flat-square&logo=playwright&logoColor=white)
 
 ---
 
@@ -20,7 +20,7 @@
 | **프로젝트명** | 카워시 가이드 (Car Wash Guide) |
 | **플랫폼** | Next.js 16 풀스택 웹 · macOS 상단바 동반 앱 · 모바일 PWA |
 | **등록 데이터** | 12개 제조사 · 246개 차종 (100% 실사 PNG) · 세차용품 34종 · 8대 재질 |
-| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 120/120 · `E2E` 81/81 |
+| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 120/120 · `E2E` 85/85 |
 | **테스트 리포트** | [`WORK_REPORT.md`](WORK_REPORT.md) |
 
 ### 🎬 라이브 데모 (현대자동차 공식 360° VR 기준)
@@ -99,6 +99,7 @@
 2. **360° 어라운드 뷰 & 무료 Canvas OEM 도장 리컬러링 (1,425개 순정 색상)**
    - 현대·기아·제네시스 46종 공식 360° 턴테이블 + 200종 실사 누끼 컷아웃
    - 유료 API 없이 3-Pass 픽셀 분류 Canvas 리컬러링으로 유광·메탈릭·무광 순정 색상 실시간 변경
+   - 초기 히어로 프레임 `fetchPriority="high"` 우선 로딩 · 나머지 360° 프레임 `requestIdleCallback` 배치 프리로드 · 정적 차량/용품 이미지 `Cache-Control: immutable` 및 AVIF/WebP 최적화 적용
 3. **7부위 오염도 시각화 & 60fps 자동 세차 애니메이션**
    - 전면·보닛·루프·측면·후면·휠·유리 7부위 개별 오염도 조절 및 실시간 캔버스 합성
    - 고압수 → 거품 → 헹굼 → 광택 60fps 자동 세차 시뮬레이션
@@ -164,7 +165,7 @@
 - **Full-Stack**: Next.js 16 (App Router, Turbopack) · React 19 · TypeScript (`strict`) · Tailwind CSS v4 · Zod
 - **Graphics & Widget**: HTML5 Canvas 2D · macOS Swift (`NSStatusBar` + `NSTrackingArea`) · PWA Service Worker (`public/sw.js`)
 - **Open APIs**: Open-Meteo · NHTSA vPIC · OpenStreetMap Overpass & Nominatim · (선택) Kakao Local
-- **Verification**: Vitest (**120/120 PASS**) · Playwright E2E (**81/81 PASS**)
+- **Verification**: Vitest (**120/120 PASS**) · Playwright E2E (**85/85 PASS**)
 
 ```bash
 # 의존성 설치 및 로컬 실행
@@ -176,5 +177,5 @@ npm run typecheck   # tsc --noEmit (0 errors)
 npm run lint        # eslint src tests --max-warnings=0 (0 warnings)
 npm run test:run    # vitest run (120/120 PASS)
 npm run build       # next build
-npm run test:e2e    # playwright test (81/81 PASS)
+npm run test:e2e    # playwright test (85/85 PASS)
 ```

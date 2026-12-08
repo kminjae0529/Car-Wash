@@ -155,7 +155,10 @@ function getLoadedSharedCarImage(src: string): HTMLImageElement | undefined {
   return undefined;
 }
 
-function loadSharedCarImage(src: string): Promise<HTMLImageElement> {
+function loadSharedCarImage(
+  src: string,
+  priority: 'high' | 'low' | 'auto' = 'auto',
+): Promise<HTMLImageElement> {
   const ready = getLoadedSharedCarImage(src);
   if (ready) {
     return Promise.resolve(ready);
@@ -167,6 +170,10 @@ function loadSharedCarImage(src: string): Promise<HTMLImageElement> {
   const promise = new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new window.Image();
     img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+    if ('fetchPriority' in img) {
+      img.fetchPriority = priority;
+    }
     img.onload = () => {
       inflightImageLoads.delete(src);
       if (loadedImageCache.size >= MAX_SHARED_IMAGE_CACHE) {
@@ -516,16 +523,50 @@ export function CarSilhouette360({
     }
   }
 
-  // Preload all VR frames via shared image cache for zero-flicker dragging
+  // Defer background VR frame preloading until after initial LCP hero frame settles
   useEffect(() => {
-    if (typeof window === 'undefined') {
+    if (typeof window === 'undefined' || turntable.frames.length <= 1) {
       return;
     }
-    for (const frame of turntable.frames) {
-      void loadSharedCarImage(frame.src).catch(() => {
-        // Ignore preload error on background frame
-      });
+    let cancelled = false;
+    const backgroundFrames = turntable.frames.slice(1);
+    const BATCH_SIZE = 4;
+
+    const preloadBatches = async () => {
+      for (let i = 0; i < backgroundFrames.length; i += BATCH_SIZE) {
+        if (cancelled) return;
+        const batch = backgroundFrames.slice(i, i + BATCH_SIZE);
+        await Promise.allSettled(
+          batch.map((frame) => loadSharedCarImage(frame.src, 'low')),
+        );
+      }
+    };
+
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    if (typeof idleWindow.requestIdleCallback === 'function') {
+      const idleId = idleWindow.requestIdleCallback(
+        () => {
+          void preloadBatches();
+        },
+        { timeout: 600 },
+      );
+      return () => {
+        cancelled = true;
+        idleWindow.cancelIdleCallback?.(idleId);
+      };
     }
+
+    const timerId = window.setTimeout(() => {
+      void preloadBatches();
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
   }, [turntable.frames]);
 
   const advanceStep = (delta: number) => {
@@ -847,7 +888,7 @@ export function CarSilhouette360({
       if (cachedImg) {
         commitMeta(cachedImg);
       } else {
-        void loadSharedCarImage(rawImageSrc)
+        void loadSharedCarImage(rawImageSrc, 'high')
           .then((img) => {
             if (!cancelled) commitMeta(img);
           })
@@ -910,7 +951,7 @@ export function CarSilhouette360({
             .catch(() => null)
         : Promise.resolve(null);
 
-    void Promise.all([loadSharedCarImage(rawImageSrc), canonicalPrimePromise])
+    void Promise.all([loadSharedCarImage(rawImageSrc, 'high'), canonicalPrimePromise])
       .then(([img]) => {
         if (cancelled) return;
         try {
@@ -1003,7 +1044,7 @@ export function CarSilhouette360({
     }
 
     clearCanvas(canvas);
-    void loadSharedCarImage(rawImageSrc)
+    void loadSharedCarImage(rawImageSrc, 'high')
       .then((maskImg) => {
         renderDirtWithImg(maskImg);
       })
@@ -1087,7 +1128,7 @@ export function CarSilhouette360({
         return;
       }
 
-      void loadSharedCarImage(frame.src)
+      void loadSharedCarImage(frame.src, 'low')
         .then((img) => {
           if (cancelled) return;
           try {
@@ -1355,6 +1396,9 @@ export function CarSilhouette360({
                   src={rawImageSrc}
                   alt={`${vehicleName} ${displayAngleLabel} 원본 컷아웃`}
                   draggable={false}
+                  loading="eager"
+                  decoding="async"
+                  fetchPriority={compact ? 'auto' : 'high'}
                   className="pointer-events-none absolute inset-0 h-full w-full object-contain opacity-0"
                 />
                 <canvas
@@ -1379,6 +1423,9 @@ export function CarSilhouette360({
                 src={rawImageSrc}
                 alt={`${vehicleName} ${displayAngleLabel} 360도 차량 이미지`}
                 draggable={false}
+                loading="eager"
+                decoding="async"
+                fetchPriority={compact ? 'auto' : 'high'}
                 className="h-full w-full object-cover object-center"
                 style={{
                   filter:
