@@ -9,47 +9,62 @@ const TOKENS_CSS_PATH = path.resolve(REPO_ROOT, 'src/styles/tokens.css');
 const GLOBALS_CSS_PATH = path.resolve(REPO_ROOT, 'src/app/globals.css');
 
 const EXPECTED_ROOT_TOKENS: ReadonlyArray<readonly [string, string]> = [
-  // Colors
+  // Colors (14)
   ['--cw-color-bg', '#f8fafc'],
   ['--cw-color-surface', '#ffffff'],
+  ['--cw-color-surface-subtle', '#f1f5f9'],
   ['--cw-color-text', '#020617'],
   ['--cw-color-text-muted', '#475569'],
-  ['--cw-color-primary', '#075985'],
+  ['--cw-color-primary', '#0369a1'],
+  ['--cw-color-primary-strong', '#075985'],
+  ['--cw-color-border', '#e2e8f0'],
+  ['--cw-color-success', '#059669'],
+  ['--cw-color-success-soft', '#ecfdf5'],
+  ['--cw-color-warning', '#b45309'],
+  ['--cw-color-warning-soft', '#fffbeb'],
   ['--cw-color-danger', '#e11d48'],
   ['--cw-color-focus', '#0369a1'],
-  // Typography
+  // Typography (6)
   ['--cw-text-title-size', '20px'],
   ['--cw-text-title-line-height', '28px'],
   ['--cw-text-body-size', '14px'],
   ['--cw-text-body-line-height', '22px'],
   ['--cw-text-caption-size', '12px'],
   ['--cw-text-caption-line-height', '18px'],
-  // Spacing
-  ['--cw-space-4', '4px'],
-  ['--cw-space-8', '8px'],
-  ['--cw-space-12', '12px'],
-  ['--cw-space-16', '16px'],
-  ['--cw-space-24', '24px'],
-  // Radius
+  // Spacing (5 — named scale xs..xl)
+  ['--cw-space-xs', '4px'],
+  ['--cw-space-sm', '8px'],
+  ['--cw-space-md', '12px'],
+  ['--cw-space-lg', '16px'],
+  ['--cw-space-xl', '24px'],
+  // Radius (4)
   ['--cw-radius-sm', '6px'],
   ['--cw-radius-md', '12px'],
+  ['--cw-radius-lg', '16px'],
   ['--cw-radius-pill', '999px'],
-  // Shadow
+  // Shadow (2)
   ['--cw-shadow-card', '0 1px 2px 0 rgb(0 0 0 / 0.05)'],
   ['--cw-shadow-floating', '0 25px 50px -12px rgb(0 0 0 / 0.25)'],
-  // Motion
+  // Motion (2)
   ['--cw-motion-fast', '120ms'],
   ['--cw-motion-base', '240ms'],
-  // Touch Target
+  // Touch Target (1)
   ['--cw-touch-min', '44px'],
 ];
 
 const EXPECTED_THEME_INLINE_TOKENS: ReadonlyArray<readonly [string, string]> = [
   ['--color-cw-bg', 'var(--cw-color-bg)'],
   ['--color-cw-surface', 'var(--cw-color-surface)'],
+  ['--color-cw-surface-subtle', 'var(--cw-color-surface-subtle)'],
   ['--color-cw-text', 'var(--cw-color-text)'],
   ['--color-cw-text-muted', 'var(--cw-color-text-muted)'],
   ['--color-cw-primary', 'var(--cw-color-primary)'],
+  ['--color-cw-primary-strong', 'var(--cw-color-primary-strong)'],
+  ['--color-cw-border', 'var(--cw-color-border)'],
+  ['--color-cw-success', 'var(--cw-color-success)'],
+  ['--color-cw-success-soft', 'var(--cw-color-success-soft)'],
+  ['--color-cw-warning', 'var(--cw-color-warning)'],
+  ['--color-cw-warning-soft', 'var(--cw-color-warning-soft)'],
   ['--color-cw-danger', 'var(--cw-color-danger)'],
   ['--color-cw-focus', 'var(--cw-color-focus)'],
   ['--text-cw-title', 'var(--cw-text-title-size)'],
@@ -58,13 +73,14 @@ const EXPECTED_THEME_INLINE_TOKENS: ReadonlyArray<readonly [string, string]> = [
   ['--text-cw-body--line-height', 'var(--cw-text-body-line-height)'],
   ['--text-cw-caption', 'var(--cw-text-caption-size)'],
   ['--text-cw-caption--line-height', 'var(--cw-text-caption-line-height)'],
-  ['--spacing-cw-4', 'var(--cw-space-4)'],
-  ['--spacing-cw-8', 'var(--cw-space-8)'],
-  ['--spacing-cw-12', 'var(--cw-space-12)'],
-  ['--spacing-cw-16', 'var(--cw-space-16)'],
-  ['--spacing-cw-24', 'var(--cw-space-24)'],
+  ['--spacing-cw-xs', 'var(--cw-space-xs)'],
+  ['--spacing-cw-sm', 'var(--cw-space-sm)'],
+  ['--spacing-cw-md', 'var(--cw-space-md)'],
+  ['--spacing-cw-lg', 'var(--cw-space-lg)'],
+  ['--spacing-cw-xl', 'var(--cw-space-xl)'],
   ['--radius-cw-sm', 'var(--cw-radius-sm)'],
   ['--radius-cw-md', 'var(--cw-radius-md)'],
+  ['--radius-cw-lg', 'var(--cw-radius-lg)'],
   ['--radius-cw-pill', 'var(--cw-radius-pill)'],
   ['--shadow-cw-card', 'var(--cw-shadow-card)'],
   ['--shadow-cw-floating', 'var(--cw-shadow-floating)'],
@@ -123,7 +139,7 @@ describe('design tokens (src/styles/tokens.css & src/app/globals.css)', () => {
     )
   );
 
-  it('defines all required R2 tokens in :root with exact values', () => {
+  it('defines all required T-00b tokens in :root with exact values', () => {
     expect(rootRules.length).toBeGreaterThanOrEqual(1);
     expect(rootDecls.size).toBe(EXPECTED_ROOT_TOKENS.length);
 
@@ -147,18 +163,24 @@ describe('design tokens (src/styles/tokens.css & src/app/globals.css)', () => {
     }
   });
 
-  it('imports tokens.css right after tailwindcss in src/app/globals.css and preserves existing rules', () => {
+  it('imports tokens.css right after tailwindcss and unifies .skip-link:focus to var(--cw-color-focus)', () => {
     const globalsSource = fs.readFileSync(GLOBALS_CSS_PATH, 'utf8');
     const globalsAst = postcss.parse(globalsSource, { from: GLOBALS_CSS_PATH });
 
     const imports: string[] = [];
     const selectors: string[] = [];
+    let skipLinkFocusOutline: string | undefined;
 
     globalsAst.walk((node) => {
       if (node.type === 'atrule' && node.name === 'import') {
         imports.push(node.params.replaceAll(/['"]/g, '').trim());
       } else if (node.type === 'rule') {
         selectors.push(node.selector);
+        if (node.selector === '.skip-link:focus') {
+          node.walkDecls('outline', (decl) => {
+            skipLinkFocusOutline = decl.value;
+          });
+        }
       }
     });
 
@@ -166,6 +188,7 @@ describe('design tokens (src/styles/tokens.css & src/app/globals.css)', () => {
     expect(globalsSource).toContain('color-scheme: light;');
     expect(selectors.some((sel) => sel.includes(':focus-visible'))).toBe(true);
     expect(selectors.some((sel) => sel.includes('.skip-link'))).toBe(true);
+    expect(skipLinkFocusOutline).toBe('3px solid var(--cw-color-focus)');
   });
 
   it('compiles globals.css + tokens.css via @tailwindcss/postcss with 0 warnings and preserves :root --cw-* tokens', async () => {
@@ -198,6 +221,7 @@ describe('design tokens (src/styles/tokens.css & src/app/globals.css)', () => {
     // Built-in Tailwind tokens must not be overridden with our custom cw pixel values
     expect(compiledAllDecls.get('--radius-sm') ?? []).not.toContain('6px');
     expect(compiledAllDecls.get('--radius-md') ?? []).not.toContain('12px');
+    expect(compiledAllDecls.get('--radius-lg') ?? []).not.toContain('16px');
     expect(compiledAllDecls.get('--text-sm') ?? []).not.toContain('14px');
   });
 });

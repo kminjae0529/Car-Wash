@@ -65,7 +65,7 @@ body {
   overflow: visible;
   white-space: normal;
   clip-path: none;
-  outline: 3px solid #0284c7;
+  outline: 3px solid var(--cw-color-focus);
   outline-offset: 2px;
 }
 
