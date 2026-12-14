@@ -1,0 +1,86 @@
+/* ========================================================================== */
+/* CarWash Guide Design Tokens (카워시 가이드 디자인 토큰)                   */
+/* Single source of truth for CSS variables and cw-prefixed Tailwind utilities */
+/* ========================================================================== */
+
+:root {
+  /* Colors (색상) — 앱 현황 기반 시맨틱 팔레트 */
+  --cw-color-bg: #f8fafc; /* 기본 페이지 배경 (globals.css body / slate-50) */
+  --cw-color-surface: #ffffff; /* 카드·패널 표면 (bg-white) */
+  --cw-color-text: #020617; /* 기본 본문/제목 텍스트 (text-slate-950) */
+  --cw-color-text-muted: #475569; /* 보조 설명/라벨 텍스트 (text-slate-600) */
+  --cw-color-primary: #075985; /* 주력 브랜드/액션 강조 (sky-800) */
+  --cw-color-danger: #e11d48; /* 경고/오류/삭제 강조 (rose-600) */
+  --cw-color-focus: #0369a1; /* 키보드 포커스 링 (globals.css :focus-visible) */
+
+  /* Typography (타이포그래피) — 섹션 제목, 본문, 캡션 */
+  --cw-text-title-size: 20px; /* 섹션 제목 크기 (text-xl) */
+  --cw-text-title-line-height: 28px; /* 섹션 제목 행간 */
+  --cw-text-body-size: 14px; /* 본문 기본 크기 (text-sm) */
+  --cw-text-body-line-height: 22px; /* 한국어 본문 가독 행간 */
+  --cw-text-caption-size: 12px; /* 배지/보조 캡션 크기 (text-xs) */
+  --cw-text-caption-line-height: 18px; /* 캡션 행간 */
+
+  /* Spacing (간격) — UI 공통 여백 스케일 */
+  --cw-space-4: 4px; /* 최소 요소 간격 (gap-1, py-1) */
+  --cw-space-8: 8px; /* 기본 인라인/아이템 간격 (gap-2, py-2) */
+  --cw-space-12: 12px; /* 컴팩트 패딩/필터 간격 (px-3) */
+  --cw-space-16: 16px; /* 카드/섹션 기본 여백 (p-4, space-y-4) */
+  --cw-space-24: 24px; /* 넉넉한 컨테이너/그룹 여백 (p-6, px-6) */
+
+  /* Radius (모서리 둥글기) */
+  --cw-radius-sm: 6px; /* 소형 컨트롤/입력 (rounded-md) */
+  --cw-radius-md: 12px; /* 카드/패널 기본 (rounded-xl) */
+  --cw-radius-pill: 999px; /* 배지/필 버튼 (rounded-full) */
+
+  /* Shadow (그림자) */
+  --cw-shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.05); /* 카드 기본 입체감 (shadow-xs) */
+  --cw-shadow-floating: 0 25px 50px -12px rgb(0 0 0 / 0.25); /* 모달/플로팅 레이어 (shadow-2xl) */
+
+  /* Motion (모션 전환 시간) */
+  --cw-motion-fast: 120ms; /* 빠른 호버/포커스 전환 */
+  --cw-motion-base: 240ms; /* 실루엣·패널 기본 전환 (CarSilhouette360 240ms) */
+
+  /* Touch Target (모바일 최소 터치 영역) */
+  --cw-touch-min: 44px; /* WCAG/모바일 최소 터치 크기 (min-h-11) */
+}
+
+/* ========================================================================== */
+/* Tailwind CSS v4 @theme inline — cw-* Namespaced Utilities Only             */
+/* Built-in Tailwind tokens (e.g. --radius-sm, --text-sm) are never overridden */
+/* ========================================================================== */
+
+@theme inline {
+  /* Colors */
+  --color-cw-bg: var(--cw-color-bg);
+  --color-cw-surface: var(--cw-color-surface);
+  --color-cw-text: var(--cw-color-text);
+  --color-cw-text-muted: var(--cw-color-text-muted);
+  --color-cw-primary: var(--cw-color-primary);
+  --color-cw-danger: var(--cw-color-danger);
+  --color-cw-focus: var(--cw-color-focus);
+
+  /* Typography */
+  --text-cw-title: var(--cw-text-title-size);
+  --text-cw-title--line-height: var(--cw-text-title-line-height);
+  --text-cw-body: var(--cw-text-body-size);
+  --text-cw-body--line-height: var(--cw-text-body-line-height);
+  --text-cw-caption: var(--cw-text-caption-size);
+  --text-cw-caption--line-height: var(--cw-text-caption-line-height);
+
+  /* Spacing */
+  --spacing-cw-4: var(--cw-space-4);
+  --spacing-cw-8: var(--cw-space-8);
+  --spacing-cw-12: var(--cw-space-12);
+  --spacing-cw-16: var(--cw-space-16);
+  --spacing-cw-24: var(--cw-space-24);
+
+  /* Radius */
+  --radius-cw-sm: var(--cw-radius-sm);
+  --radius-cw-md: var(--cw-radius-md);
+  --radius-cw-pill: var(--cw-radius-pill);
+
+  /* Shadow */
+  --shadow-cw-card: var(--cw-shadow-card);
+  --shadow-cw-floating: var(--cw-shadow-floating);
+}
