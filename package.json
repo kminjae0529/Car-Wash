@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "description": "차량별·재질별 세차용품 추천, 활용법 가이드, 동일 차량 사용자 인기 순위 웹 애플리케이션",
+  "engines": {
+    "node": ">=26.15.0 <27"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
