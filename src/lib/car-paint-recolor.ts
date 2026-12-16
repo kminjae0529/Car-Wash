@@ -54,13 +54,6 @@ export interface RecolorImageOptions {
   maxDimension?: number;
 }
 
-export interface RecolorCanvasResult {
-  canvas: HTMLCanvasElement;
-  width: number;
-  height: number;
-  profile: BasePaintProfile;
-}
-
 interface SourceMaskEntry {
   width: number;
   height: number;

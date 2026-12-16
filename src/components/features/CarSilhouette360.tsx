@@ -55,77 +55,6 @@ export type DirtMetricKey =
   | 'bugLevel'
   | 'wheelDustLevel';
 
-export interface DirtZoneMeta {
-  key: DirtMetricKey;
-  zoneKo: string;
-  shortLabel: string;
-  preferredAngle: CarAngleId;
-  coords: Record<CarAngleId, { x: number; y: number }>;
-}
-
-export const DIRT_ZONE_METAS: readonly DirtZoneMeta[] = [
-  {
-    key: 'bugLevel',
-    zoneKo: '전면 범퍼 · 그릴',
-    shortLabel: '벌레자국',
-    preferredAngle: 'front',
-    coords: {
-      front: { x: 46, y: 62 },
-      right: { x: 24, y: 58 },
-      rear: { x: 50, y: 56 },
-      left: { x: 76, y: 58 },
-    },
-  },
-  {
-    key: 'mudLevel',
-    zoneKo: '하단 도어 · 스커트',
-    shortLabel: '진흙 튐',
-    preferredAngle: 'right',
-    coords: {
-      front: { x: 28, y: 71 },
-      right: { x: 50, y: 69 },
-      rear: { x: 72, y: 71 },
-      left: { x: 50, y: 69 },
-    },
-  },
-  {
-    key: 'wheelDustLevel',
-    zoneKo: '휠 · 타이어',
-    shortLabel: '휠 분진',
-    preferredAngle: 'right',
-    coords: {
-      front: { x: 72, y: 70 },
-      right: { x: 72, y: 70 },
-      rear: { x: 28, y: 70 },
-      left: { x: 28, y: 70 },
-    },
-  },
-  {
-    key: 'waterSpotLevel',
-    zoneKo: '유리 · 루프',
-    shortLabel: '물때',
-    preferredAngle: 'front',
-    coords: {
-      front: { x: 50, y: 34 },
-      right: { x: 48, y: 34 },
-      rear: { x: 50, y: 35 },
-      left: { x: 52, y: 34 },
-    },
-  },
-  {
-    key: 'dustLevel',
-    zoneKo: '보닛 · 도장 전체',
-    shortLabel: '먼지',
-    preferredAngle: 'front',
-    coords: {
-      front: { x: 55, y: 48 },
-      right: { x: 36, y: 49 },
-      rear: { x: 50, y: 48 },
-      left: { x: 64, y: 49 },
-    },
-  },
-] as const;
-
 const LEGACY_PART_MARKER_TEST_IDS: Partial<Record<CarPartId, string>> = {
   hood: 'dirt-zone-marker-dustLevel',
   door: 'dirt-zone-marker-mudLevel',
@@ -1284,11 +1213,12 @@ export function CarSilhouette360({
       data-active-angle={activeAngle}
       data-turntable-degree={activeDegree}
       className={containerClassName}
+      data-view={isCutoutMode ? 'cutout' : 'photo'}
     >
       {/* Top-left Angle & Dirt Status Badges */}
       {showStatusBadges ? (
         <div
-          className={`pointer-events-none absolute z-30 flex flex-wrap items-center gap-1 ${
+          className={`stage-caption pointer-events-none absolute z-30 flex flex-wrap items-center gap-1 ${
             compact ? 'top-1.5 left-1.5' : 'top-3 left-3 gap-1.5'
           }`}
         >
@@ -1339,7 +1269,7 @@ export function CarSilhouette360({
       ) : null}
 
       {/* Studio Turntable Floor Ring */}
-      {isCutoutMode ? (
+      {isCutoutMode && compact ? (
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute inset-x-0 z-0 flex flex-col items-center ${
@@ -1495,6 +1425,7 @@ export function CarSilhouette360({
                       key={partMeta.id}
                       type="button"
                       data-testid={`dirt-part-marker-${partMeta.id}`}
+                      data-clean={value === 0}
                       data-highlighted={isHighlighted ? 'true' : 'false'}
                       aria-label={`${partMeta.labelKo} 오염도 ${value}% 선택`}
                       onPointerDown={(e) => e.stopPropagation()}
@@ -1525,14 +1456,14 @@ export function CarSilhouette360({
                           }`}
                         >
                           <span
-                            className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-70 ${
+                            className={`absolute inline-flex h-full w-full rounded-full opacity-30 ${
                               isHighlighted ? 'bg-rose-500' : 'bg-amber-500'
                             }`}
                           />
                         </span>
                         <span
                           data-testid={legacyTestId}
-                          className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-extrabold shadow-sm backdrop-blur-xs ${
+                          className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold shadow-sm backdrop-blur-xs ${
                             isHighlighted
                               ? 'border-rose-500 bg-rose-600 text-white'
                               : isSevere
@@ -1555,7 +1486,7 @@ export function CarSilhouette360({
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
             <Camera className="h-6 w-6" aria-hidden="true" />
           </div>
-          <p className="text-xs font-extrabold text-slate-900 sm:text-sm">
+          <p className="text-xs font-bold text-slate-900 sm:text-sm">
             {viewMode === 'photos'
               ? `${ANGLE_LABELS_KO[activeAngle]} 본인 차량 사진이 아직 등록되지 않았습니다.`
               : `${vehicleName} — 공식 360° 이미지 미제공 모델`}
@@ -1596,8 +1527,8 @@ export function CarSilhouette360({
 
       {/* Tap-to-edit floating hint badge on top-right */}
       {!compact && onCarTap ? (
-        <div className="pointer-events-none absolute top-3 right-3 z-30">
-          <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-white/92 px-2.5 py-1 text-[11px] font-bold text-sky-900 shadow-xs backdrop-blur-xs">
+        <div className="sr-only">
+          <span>
             {isEditorOpen
               ? '상태 수정 닫기 (터치)'
               : '차량 터치 → 내 차 상태 수정'}
@@ -1609,9 +1540,9 @@ export function CarSilhouette360({
       {!compact && viewMode === 'model' && isVr360 ? (
         <div
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute inset-x-3 bottom-2 z-30 flex items-center gap-2.5 rounded-full border border-slate-200/90 bg-white/92 px-3 py-1 shadow-xs backdrop-blur-xs"
+          className="rotation-bar"
         >
-          <span className="shrink-0 text-[11px] font-bold text-slate-700">
+          <span className="shrink-0 text-sm font-semibold">
             360° 회전
           </span>
           <input
@@ -1630,9 +1561,9 @@ export function CarSilhouette360({
               }
               updateFrameIndex(nextIdx);
             }}
-            className="h-1.5 flex-1 cursor-pointer accent-sky-600"
+            className="h-6 min-w-0 flex-1 cursor-pointer"
           />
-          <span className="w-10 shrink-0 text-right text-[11px] font-extrabold text-sky-800">
+          <span className="w-10 shrink-0 text-right text-sm font-bold tabular-nums">
             {activeDegree}°
           </span>
         </div>

@@ -18,9 +18,9 @@ export function Card({
     <Component
       {...rest}
       className={cn(
-        'min-w-0 rounded-2xl border-2 bg-white p-4 shadow-xs transition-colors sm:p-5',
+        'min-w-0 rounded-2xl border bg-white p-4 transition-colors sm:p-6',
         highlighted
-          ? 'border-sky-700 bg-sky-50/40'
+          ? 'border-sky-500 ring-1 ring-sky-500'
           : 'border-slate-200',
         className,
       )}

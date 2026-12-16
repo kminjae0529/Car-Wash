@@ -1,21 +1,99 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans:
+    var(--font-pretendard), "Pretendard Variable", Pretendard, -apple-system,
+    BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR",
+    sans-serif;
+
+  --color-slate-50: #f7f7f6;
+  --color-slate-100: #efefed;
+  --color-slate-200: #e1e1de;
+  --color-slate-300: #c9c9c6;
+  --color-slate-400: #747576;
+  --color-slate-500: #606164;
+  --color-slate-600: #505155;
+  --color-slate-700: #393a3e;
+  --color-slate-800: #28292b;
+  --color-slate-900: #18191b;
+  --color-slate-950: #131416;
+
+  --color-sky-50: #fff5ef;
+  --color-sky-100: #ffe6d9;
+  --color-sky-200: #ffd0b8;
+  --color-sky-300: #ffac84;
+  --color-sky-400: #fc834c;
+  --color-sky-500: #f95615;
+  --color-sky-600: #cd410a;
+  --color-sky-700: #ae3609;
+  --color-sky-800: #8b2b07;
+  --color-sky-900: #63230e;
+  --color-sky-950: #461a0a;
+
+  --text-xs: .825rem;
+  --text-sm: .935rem;
+  --radius-xl: .625rem;
+  --radius-2xl: .875rem;
+
+  --color-indigo-50: var(--color-sky-50);
+  --color-indigo-100: var(--color-sky-100);
+  --color-indigo-200: var(--color-sky-200);
+  --color-indigo-300: var(--color-sky-300);
+  --color-indigo-400: var(--color-sky-400);
+  --color-indigo-500: var(--color-sky-500);
+  --color-indigo-600: var(--color-sky-600);
+  --color-indigo-700: var(--color-sky-700);
+  --color-indigo-800: var(--color-sky-800);
+  --color-indigo-900: var(--color-sky-900);
+  --color-indigo-950: var(--color-sky-950);
+
+  --color-cyan-50: var(--color-sky-50);
+  --color-cyan-100: var(--color-sky-100);
+  --color-cyan-200: var(--color-sky-200);
+  --color-cyan-300: var(--color-sky-300);
+  --color-cyan-400: var(--color-sky-400);
+  --color-cyan-500: var(--color-sky-500);
+  --color-cyan-600: var(--color-sky-600);
+  --color-cyan-700: var(--color-sky-700);
+  --color-cyan-800: var(--color-sky-800);
+  --color-cyan-900: var(--color-sky-900);
+
+  /* Quiet elevation */
+  --shadow-2xs: 0 1px 1px rgb(17 24 39 / 0.03);
+  --shadow-xs: 0 1px 2px rgb(17 24 39 / 0.04);
+  --shadow-sm: 0 1px 3px rgb(17 24 39 / 0.06), 0 1px 2px rgb(17 24 39 / 0.03);
+  --shadow-md: 0 4px 12px rgb(17 24 39 / 0.06);
+  --shadow-lg: 0 12px 28px rgb(17 24 39 / 0.08);
+  --shadow-xl: 0 20px 40px rgb(17 24 39 / 0.1);
+  --shadow-2xl: 0 28px 56px rgb(17 24 39 / 0.14);
+
+  --radius-3xl: 1.25rem;
+}
+
 :root {
   color-scheme: light;
 }
 
 body {
-  background-color: #f8fafc;
-  color: #0f172a;
-  font-family:
-    "Pretendard",
-    -apple-system,
-    BlinkMacSystemFont,
-    "Apple SD Gothic Neo",
-    "Malgun Gothic",
-    "Noto Sans KR",
-    sans-serif;
+  background-color: #fff;
+  color: var(--color-slate-900);
+  font-family: var(--font-sans);
+  letter-spacing: -.02em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html { scroll-padding-block: 96px; }
+button:enabled, select, summary { cursor: pointer; }
+button, a, input { touch-action: manipulation; }
+label:has(input.sr-only:focus-visible) { outline: 2px solid var(--color-sky-700); }
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.025em;
 }
 
 /* Ensure HTML hidden attribute always hides inactive tabpanels even if utility classes exist */
@@ -48,7 +126,7 @@ body {
   overflow: hidden;
   white-space: nowrap;
   clip-path: inset(50%);
-  background-color: #0f172a;
+  background-color: var(--color-slate-900);
   color: #ffffff;
   font-weight: 600;
   border-radius: 0.5rem;
@@ -64,7 +142,7 @@ body {
   overflow: visible;
   white-space: normal;
   clip-path: none;
-  outline: 3px solid #0284c7;
+  outline: 3px solid var(--color-sky-600);
   outline-offset: 2px;
 }
 
@@ -75,7 +153,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2.5px solid #0369a1;
+  outline: 2px solid var(--color-sky-600);
   outline-offset: 2px;
 }
 

@@ -502,13 +502,12 @@ export function NearbyCarWashFinder({
       data-testid="nearby-car-wash-section"
       className="space-y-4"
     >
-      <Card className="p-5 sm:p-6">
+      <Card className="finder border-0 p-0 sm:p-0">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <SectionHeading
             id="nearby-car-wash-heading"
-            eyebrow="REAL-TIME GPS CAR WASH RADAR"
-            title="내 주변 실시간 세차장 찾기 (손세차 · 자동세차 · 셀프)"
-            description={`기준 위치: ${locationLabel} · 실시간 지도 데이터(${result.liveOsmUsed ? '실시간 연동됨' : '주변 추천'}) ${result.totalCount}곳`}
+            title="주변 세차장"
+            description={`${locationLabel} · ${result.liveOsmUsed ? '실시간 지도' : '주변 추천'} ${result.totalCount}곳`}
           />
 
           <div className="flex flex-wrap items-center gap-2">
@@ -544,7 +543,7 @@ export function NearbyCarWashFinder({
               type="button"
               onClick={handleSaveCurrentAsHome}
               data-testid="save-home-location-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-xs font-bold text-sky-900 transition hover:bg-sky-100"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-transparent bg-sky-50 px-3 py-2.5 text-xs font-bold text-sky-900 transition hover:bg-sky-100"
             >
               <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
               내 기본 위치로 저장
@@ -554,7 +553,7 @@ export function NearbyCarWashFinder({
 
         {/* Material safety banner for matte / PPF */}
         {isMatteSelected || isPpfSelected ? (
-          <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+          <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-transparent bg-amber-50 px-4 py-3 text-xs text-amber-950">
             <ShieldAlert
               className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
               aria-hidden="true"
@@ -571,7 +570,7 @@ export function NearbyCarWashFinder({
           <div
             role="status"
             data-testid="geo-info-banner"
-            className="mt-3 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-950"
+            className="mt-3 rounded-xl border border-transparent bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-950"
           >
             {geoInfo}
           </div>
@@ -580,7 +579,7 @@ export function NearbyCarWashFinder({
         {geoError ? (
           <div
             role="status"
-            className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-900"
+            className="mt-3 rounded-xl border border-transparent bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-900"
           >
             {geoError}
           </div>
@@ -591,7 +590,7 @@ export function NearbyCarWashFinder({
           data-testid="drive-time-color-bar"
           className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5"
         >
-          <span className="text-xs font-extrabold text-slate-700">
+          <span className="text-xs font-bold text-slate-700">
             이동 시간별 색상 선택:
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -662,28 +661,28 @@ export function NearbyCarWashFinder({
             />
           </div>
 
-          <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-900 p-4 text-white lg:col-span-4">
+          <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-4">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-400">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700">
                   <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
                   {isLiveGps ? '실시간 GPS 좌표 연동 중' : '선택 지역 중심 탐색'}
                 </span>
-                <span className="font-mono text-[10px] text-slate-400">
+                <span className="font-mono text-[11px] text-slate-400">
                   {coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}
                 </span>
               </div>
 
               {selectedPlace ? (
                 <div className="mt-2.5 space-y-1.5">
-                  <p className="text-sm font-extrabold text-white">
+                  <p className="text-base font-semibold text-slate-950">
                     {selectedPlace.name}{' '}
-                    <span className="text-xs font-bold text-sky-400">
+                    <span className="text-sm font-medium text-sky-700">
                       ({selectedPlace.distanceKm.toFixed(1)}km)
                     </span>
                   </p>
-                  <p className="text-xs text-slate-300">{selectedPlace.address}</p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-sm text-slate-600">{selectedPlace.address}</p>
+                  <p className="text-sm text-slate-500">
                     {selectedPlace.hours} ·{' '}
                     {selectedPlace.dataSource === 'curated'
                       ? '검증 추천 매장'
@@ -691,20 +690,20 @@ export function NearbyCarWashFinder({
                   </p>
                 </div>
               ) : (
-                <p className="mt-3 text-xs text-slate-400">
+                <p className="mt-3 text-sm text-slate-500">
                   주변 세차장을 탐색 중입니다.
                 </p>
               )}
             </div>
 
-            <div className="mt-3 space-y-2 border-t border-slate-800 pt-3">
+            <div className="mt-4 space-y-2 border-t border-slate-100 pt-4">
               {selectedPlace ? (
                 <div className="grid grid-cols-2 gap-2">
                   <a
                     href={selectedPlace.naverMapUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-2 text-xs font-bold text-white transition hover:bg-emerald-500"
+                    className="inline-flex items-center justify-center gap-1 rounded-lg bg-slate-900 px-2.5 py-2.5 text-[13px] font-semibold text-white transition hover:bg-slate-700"
                   >
                     네이버 길찾기
                     <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -713,7 +712,7 @@ export function NearbyCarWashFinder({
                     href={selectedPlace.kakaoMapUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-1 rounded-lg bg-amber-400 px-2.5 py-2 text-xs font-extrabold text-slate-950 transition hover:bg-amber-300"
+                    className="inline-flex items-center justify-center gap-1 rounded-lg bg-slate-100 px-2.5 py-2.5 text-[13px] font-semibold text-slate-900 transition hover:bg-slate-200"
                   >
                     카카오맵 길찾기
                     <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -724,9 +723,9 @@ export function NearbyCarWashFinder({
                 href={`https://map.naver.com/p/search/${encodeURIComponent('내 주변 세차장')}?c=${coords.lng},${coords.lat},14,0,0,0,dh`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex w-full items-center justify-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-3 py-1.5 text-[11px] font-bold text-slate-200 transition hover:bg-slate-700"
+                className="inline-flex w-full items-center justify-center gap-1 rounded-lg px-3 py-2 text-[13px] font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
               >
-                현재 좌표 기준 네이버지도 실시간 전체 세차장 열기
+                네이버지도에서 주변 세차장 전체 보기
                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
               </a>
             </div>
@@ -735,7 +734,7 @@ export function NearbyCarWashFinder({
 
         {/* Region presets */}
         <div className="mt-4">
-          <p className="text-[11px] font-bold text-slate-500">빠른 지역 선택</p>
+          <p className="text-xs font-bold text-slate-500">빠른 지역 선택</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {REGION_PRESETS.map((preset) => {
               const isSelected = !isLiveGps && locationLabel === preset.label;
@@ -829,7 +828,7 @@ export function NearbyCarWashFinder({
         {/* Original Paint-Protection Condition Chips & Area Search */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-extrabold text-slate-600">
+            <span className="text-xs font-bold text-slate-600">
               내 차 보호 조건:
             </span>
             <button
@@ -837,7 +836,7 @@ export function NearbyCarWashFinder({
               data-testid="carwash-filter-paint-safe"
               aria-pressed={onlyPaintSafe}
               onClick={() => setOnlyPaintSafe((prev) => !prev)}
-              className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+              className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
                 onlyPaintSafe
                   ? 'border-emerald-600 bg-emerald-600 text-white'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
@@ -850,7 +849,7 @@ export function NearbyCarWashFinder({
               data-testid="carwash-filter-late-night"
               aria-pressed={onlyLateNight}
               onClick={() => setOnlyLateNight((prev) => !prev)}
-              className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+              className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
                 onlyLateNight
                   ? 'border-sky-600 bg-sky-600 text-white'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
@@ -863,7 +862,7 @@ export function NearbyCarWashFinder({
               data-testid="carwash-filter-indoor"
               aria-pressed={onlyIndoorBay}
               onClick={() => setOnlyIndoorBay((prev) => !prev)}
-              className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+              className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
                 onlyIndoorBay
                   ? 'border-indigo-600 bg-indigo-600 text-white'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
@@ -951,7 +950,7 @@ export function NearbyCarWashFinder({
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${drive.badgeClass}`}
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${drive.badgeClass}`}
                     >
                       <span
                         className="h-2 w-2 rounded-full"
@@ -960,13 +959,13 @@ export function NearbyCarWashFinder({
                       />
                       약 {drive.shortLabel}
                     </span>
-                    <span className="text-xs font-extrabold text-sky-800">
+                    <span className="text-xs font-bold text-sky-800">
                       {place.distanceKm.toFixed(1)} km
                     </span>
                   </div>
                 </div>
 
-                <h3 className="mt-2.5 text-sm font-extrabold text-slate-950">
+                <h3 className="mt-2.5 text-sm font-bold text-slate-950">
                   {place.name}
                 </h3>
 
@@ -977,7 +976,7 @@ export function NearbyCarWashFinder({
                     aria-hidden="true"
                   />
                   {place.rating !== null ? (
-                    <span className="text-xs font-extrabold text-slate-900">
+                    <span className="text-xs font-bold text-slate-900">
                       {place.rating.toFixed(1)}
                       <span className="ml-1 font-medium text-slate-500">
                         (리뷰 {place.reviewCount.toLocaleString('ko-KR')}건)
@@ -1011,18 +1010,18 @@ export function NearbyCarWashFinder({
                 {/* Matte / PPF safety indicator */}
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
                   {place.matteSafe ? (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-800">
                       <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                       무광 안전
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-800">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-800">
                       <ShieldAlert className="h-3 w-3" aria-hidden="true" />
                       무광 주의
                     </span>
                   )}
                   {place.ppfSafe ? (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-800">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-2 py-0.5 text-xs font-bold text-sky-800">
                       <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                       PPF 안전
                     </span>
@@ -1033,7 +1032,7 @@ export function NearbyCarWashFinder({
                   {place.features.map((feat) => (
                     <span
                       key={feat}
-                      className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600"
+                      className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600"
                     >
                       {feat}
                     </span>
@@ -1047,7 +1046,7 @@ export function NearbyCarWashFinder({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-900 transition hover:bg-emerald-100"
+                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-transparent bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-900 transition hover:bg-emerald-100"
                 >
                   네이버지도
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -1057,7 +1056,7 @@ export function NearbyCarWashFinder({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-950 transition hover:bg-amber-100"
+                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-transparent bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-amber-100"
                 >
                   카카오맵
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />

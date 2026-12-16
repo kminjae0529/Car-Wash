@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  CarFront,
+  ArrowRight,
   ChevronDown,
   ChevronUp,
   MapPin,
@@ -21,6 +21,7 @@ import { VehicleMaterialSelector } from '@/components/features/VehicleMaterialSe
 import { CarCarePlannerCard } from '@/components/features/CarCarePlannerCard';
 import { WashLogPanel } from '@/components/features/WashLogPanel';
 import { WashWeatherChecklist } from '@/components/features/WashWeatherChecklist';
+import { useInteractive } from '@/components/ui/useInteractive';
 import {
   getVehicleYearVariants,
   type VehicleYearVariant,
@@ -147,6 +148,7 @@ export function WashGuideWorkspace({
   const [isUpdatingRecs, setIsUpdatingRecs] = useState(false);
   const [isUpdatingRankings, setIsUpdatingRankings] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const interactive = useInteractive();
   const [activeTab, setActiveTab] = useState<WorkspaceTabId>(initialTab);
   const [isHomeVehiclePickerOpen, setIsHomeVehiclePickerOpen] = useState(false);
   const [isFloatingWidgetOpen, setIsFloatingWidgetOpen] = useState(true);
@@ -674,60 +676,32 @@ export function WashGuideWorkspace({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const navItems = [
+    { id: 'home', label: '내 차' },
+    { id: 'products', label: '세차용품' },
+    { id: 'rankings', label: '인기 순위' },
+    { id: 'carwashes', label: '주변 세차장' },
+  ] as const;
+
   return (
-    <main
-      id="main-content"
-      className="mx-auto max-w-7xl space-y-6 px-4 pt-5 pb-40 sm:px-6 sm:pt-7 md:pb-14 lg:px-8"
-    >
-      {/* Top App Header & 4-Tab Navigation Menu + Desktop Toolbar Car Widget */}
-      <header className="sticky top-2 z-40 rounded-3xl border border-slate-200/90 bg-white/95 px-4 py-3 shadow-sm backdrop-blur-md sm:px-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[11px] font-extrabold tracking-widest text-sky-800 uppercase">
-              CAR WASH GUIDE · MY GARAGE
-            </p>
-            <h1 className="truncate text-lg font-extrabold tracking-tight text-slate-950 sm:text-xl">
-              차량·재질별 세차용품 가이드
+    <>
+      <header className="site-header sticky top-0 z-40 bg-white">
+        <div className="site-bar">
+          <button
+            type="button"
+            onClick={() => setActiveTab('home')}
+            className="flex shrink-0 items-center gap-2 rounded-lg py-1"
+            aria-label="세차 가이드 홈"
+          >
+            <h1 className="wordmark">
+              <svg aria-hidden="true" viewBox="0 0 42 30" width="39" height="30" fill="currentColor">
+                <path d="M0 3h8l3 16L19 3h7l3 16 6-16h7L32 27h-8l-3-14-7 14H6Z" />
+              </svg>
+              Washguide
             </h1>
-          </div>
+          </button>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <nav
-              aria-label="주요 메뉴"
-              data-testid="main-nav-menu"
-              className="flex flex-wrap items-center gap-1.5"
-            >
-              {(
-                [
-                  { id: 'home', label: '홈 · 내 차', icon: CarFront },
-                  { id: 'products', label: '세차용품 · 활용법', icon: Sparkles },
-                  { id: 'rankings', label: '오너 인기 순위', icon: Trophy },
-                  { id: 'carwashes', label: '주변 세차장', icon: MapPin },
-                ] as const
-              ).map((item) => {
-                const Icon = item.icon;
-                const isSelected = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    data-testid={`nav-tab-${item.id}`}
-                    aria-current={isSelected ? 'page' : undefined}
-                    onClick={() => setActiveTab(item.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-2xl px-3 py-2 text-xs font-extrabold transition sm:text-sm ${
-                      isSelected
-                        ? 'bg-slate-950 text-white shadow-xs'
-                        : 'bg-slate-100/80 text-slate-700 hover:bg-slate-200/80 hover:text-slate-950'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                    {item.label}
-                  </button>
-                );
-              })}
-            </nav>
-
-            {/* Main Header Vehicle Switcher (replaces old toolbar car widget slot) */}
+          <div className="ml-auto flex min-w-0 items-center md:order-last">
             <HeaderVehicleSelector
               vehicles={catalog.vehicles}
               materials={catalog.materials}
@@ -745,31 +719,82 @@ export function WashGuideWorkspace({
               isUpdating={isUpdatingRecs || isUpdatingRankings}
             />
           </div>
+
+          <nav
+            aria-label="주요 메뉴"
+            data-testid="main-nav-menu"
+            className="site-nav"
+          >
+            {navItems.map((item) => {
+              const isSelected = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-testid={`nav-tab-${item.id}`}
+                  disabled={!interactive}
+                  aria-current={isSelected ? 'page' : undefined}
+                  onClick={() => setActiveTab(item.id)}
+                  className="nav-link"
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
         </div>
       </header>
 
+    <main
+      id="main-content"
+      aria-busy={!interactive}
+      className="workspace"
+    >
       {errorMessage ? (
         <div
           role="alert"
-          className="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-950"
+          className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-900"
         >
           {errorMessage}
         </div>
       ) : null}
 
-      {/* TAB 1: HOME — MY CAR HERO FIRST */}
       {activeTab === 'home' || activeTab === 'all' ? (
-        <div className="space-y-6" data-testid="tab-panel-home">
-          {/* Separated Screen Widget Bar (MacBook Top Menu Bar + Desktop Popout + Mobile Lock Screen) */}
-          <ScreenWidgetLauncher
-            vehicle={selectedVehicle}
-            materialId={materialId}
-            overridePhotoSrc={
-              selectedYearByVehicle[selectedVehicle.id]?.overridePhotoSrc
-            }
-          />
-
+        <div className="garage-home" data-testid="tab-panel-home">
           <MyCarGarageWidget
+            tools={
+              <>
+                <ScreenWidgetLauncher
+                  vehicle={selectedVehicle}
+                  materialId={materialId}
+                  overridePhotoSrc={
+                    selectedYearByVehicle[selectedVehicle.id]?.overridePhotoSrc
+                  }
+                />
+                <div className="vehicle-picker">
+                  <button
+                    type="button"
+                    data-testid="home-toggle-vehicle-picker"
+                    disabled={!interactive}
+                    aria-expanded={isHomeVehiclePickerOpen}
+                    onClick={() => setIsHomeVehiclePickerOpen((prev) => !prev)}
+                    className="tool-line"
+                  >
+                    {isHomeVehiclePickerOpen ? (
+                      <>
+                        차량 선택 닫기
+                        <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                      </>
+                    ) : (
+                      <>
+                        차량 · 연식 · 재질 변경
+                        <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                      </>
+                    )}
+                  </button>
+                </div>
+              </>
+            }
             vehicle={selectedVehicle}
             materialId={materialId}
             selectedYearLabel={
@@ -801,66 +826,30 @@ export function WashGuideWorkspace({
             }
           />
 
-          {/* Compact Expandable Vehicle Switcher on Home */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold text-slate-500">
-                  현재 선택된 내 차량
-                </p>
-                <p className="text-sm font-extrabold text-slate-950 sm:text-base">
-                  {selectedVehicle.brand} {selectedVehicle.modelNameKo}{' '}
-                  <span className="font-semibold text-slate-500">
-                    ({selectedVehicle.generationOrCode})
-                  </span>
-                </p>
-              </div>
-              <button
-                type="button"
-                data-testid="home-toggle-vehicle-picker"
-                aria-expanded={isHomeVehiclePickerOpen}
-                onClick={() => setIsHomeVehiclePickerOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-900 transition hover:bg-slate-100"
-              >
-                {isHomeVehiclePickerOpen ? (
-                  <>
-                    차량 선택 닫기
-                    <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                  </>
-                ) : (
-                  <>
-                    다른 차량으로 변경 (12개 제조사 · {catalog.vehicles.length}종)
-                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                  </>
-                )}
-              </button>
+          {isHomeVehiclePickerOpen ? (
+            <div className="mt-4 border-t border-slate-200 pt-4">
+              <VehicleMaterialSelector
+                vehicles={catalog.vehicles}
+                materials={catalog.materials}
+                selectedVehicle={selectedVehicle}
+                selectedMaterialId={materialId}
+                selectedYearId={selectedYearByVehicle[selectedVehicle.id]?.id}
+                onVehicleChange={handleVehicleChange}
+                onYearChange={(variant) =>
+                  setSelectedYearByVehicle((prev) => ({
+                    ...prev,
+                    [selectedVehicle.id]: variant,
+                  }))
+                }
+                onMaterialChange={handleMaterialChange}
+                isUpdating={isUpdatingRecs || isUpdatingRankings}
+              />
             </div>
-
-            {isHomeVehiclePickerOpen ? (
-              <div className="mt-4 border-t border-slate-200 pt-4">
-                <VehicleMaterialSelector
-                  vehicles={catalog.vehicles}
-                  materials={catalog.materials}
-                  selectedVehicle={selectedVehicle}
-                  selectedMaterialId={materialId}
-                  selectedYearId={selectedYearByVehicle[selectedVehicle.id]?.id}
-                  onVehicleChange={handleVehicleChange}
-                  onYearChange={(variant) =>
-                    setSelectedYearByVehicle((prev) => ({
-                      ...prev,
-                      [selectedVehicle.id]: variant,
-                    }))
-                  }
-                  onMaterialChange={handleMaterialChange}
-                  isUpdating={isUpdatingRecs || isUpdatingRankings}
-                />
-              </div>
-            ) : null}
-          </div>
+          ) : null}
 
           {/* Real-Time Weather Wash Index + 3-Step Checklist & Persistent My Garage Wash Log */}
           {activeTab === 'home' ? (
-            <div className="grid gap-6 lg:grid-cols-12">
+            <div className="grid gap-12 border-t border-slate-200 py-10 lg:grid-cols-12">
               <div className="min-w-0 lg:col-span-6">
                 <WashWeatherChecklist
                   materialId={materialId}
@@ -889,54 +878,70 @@ export function WashGuideWorkspace({
 
           {/* Quick Jump Menu Cards (Home tab only) */}
           {activeTab === 'home' ? (
-          <div className="grid gap-4 sm:grid-cols-3">
-            <button
-              type="button"
-              onClick={() => setActiveTab('products')}
-              className="group rounded-2xl border border-slate-200 bg-white p-5 text-left transition hover:border-sky-300 hover:shadow-sm"
-            >
-              <Sparkles className="h-5 w-5 text-sky-700" aria-hidden="true" />
-              <h3 className="mt-2.5 text-sm font-extrabold text-slate-950 group-hover:text-sky-800">
-                내 차 맞춤 세차용품 · 활용법 →
-              </h3>
-              <p className="mt-1 text-xs text-slate-600">
-                유광·무광·PPF·가죽 재질별 안전한 카샴푸와 희석 비율·단계별 가이드
-              </p>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('rankings')}
-              className="group rounded-2xl border border-slate-200 bg-white p-5 text-left transition hover:border-amber-300 hover:shadow-sm"
-            >
-              <Trophy className="h-5 w-5 text-amber-600" aria-hidden="true" />
-              <h3 className="mt-2.5 text-sm font-extrabold text-slate-950 group-hover:text-amber-800">
-                {selectedVehicle.modelNameKo} 오너 인기 순위 →
-              </h3>
-              <p className="mt-1 text-xs text-slate-600">
-                동일 차량 오너들이 가장 많이 사용하는 세차용품 TOP 5 확인
-              </p>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('carwashes')}
-              className="group rounded-2xl border border-slate-200 bg-white p-5 text-left transition hover:border-emerald-300 hover:shadow-sm"
-            >
-              <MapPin className="h-5 w-5 text-emerald-700" aria-hidden="true" />
-              <h3 className="mt-2.5 text-sm font-extrabold text-slate-950 group-hover:text-emerald-800">
-                내 주변 세차장 찾기 (평점) →
-              </h3>
-              <p className="mt-1 text-xs text-slate-600">
-                GPS 기반 손세차·자동세차·셀프세차 평점과 무광/PPF 안전 여부 비교
-              </p>
-            </button>
-          </div>
+            <div className="quick-links">
+              {(
+                [
+                  {
+                    tab: 'products',
+                    icon: Sparkles,
+                    title: '내 차 맞춤 세차용품',
+                    body: '재질별로 안전한 제품과 희석 비율, 단계별 사용법',
+                  },
+                  {
+                    tab: 'rankings',
+                    icon: Trophy,
+                    title: `${selectedVehicle.modelNameKo} 오너 인기 순위`,
+                    body: '같은 차 오너들이 가장 많이 쓰는 세차용품 TOP 5',
+                  },
+                  {
+                    tab: 'carwashes',
+                    icon: MapPin,
+                    title: '내 주변 세차장 찾기',
+                    body: '손세차·자동·셀프 세차장 평점과 무광/PPF 안전 여부',
+                  },
+                ] as const
+              ).map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.tab}
+                    type="button"
+                    onClick={() => setActiveTab(item.tab)}
+                    className="group flex items-center gap-4 py-6 text-left"
+                  >
+                    <span className="shrink-0 text-slate-700 transition group-hover:text-orange-700">
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1 text-[15px] font-semibold text-slate-950">
+                        {item.title}
+                        <ArrowRight
+                          className="h-4 w-4 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-slate-900"
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <span className="mt-1 block text-sm leading-relaxed text-slate-500">
+                        {item.body}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           ) : null}
         </div>
       ) : null}
 
-      {/* TAB 2: PRODUCTS & USAGE GUIDES */}
       {activeTab === 'products' || activeTab === 'all' ? (
-        <div className="space-y-6" data-testid="tab-panel-products">
+        <div className="product-page tab-page" data-testid="tab-panel-products">
+          <div className="page-heading">
+            <h2>세차용품</h2>
+            <nav aria-label="세차용품 바로가기">
+              <a href="#product-list">제품 추천</a>
+              <a href="#usage-guide-section">활용법</a>
+              <a href="#care-planner">맞춤 관리</a>
+            </nav>
+          </div>
           <VehicleMaterialSelector
             vehicles={catalog.vehicles}
             materials={catalog.materials}
@@ -955,19 +960,7 @@ export function WashGuideWorkspace({
             mode={activeTab === 'products' ? 'materials-only' : 'full'}
           />
 
-          <CarCarePlannerCard
-            vehicleLabel={`${selectedVehicle.brand} ${selectedVehicle.modelNameKo}`}
-            materialId={materialId}
-            materialNameKo={selectedMaterial.nameKo}
-            recommendedProducts={recommendations.allRecommended.map(
-              (r) => r.product,
-            )}
-            onSelectProduct={(id) =>
-              handleSelectProduct(id, { scrollToGuide: true })
-            }
-          />
-
-          <div className="grid items-start gap-8 lg:grid-cols-12">
+          <div className="grid items-start gap-10 lg:grid-cols-12">
             <div className="min-w-0 lg:col-span-7">
               <RecommendationSection
                 vehicle={selectedVehicle}
@@ -990,12 +983,23 @@ export function WashGuideWorkspace({
               />
             </div>
           </div>
+
+          <CarCarePlannerCard
+            vehicleLabel={`${selectedVehicle.brand} ${selectedVehicle.modelNameKo}`}
+            materialId={materialId}
+            materialNameKo={selectedMaterial.nameKo}
+            recommendedProducts={recommendations.allRecommended.map(
+              (r) => r.product,
+            )}
+            onSelectProduct={(id) =>
+              handleSelectProduct(id, { scrollToGuide: true })
+            }
+          />
         </div>
       ) : null}
 
-      {/* TAB 3: OWNER POPULARITY RANKINGS */}
       {activeTab === 'rankings' || activeTab === 'all' ? (
-        <div className="space-y-6" data-testid="tab-panel-rankings">
+        <div className="tab-page" data-testid="tab-panel-rankings">
           <PopularityRankingSection
             rankings={rankings}
             selectedCategory={category}
@@ -1010,9 +1014,8 @@ export function WashGuideWorkspace({
         </div>
       ) : null}
 
-      {/* TAB 4: NEARBY CAR WASH FINDER */}
       {activeTab === 'carwashes' || activeTab === 'all' ? (
-        <div className="space-y-6" data-testid="tab-panel-carwashes">
+        <div className="tab-page" data-testid="tab-panel-carwashes">
           <NearbyCarWashFinder
             initialResult={initialCarWashes}
             selectedMaterialId={materialId}
@@ -1036,5 +1039,6 @@ export function WashGuideWorkspace({
         isHomeTabActive={activeTab === 'home' || activeTab === 'all'}
       />
     </main>
+    </>
   );
 }

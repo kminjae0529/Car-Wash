@@ -210,7 +210,7 @@ export function MyCarToolbarWidget({
         >
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="truncate text-xs font-extrabold text-slate-950">
+              <p className="truncate text-xs font-bold text-slate-950">
                 {vehicle.brand} {vehicle.modelNameKo}
               </p>
               <p className="truncate text-[11px] font-semibold text-slate-500">
@@ -315,7 +315,7 @@ export function MyCarToolbarWidget({
                   key={part.id}
                   type="button"
                   onClick={() => handleSelectPart(part.id)}
-                  className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-950 hover:bg-amber-200"
+                  className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-950 hover:bg-amber-200"
                 >
                   {part.labelKo} {partDirt[part.id]}%
                 </button>
@@ -354,7 +354,7 @@ export function MyCarToolbarWidget({
                     dirt.recommendedCategoryHint,
                   );
                 }}
-                className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-amber-300 bg-amber-50 py-1.5 text-[11px] font-bold text-amber-950 hover:bg-amber-100"
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-transparent bg-amber-50 py-1.5 text-[11px] font-bold text-amber-950 hover:bg-amber-100"
               >
                 <Sparkles className="h-3 w-3" aria-hidden="true" />
                 맞춤 용품
@@ -457,8 +457,8 @@ export function MyCarMiniWidget({
       onMouseEnter={() => setIsTouched(true)}
       onMouseLeave={() => setIsTouched(false)}
       onTouchStart={() => setIsTouched((prev) => !prev)}
-      className={`fixed right-3 bottom-3 z-50 rounded-2xl border border-slate-200/95 bg-white/95 p-2 shadow-2xl backdrop-blur-md transition-all md:hidden ${
-        isExpanded ? 'w-72' : 'w-44'
+      className={`mobile-garage fixed right-3 bottom-3 z-40 rounded-xl border border-slate-200 bg-white p-2 shadow-lg md:hidden ${
+        isExpanded ? 'w-72' : 'compact-dock'
       }`}
     >
       {isTouched ? (
@@ -478,12 +478,12 @@ export function MyCarMiniWidget({
         </div>
       ) : null}
 
-      <div className="mb-1 flex items-center justify-between gap-1">
+      <div className="mini-heading mb-1 flex items-center justify-between gap-1">
         <div className="flex min-w-0 items-center gap-1">
           <span className="text-sm leading-none" aria-hidden="true">
             {isTouched ? mood.hoverEmoji : mood.idleEmoji}
           </span>
-          <span className="truncate text-[11px] font-extrabold text-slate-950">
+          <span className="truncate text-[11px] font-bold text-slate-950">
             {displayName}
           </span>
         </div>
@@ -544,11 +544,11 @@ export function MyCarMiniWidget({
       />
 
       {topDirtyParts.length > 0 ? (
-        <div className="mt-1 flex flex-wrap gap-1">
+        <div className="mini-parts mt-1 flex flex-wrap gap-1">
           {topDirtyParts.map((part) => (
             <span
               key={part.id}
-              className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-950"
+              className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-950"
             >
               {part.labelKo} {partDirt[part.id]}%
             </span>
@@ -577,14 +577,14 @@ export function MyCarMiniWidget({
           </button>
         </div>
       ) : (
-        <div className="mt-1 flex items-center justify-between gap-1">
-          <span className="text-[9px] font-semibold text-slate-500">
+        <div className="mini-actions flex items-center">
+          <span className="sr-only">
             뷰 전용 위젯
           </span>
           <button
             type="button"
             onClick={onEditMyCar}
-            className="inline-flex items-center gap-0.5 rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-extrabold text-sky-900"
+            className="inline-flex items-center gap-0.5 rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-900"
           >
             <Palette className="h-2.5 w-2.5" aria-hidden="true" />
             메인에서 수정

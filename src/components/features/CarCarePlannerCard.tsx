@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react';
 import { Droplets, Layers, ShieldCheck } from 'lucide-react';
-import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import {
   buildSafeStarterKit,
@@ -57,15 +56,14 @@ export function CarCarePlannerCard({
   );
 
   return (
-    <Card className="space-y-4 p-5 sm:p-6" data-testid="car-care-planner-card">
+    <Card id="care-planner" className="space-y-4 border-0 bg-slate-50 p-5 sm:p-6" data-testid="car-care-planner-card">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Badge variant="info">MY CAR SAFE CARE PLANNER</Badge>
-          <h3 className="mt-1.5 text-base font-extrabold text-slate-950">
+          <h3 className="text-lg font-bold text-slate-950">
             {vehicleLabel} · {materialNameKo} 맞춤 관리 도우미
           </h3>
           <p className="mt-0.5 text-xs text-slate-600">
-            선택한 재질에 위험한 성분을 제외한 첫 세차 준비물 조합과 현재 도장 발수 상태를 바로 점검하세요.
+            재질에 맞는 준비물을 고르고 도장면의 발수 상태를 점검하세요.
           </p>
         </div>
 
@@ -80,7 +78,7 @@ export function CarCarePlannerCard({
             aria-selected={activeMode === 'kit'}
             data-testid="planner-tab-kit"
             onClick={() => setActiveMode('kit')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
               activeMode === 'kit'
                 ? 'bg-white text-slate-950 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -95,7 +93,7 @@ export function CarCarePlannerCard({
             aria-selected={activeMode === 'coating'}
             data-testid="planner-tab-coating"
             onClick={() => setActiveMode('coating')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
               activeMode === 'coating'
                 ? 'bg-white text-slate-950 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -135,7 +133,7 @@ export function CarCarePlannerCard({
               ))}
             </div>
 
-            <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-extrabold text-sky-950">
+            <div className="rounded-xl border border-transparent bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-950">
               예상 준비 범위: {formatKrw(kitPlan.minTotalKrw)} ~{' '}
               {formatKrw(kitPlan.maxTotalKrw)}
             </div>
@@ -150,13 +148,13 @@ export function CarCarePlannerCard({
                 className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5"
               >
                 <div>
-                  <span className="text-[11px] font-extrabold text-sky-800">
+                  <span className="text-xs font-bold text-sky-800">
                     {item.roleLabel}
                   </span>
-                  <p className="mt-0.5 text-sm font-extrabold text-slate-950">
+                  <p className="mt-0.5 text-sm font-bold text-slate-950">
                     {item.product.nameKo}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-600">
+                  <p className="mt-0.5 text-xs text-slate-600">
                     {item.product.priceRangeKrw}
                   </p>
                 </div>
@@ -164,7 +162,7 @@ export function CarCarePlannerCard({
                   <button
                     type="button"
                     onClick={() => onSelectProduct(item.product.id)}
-                    className="mt-2.5 w-fit rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-800 hover:border-sky-400 hover:text-sky-900"
+                    className="mt-2.5 w-fit rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-800 hover:border-sky-400 hover:text-sky-900"
                   >
                     활용법 · 희석비 보기 →
                   </button>
@@ -177,7 +175,7 @@ export function CarCarePlannerCard({
         <div className="space-y-4" data-testid="coating-self-check-panel">
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
-              <p className="text-xs font-extrabold text-slate-800">
+              <p className="text-xs font-bold text-slate-800">
                 1. 비 온 뒤 물방울 상태
               </p>
               <div className="mt-2 flex flex-col gap-1.5">
@@ -206,7 +204,7 @@ export function CarCarePlannerCard({
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
-              <p className="text-xs font-extrabold text-slate-800">
+              <p className="text-xs font-bold text-slate-800">
                 2. 평소 주 주차 환경
               </p>
               <div className="mt-2 flex flex-col gap-1.5">
@@ -235,7 +233,7 @@ export function CarCarePlannerCard({
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
-              <p className="text-xs font-extrabold text-slate-800">
+              <p className="text-xs font-bold text-slate-800">
                 3. 평소 세차 빈도
               </p>
               <div className="mt-2 flex flex-col gap-1.5">
@@ -266,7 +264,7 @@ export function CarCarePlannerCard({
 
           <div
             data-testid="coating-self-check-result"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-transparent bg-emerald-50/70 p-4"
           >
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -274,7 +272,7 @@ export function CarCarePlannerCard({
                   className="h-4 w-4 text-emerald-700"
                   aria-hidden="true"
                 />
-                <span className="text-sm font-extrabold text-slate-950">
+                <span className="text-sm font-bold text-slate-950">
                   도장 보호력 {coatingCheck.healthScore}점 ·{' '}
                   {coatingCheck.statusLabel}
                 </span>
@@ -286,11 +284,11 @@ export function CarCarePlannerCard({
 
             <div className="rounded-xl border border-emerald-300 bg-white px-3.5 py-2.5 text-xs">
               <p className="font-bold text-slate-500">맞춤 추천 코팅제</p>
-              <p className="mt-0.5 font-extrabold text-emerald-900">
+              <p className="mt-0.5 font-bold text-emerald-900">
                 {coatingCheck.recommendedPreset.nameKo} (
                 {coatingCheck.recommendedPreset.durationDays}일)
               </p>
-              <p className="mt-0.5 text-[11px] font-semibold text-slate-600">
+              <p className="mt-0.5 text-xs font-semibold text-slate-600">
                 세차일지 등록 시 {coatingCheck.suggestedReminderDays}일 뒤(종료 D-14) 자동 알림
               </p>
             </div>
