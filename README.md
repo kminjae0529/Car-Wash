@@ -8,7 +8,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Zod](https://img.shields.io/badge/Zod_Validation-3E67B1?style=flat-square&logo=zod&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-124%2F124_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-135%2F135_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright_E2E-87%2F87_PASS-2EAD33?style=flat-square&logo=playwright&logoColor=white)
 
 ---
@@ -20,7 +20,7 @@
 | **프로젝트명** | 카워시 가이드 (Car Wash Guide) |
 | **플랫폼** | Next.js 16 풀스택 웹 · macOS 상단바 동반 앱 · 모바일 PWA |
 | **등록 데이터** | 12개 제조사 · 246개 차종 (100% 실사 PNG) · 세차용품 34종 · 8대 재질 |
-| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 124/124 · `E2E` 87/87 |
+| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 135/135 · `E2E` 87/87 |
 | **테스트 리포트** | [`WORK_REPORT.md`](WORK_REPORT.md) |
 
 ### 🎬 라이브 데모 (전체 기능 풀 워크스루 · 화면당 3.5~4초)
@@ -123,8 +123,9 @@
 
 ![뷰 전용 위젯 및 잠금화면 미리보기](docs/media/06-view-only-widgets.png)
 
-### 7) 도장·코팅 컨디션 리포트 (기후·미세먼지) & 코팅 D-14 세차 일지
+### 7) 도장·코팅 컨디션 리포트 (기후·미세먼지) · 기상 기반 운전 유의 알람 & 코팅 D-14 세차 일지
 - Open-Meteo 3일 기상 예보 + **대기질(PM10/PM2.5) API** 병렬 연동으로 **맑음 유지 예상 일수**, **코팅 경화·강풍·습도 작업 환경**, **미세먼지 부착 위험**과 3단계 체크리스트를 제공합니다.
+- **사용자 위치(GPS + `/api/my-location` 네트워크 폴백) 기반 실시간 운전 유의 안내 알람**: **결빙/블랙아이스 · 눈/폭설 · 폭우/수막현상 · 짙은 안개 · 강풍/횡풍 · 황사/초미세먼지 · 폭염** 7대 기상 위험을 자동 감지해 홈 카드 및 브라우저/PWA 알림(`public/sw.js`)으로 안내합니다.
 - **코팅 제품 10종 프리셋(30~365일)+직접 입력**으로 코팅 만료일을 추적하며, 다음 세차일은 **사용자 직접 지정 우선 / 기본 코팅 종료일 기준 D-14 / 재코팅 시 새 세차일 기준 연장 / 코팅 미시공 시 이전 세차 기준 유지** 규칙으로 자동 계산됩니다. 작성 완료 시 확인 알림창과 자동 스크롤을 지원합니다.
 
 ![도장 컨디션 리포트 및 코팅 D-14 세차일지](docs/media/09-weather-and-coating-log.png)
@@ -146,9 +147,7 @@
 
 ## 🗺 5. 추후 개발 예정 (Future Roadmap)
 
-- **🔔 지역 날씨 기반 운전 유의점 사전 알림 (Push / 잠금화면 알람)**
-  - 사용자 지역의 실시간 기상 예보(**폭우 · 결빙/블랙아이스 · 짙은 안개 · 강풍 · 황사/초미세먼지 · 폭설**)를 분석해 출근·운행 전 운전 유의점과 차량 관리 팁을 미리 알람으로 띄워주는 기능 개발 예정
-  - 예: *“오전 7시 -3°C · 교량 블랙아이스 주의 — 감속 운행 및 타이어 공기압 점검 권장”*
+- **🖼️ 단면 차량 깨짐/누끼 불량 이미지 고품질 교체** ([`docs/VEHICLE_IMAGE_AUDIT.md`](docs/VEHICLE_IMAGE_AUDIT.md)): 전수 검사로 분류된 119종 누끼 경계 불량 의심 차종(외제차 및 일부 국산차)의 고해상도 교체 및 단면/360° 구분 고도화
 - **☁️ 서버리스 DB 멀티 디바이스 동기화**: 로그인 기반 내 차고·세차 일지·코팅 주기 클라우드 동기화
 - **🎥 360° 동영상 → 자동 전경 분리 18프레임 VR 변환**: 업로드 영상에서 차량만 자동 누끼 처리해 18프레임 턴테이블 생성
 
@@ -159,7 +158,7 @@
 - **Full-Stack**: Next.js 16 (App Router, Turbopack) · React 19 · TypeScript (`strict`) · Tailwind CSS v4 · Zod
 - **Graphics & Widget**: HTML5 Canvas 2D · macOS Swift (`NSStatusBar` + `NSTrackingArea`) · PWA Service Worker (`public/sw.js`)
 - **Open APIs**: Open-Meteo (기상·대기질) · NHTSA vPIC · OpenStreetMap Overpass & Nominatim · OSRM (도로 경로) · (선택) Kakao Local
-- **Verification**: Vitest (**124/124 PASS**) · Playwright E2E (**87/87 PASS**)
+- **Verification**: Vitest (**135/135 PASS**) · Playwright E2E (**87/87 PASS**)
 
 ```bash
 # 의존성 설치 및 로컬 실행
@@ -169,7 +168,7 @@ npm run dev         # http://localhost:3000
 # 5-Gate 하네스 전체 검증
 npm run typecheck   # tsc --noEmit (0 errors)
 npm run lint        # eslint src tests --max-warnings=0 (0 warnings)
-npm run test:run    # vitest run (124/124 PASS)
+npm run test:run    # vitest run (135/135 PASS)
 npm run build       # next build
 npm run test:e2e    # playwright test (87/87 PASS)
 ```

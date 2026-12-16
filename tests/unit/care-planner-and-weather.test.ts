@@ -74,4 +74,41 @@ describe('care-planner & paint weather environment', () => {
     expect(dustyScore.verdict).toBe('moderate');
     expect(dustyScore.verdictLabel).toContain('미세먼지');
   });
+
+  it('generates structured driving safety advisories for ice, snow, fog, rain, wind, and heat', () => {
+    const winterDays: DailyWeatherSummary[] = [
+      { dateLabel: '오늘', weatherCode: 73, conditionKo: '눈', rainProb: 80, tempMax: 1, tempMin: -4 },
+      { dateLabel: '내일', weatherCode: 45, conditionKo: '안개/흐림', rainProb: 20, tempMax: 3, tempMin: -2 },
+      { dateLabel: '모레', weatherCode: 0, conditionKo: '맑음', rainProb: 10, tempMax: 5, tempMin: 0 },
+    ];
+
+    const winterEnv = evaluatePaintWorkEnvironment({
+      currentTemp: -1,
+      currentWeatherCode: 73,
+      humidity: 70,
+      windKmh: 34,
+      pm10: 25,
+      pm25: 12,
+      days: winterDays,
+    });
+    expect(winterEnv.drivingAlerts).toEqual(
+      expect.arrayContaining(['black_ice', 'heavy_snow', 'heavy_rain', 'strong_wind']),
+    );
+    expect(winterEnv.drivingAdvisories.some((a) => a.tag === 'black_ice' && a.severity === 'danger')).toBe(true);
+    expect(winterEnv.drivingAdvisories.some((a) => a.tag === 'heavy_snow' && a.severity === 'danger')).toBe(true);
+
+    const fogHeatEnv = evaluatePaintWorkEnvironment({
+      currentTemp: 35,
+      currentWeatherCode: 45,
+      humidity: 60,
+      windKmh: 10,
+      pm10: 20,
+      pm25: 10,
+      days: [{ dateLabel: '오늘', weatherCode: 45, conditionKo: '안개/흐림', rainProb: 10, tempMax: 35, tempMin: 24 }],
+    });
+    expect(fogHeatEnv.drivingAlerts).toEqual(
+      expect.arrayContaining(['dense_fog', 'heat_wave']),
+    );
+    expect(fogHeatEnv.drivingAdvisories).toHaveLength(2);
+  });
 });

@@ -8,7 +8,17 @@ export type DrivingAlertTag =
   | 'black_ice'
   | 'heavy_rain'
   | 'strong_wind'
-  | 'high_dust';
+  | 'high_dust'
+  | 'dense_fog'
+  | 'heavy_snow'
+  | 'heat_wave';
+
+export interface DrivingAdvisoryItem {
+  tag: DrivingAlertTag;
+  severity: 'danger' | 'warning';
+  title: string;
+  tip: string;
+}
 
 export interface DailyWeatherSummary {
   dateLabel: string;
@@ -25,6 +35,7 @@ export interface WashWeatherIndexResult {
   verdictLabel: string;
   headline: string;
   currentTemp: number;
+  currentWeatherCode: number;
   humidity: number;
   windKmh: number;
   pm10: number | null;
@@ -35,6 +46,7 @@ export interface WashWeatherIndexResult {
   coatingWorkLabel: string;
   cleanStreakDays: number;
   drivingAlerts: DrivingAlertTag[];
+  drivingAdvisories: DrivingAdvisoryItem[];
   days: DailyWeatherSummary[];
   source: 'open_meteo_live' | 'fallback';
 }
@@ -61,8 +73,58 @@ export interface WashWeatherScoreOptions {
   pm25?: number | null;
 }
 
+const DRIVING_ADVISORY_MAP: Readonly<
+  Record<DrivingAlertTag, Omit<DrivingAdvisoryItem, 'tag'>>
+> = {
+  black_ice: {
+    severity: 'danger',
+    title: '영하권 결빙 · 블랙아이스 주의',
+    tip: '교량·터널 입구·그늘진 도로에서 감속 운행하고 급제동·급조향을 피하세요.',
+  },
+  heavy_snow: {
+    severity: 'danger',
+    title: '눈 · 폭설 미끄럼 주의',
+    tip: '안전거리를 평소의 2배 이상 확보하고 윈터타이어·스노우체인 상태를 점검하세요.',
+  },
+  heavy_rain: {
+    severity: 'danger',
+    title: '강수 · 수막현상 주의',
+    tip: '전조등을 점등하고 20% 이상 감속 운행하며 와이퍼·유리 발수 상태를 확인하세요.',
+  },
+  dense_fog: {
+    severity: 'warning',
+    title: '짙은 안개 · 저시정 주의',
+    tip: '안개등·하향등을 켜고 앞차와의 안전거리를 넉넉히 유지하세요.',
+  },
+  strong_wind: {
+    severity: 'warning',
+    title: '강풍 · 횡풍 주의',
+    tip: '교량·고속도로 주행 시 핸들을 두 손으로 잡고 대형차 추월 시 주의하세요.',
+  },
+  high_dust: {
+    severity: 'warning',
+    title: '황사 · 초미세먼지 나쁨',
+    tip: '차량 공조기를 내기순환 모드로 전환하고 시야 확보용 워셔액을 점검하세요.',
+  },
+  heat_wave: {
+    severity: 'warning',
+    title: '폭염 · 고온 운행 주의',
+    tip: '타이어 공기압과 냉각수를 점검하고 주정차 시 차량 내 인화성 물품을 비우세요.',
+  },
+};
+
+export function buildDrivingAdvisories(
+  tags: readonly DrivingAlertTag[],
+): DrivingAdvisoryItem[] {
+  return tags.map((tag) => ({
+    tag,
+    ...DRIVING_ADVISORY_MAP[tag],
+  }));
+}
+
 export function evaluatePaintWorkEnvironment(input: {
   currentTemp: number;
+  currentWeatherCode?: number;
   humidity: number;
   windKmh: number;
   pm10: number | null;
@@ -76,6 +138,7 @@ export function evaluatePaintWorkEnvironment(input: {
   | 'coatingWorkLabel'
   | 'cleanStreakDays'
   | 'drivingAlerts'
+  | 'drivingAdvisories'
 > {
   const pm10Val = input.pm10 ?? 25;
   const pm25Val = input.pm25 ?? 12;
@@ -115,11 +178,26 @@ export function evaluatePaintWorkEnvironment(input: {
     }
   }
 
+  const wmoCode = input.currentWeatherCode ?? input.days[0]?.weatherCode ?? 0;
+  const todayMinTemp = input.days[0]?.tempMin ?? input.currentTemp;
   const drivingAlerts: DrivingAlertTag[] = [];
-  if (input.currentTemp <= 0) drivingAlerts.push('black_ice');
-  if ((input.days[0]?.rainProb ?? 0) >= 65) drivingAlerts.push('heavy_rain');
+
+  if (input.currentTemp <= 0 || todayMinTemp <= -2) drivingAlerts.push('black_ice');
+  if ((wmoCode >= 71 && wmoCode <= 77) || (wmoCode >= 85 && wmoCode <= 86)) {
+    drivingAlerts.push('heavy_snow');
+  }
+  if (
+    (input.days[0]?.rainProb ?? 0) >= 65 ||
+    (wmoCode >= 61 && wmoCode <= 67) ||
+    (wmoCode >= 80 && wmoCode <= 82) ||
+    wmoCode >= 95
+  ) {
+    drivingAlerts.push('heavy_rain');
+  }
+  if (wmoCode >= 45 && wmoCode <= 48) drivingAlerts.push('dense_fog');
   if (input.windKmh >= 30) drivingAlerts.push('strong_wind');
   if (dustLevel === 'high') drivingAlerts.push('high_dust');
+  if (input.currentTemp >= 33) drivingAlerts.push('heat_wave');
 
   return {
     dustLevel,
@@ -128,6 +206,7 @@ export function evaluatePaintWorkEnvironment(input: {
     coatingWorkLabel,
     cleanStreakDays,
     drivingAlerts,
+    drivingAdvisories: buildDrivingAdvisories(drivingAlerts),
   };
 }
 
@@ -282,6 +361,7 @@ export async function getWashWeatherIndex(
     }
 
     const currentTemp = Math.round(data.current?.temperature_2m ?? 18);
+    const currentWeatherCode = Math.round(data.current?.weather_code ?? 1);
     const humidity = Math.round(data.current?.relative_humidity_2m ?? 48);
     const windKmh = Math.round(data.current?.wind_speed_10m ?? 9);
 
@@ -311,6 +391,7 @@ export async function getWashWeatherIndex(
     });
     const env = evaluatePaintWorkEnvironment({
       currentTemp,
+      currentWeatherCode,
       humidity,
       windKmh,
       pm10,
@@ -321,6 +402,7 @@ export async function getWashWeatherIndex(
       ...summary,
       ...env,
       currentTemp,
+      currentWeatherCode,
       humidity,
       windKmh,
       pm10,
@@ -342,6 +424,7 @@ export async function getWashWeatherIndex(
     });
     const env = evaluatePaintWorkEnvironment({
       currentTemp: 14,
+      currentWeatherCode: 1,
       humidity: 45,
       windKmh: 8,
       pm10: 24,
@@ -352,6 +435,7 @@ export async function getWashWeatherIndex(
       ...summary,
       ...env,
       currentTemp: 14,
+      currentWeatherCode: 1,
       humidity: 45,
       windKmh: 8,
       pm10: 24,
