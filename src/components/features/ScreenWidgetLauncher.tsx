@@ -391,7 +391,7 @@ Script.complete();`;
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-white shadow-sm">
+      <div className="widget-settings">
         {/* Interactive Reactive Mood Car Pill (hover/touch triggers smiling emoji & blooming flowers!) */}
         <div
           onMouseEnter={() => setIsWidgetHovered(true)}
@@ -403,7 +403,7 @@ Script.complete();`;
           <div className="relative shrink-0">
             <div
               ref={pillPreviewRef}
-              className="pointer-events-none relative h-8 w-16 overflow-hidden rounded-full border border-white/20 bg-gradient-to-b from-slate-100 to-slate-200 transition-transform duration-200"
+              className="pointer-events-none relative h-9 w-[72px] overflow-hidden rounded-xl bg-slate-100 transition-transform duration-200"
               style={{
                 transform: isWidgetHovered ? 'scale(1.06)' : 'scale(1)',
               }}
@@ -467,13 +467,13 @@ Script.complete();`;
                   placeholder="내 차 애칭 입력"
                   aria-label="차량 커스텀 이름 입력"
                   data-testid="custom-car-name-input"
-                  className="w-full min-w-[120px] max-w-[180px] rounded-lg border border-sky-400 bg-slate-900 px-2 py-1 text-xs font-bold text-white outline-none sm:w-36"
+                  className="w-full min-w-[120px] max-w-[180px] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-900 outline-none focus:border-sky-500 sm:w-40"
                 />
                 <button
                   type="button"
                   onClick={handleSaveCustomName}
                   data-testid="save-custom-car-name-btn"
-                  className="rounded-lg bg-sky-500 px-2 py-0.5 text-[11px] font-extrabold text-slate-950 hover:bg-sky-400"
+                  className="rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-700"
                 >
                   변경
                 </button>
@@ -481,7 +481,7 @@ Script.complete();`;
                   type="button"
                   onClick={handleResetCustomName}
                   data-testid="reset-custom-car-name-btn"
-                  className="inline-flex items-center gap-0.5 rounded-lg border border-slate-600 bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-slate-200 hover:bg-slate-700"
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
                 >
                   <RotateCcw className="h-2.5 w-2.5" aria-hidden="true" />
                   초기화
@@ -500,12 +500,12 @@ Script.complete();`;
                 </span>
                 <span
                   data-testid="widget-display-car-name"
-                  className="truncate text-xs font-extrabold text-slate-100"
+                  className="truncate text-[15px] font-semibold text-slate-950"
                 >
                   {displayName}
                 </span>
                 {customName ? (
-                  <span className="text-[10px] font-semibold text-slate-400">
+                  <span className="text-xs text-slate-500">
                     ({vehicle.modelNameKo})
                   </span>
                 ) : null}
@@ -514,23 +514,23 @@ Script.complete();`;
                   onClick={handleOpenNameEditor}
                   data-testid="edit-custom-car-name-btn"
                   title="차량 이름(애칭) 변경 또는 초기화"
-                  className="inline-flex items-center gap-0.5 rounded-md border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 transition hover:border-sky-400 hover:text-white"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
                 >
                   <Pencil className="h-2.5 w-2.5" aria-hidden="true" />
                   이름 변경
                 </button>
                 <span
                   data-testid="screen-widget-dirt-badge"
-                  className={`font-mono text-[10px] font-bold tabular-nums ${mood.badgeTextClass}`}
+                  className={`text-xs font-semibold tabular-nums ${mood.badgeTextClass.replace('-300', '-700')}`}
                 >
                   {statusText}
                 </span>
               </div>
             )}
-            <p className="mt-0.5 truncate text-[11px] text-slate-400">
+            <p className="mt-0.5 truncate text-xs text-slate-500">
               {isWidgetHovered
                 ? `${mood.hoverEmoji} ${mood.hoverCaption}`
-                : '위젯에 마우스를 올리면 반응형 이모티콘이 나타납니다 · 상태 수정은 메인에서 진행'}
+                : '차량에 별명을 붙여보세요.'}
             </p>
           </div>
         </div>
@@ -540,30 +540,30 @@ Script.complete();`;
             type="button"
             onClick={() => setIsVideoModalOpen(true)}
             data-testid="open-video-360-capture-btn"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-400/15 px-3 py-1.5 text-xs font-extrabold text-amber-200 transition hover:bg-amber-400/25"
+            className="tool-line"
           >
-            <Video className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-            360° 동영상 촬영·진단
+            <Video className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            360° 영상 촬영 및 진단
           </button>
 
           <button
             type="button"
             onClick={() => void handleOpenScreenWidget()}
             data-testid="popout-screen-widget-btn"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-extrabold text-slate-950 transition hover:bg-sky-400"
+            className="tool-line"
           >
-            <MonitorUp className="h-3.5 w-3.5" aria-hidden="true" />
-            화면 위젯으로 빼기
+            <MonitorUp className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            화면 위젯 열기
           </button>
 
           <button
             type="button"
             onClick={() => setIsModalOpen(true)}
             data-testid="mobile-lockscreen-widget-btn"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-100 transition hover:border-slate-500 hover:bg-slate-800"
+            className="tool-line"
           >
-            <Smartphone className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-            맥북 상단바 · 휴대폰 잠금화면 위젯
+            <Smartphone className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            상단바 · 잠금화면 위젯
           </button>
         </div>
       </div>
@@ -579,10 +579,10 @@ Script.complete();`;
           <div className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-extrabold tracking-wider text-sky-700 uppercase">
-                  DESKTOP MENU BAR &amp; MOBILE LOCK SCREEN WIDGET
+                <p className="text-sm font-semibold text-sky-700">
+                  위젯 설정
                 </p>
-                <h3 className="mt-1 text-base font-extrabold text-slate-950 sm:text-lg">
+                <h3 className="mt-1 text-base font-bold text-slate-950 sm:text-lg">
                   맥북 상단바(날짜·시간 옆) &amp; 휴대폰 잠금화면 위젯
                 </h3>
               </div>
@@ -641,7 +641,7 @@ Script.complete();`;
                     <p className="text-[10px] font-medium text-slate-300">
                       12월 7일 월요일
                     </p>
-                    <p className="font-sans text-3xl font-extrabold tracking-tight text-white">
+                    <p className="font-sans text-3xl font-bold tracking-tight text-white">
                       09:41
                     </p>
 
@@ -656,7 +656,7 @@ Script.complete();`;
                         }}
                       />
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-extrabold text-white">
+                        <p className="truncate text-xs font-bold text-white">
                           {vehicle.brand} {vehicle.modelNameKo}
                         </p>
                         <p className="truncate text-[11px] font-bold text-emerald-300">
@@ -671,7 +671,7 @@ Script.complete();`;
                   <button
                     type="button"
                     onClick={() => void handleEnableMobileLockScreen()}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-extrabold text-slate-950 transition hover:bg-emerald-400"
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
                   >
                     <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
                     {lockScreenEnabled
@@ -703,7 +703,7 @@ Script.complete();`;
             {lockScreenFeedback ? (
               <p
                 role="status"
-                className="mt-3 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-950"
+                className="mt-3 rounded-xl border border-transparent bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-950"
               >
                 {lockScreenFeedback}
               </p>

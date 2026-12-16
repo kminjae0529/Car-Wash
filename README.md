@@ -8,8 +8,8 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Zod](https://img.shields.io/badge/Zod_Validation-3E67B1?style=flat-square&logo=zod&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-124%2F124_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
-![Playwright](https://img.shields.io/badge/Playwright_E2E-87%2F87_PASS-2EAD33?style=flat-square&logo=playwright&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-123%2F123_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright_E2E-90%2F90_PASS-2EAD33?style=flat-square&logo=playwright&logoColor=white)
 
 ---
 
@@ -20,10 +20,23 @@
 | **프로젝트명** | 카워시 가이드 (Car Wash Guide) |
 | **플랫폼** | Next.js 16 풀스택 웹 · macOS 상단바 동반 앱 · 모바일 PWA |
 | **등록 데이터** | 12개 제조사 · 246개 차종 (100% 실사 PNG) · 세차용품 34종 · 8대 재질 |
-| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 124/124 · `E2E` 87/87 |
-| **테스트 리포트** | [`WORK_REPORT.md`](WORK_REPORT.md) |
+| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 123/123 · `E2E` 90/90 |
 
-### 🎬 라이브 데모 (전체 기능 풀 워크스루 · 화면당 3.5~4초)
+### 화면별 사용 방법
+
+| 메뉴 | 주요 조작 |
+| :--- | :--- |
+| 내 차 | 차량을 드래그하거나 각도를 선택합니다. 차량 또는 **내 차 상태 수정**을 누르면 색상과 오염도를 편집할 수 있습니다. |
+| 내 차 관리 | **360° 영상 촬영 및 진단**, 화면 위젯, 잠금화면 위젯, 차량·연식·재질 변경을 모았습니다. |
+| 세차용품 | 재질을 고른 뒤 **제품 추천**, **활용법**, **맞춤 관리**로 바로 이동합니다. 재질별 금지 성분과 주의사항은 펼쳐서 확인합니다. |
+| 인기 순위 | 카테고리별 사용 비율, 리뷰 수와 평점을 비교하고 오너 평가에 연결된 출처를 열 수 있습니다. |
+| 주변 세차장 | 현재 위치 또는 저장 위치를 기준으로 세차장을 찾습니다. 모바일에서도 지도 가장자리의 이름표를 읽을 수 있습니다. |
+
+390px 및 1440px에서 첫 화면의 차량과 회전 슬라이더를 검사하고, 초기 로딩 중 차량 선택과 인기 순위 필터의 준비 상태 및 키보드 포커스 유지를 확인합니다.
+
+### 기존 버전 기능 영상
+
+> 아래 영상과 일부 기능별 캡처는 개편 전 화면입니다. 새 홈 화면은 [내 차](#garage-preview)에서 확인하세요.
 
 > 360° VR · OEM 도장 리컬러링 · 360° 동영상 품질 분석 · 뷰 전용 위젯 · 도장 컨디션 날씨 리포트 · 코팅 D-14 세차일지 · 내 차 관리 도우미 & 희석비 · OpenStreetMap & OSRM 실제 도로 세차장 지도까지 전 기능을 화면당 **3.5~4초 간격**으로 천천히 볼 수 있도록 촬영했습니다.
 
@@ -91,8 +104,11 @@
 
 ## ✨ 4. 주요 기능 & 화면 미리보기
 
-### 1) 홈 · 아이오닉 5 360° VR & 뷰 전용 위젯 바
-- 메인 진입 시 선택한 차량의 360° 어라운드 뷰와 차량 별명(변경/초기화), 호버·터치 반응형 이모티콘·꽃 이펙트(`😊→🥰 + 🌸🌼✨🌷`)를 한 화면에서 확인합니다.
+<a id="garage-preview"></a>
+
+### 1) 내 차 · 360° 보기와 상태 관리
+- 차량이 먼저 보이도록 모델명과 연식, 청결도, 보기 설정을 한곳에 배치했습니다. 아래에서 부위별 오염도와 위젯을 관리하고 날씨와 세차 기록을 확인합니다.
+- 360° 프레임이 있는 차종은 첫 화면에서 회전 슬라이더를 사용할 수 있습니다. 단일 사진 기반 차종은 기존 스튜디오 3D 보기를 사용합니다.
 
 ![홈 360 히어로](docs/media/01-home-360-hero.png)
 
@@ -131,6 +147,7 @@
 
 ### 8) 내 차 맞춤 관리 도우미 (첫 세차 준비물 조합기 · 발수 셀프 체크 · 희석비 계산기)
 - 8대 재질(유광·무광·PPF·가죽·알칸타라·크롬·유리·휠/타이어)별 안전/금지 판정과 함께 **가볍게/표준/풀 케어 3단계 안전 준비물 조합기** 및 **3문항 발수·코팅 셀프 체크**를 제공합니다.
+- 상품 사진 34개는 `public/products`에서 제공하며, 각 상품의 `imageUrl`이 로컬 경로를 가리킵니다.
 - 세차용품 34종 상세 활용법, **도구별 용량 프리셋(폼랜스·압축분무기·버킷) + 뚜껑(10mL) 환산** 희석비 계산기, 차종별 인기 순위를 지원합니다.
 
 ![내 차 맞춤 관리 도우미 및 희석비 계산기](docs/media/10-care-planner-and-dilution.png)
@@ -157,9 +174,10 @@
 ## 🛠 6. 기술 스택 & 로컬 실행 방법
 
 - **Full-Stack**: Next.js 16 (App Router, Turbopack) · React 19 · TypeScript (`strict`) · Tailwind CSS v4 · Zod
+- **Design System**: Pretendard 가변 폰트(로컬 번들) · 흰색과 짙은 회색 중심의 화면 · 주황색 선택 표시 (`src/app/globals.css`, `src/app/garage.css`)
 - **Graphics & Widget**: HTML5 Canvas 2D · macOS Swift (`NSStatusBar` + `NSTrackingArea`) · PWA Service Worker (`public/sw.js`)
 - **Open APIs**: Open-Meteo (기상·대기질) · NHTSA vPIC · OpenStreetMap Overpass & Nominatim · OSRM (도로 경로) · (선택) Kakao Local
-- **Verification**: Vitest (**124/124 PASS**) · Playwright E2E (**87/87 PASS**)
+- **Verification**: Vitest (**123/123 PASS**) · Playwright E2E (**90/90 PASS**)
 
 ```bash
 # 의존성 설치 및 로컬 실행
@@ -169,9 +187,9 @@ npm run dev         # http://localhost:3000
 # 5-Gate 하네스 전체 검증
 npm run typecheck   # tsc --noEmit (0 errors)
 npm run lint        # eslint src tests --max-warnings=0 (0 warnings)
-npm run test:run    # vitest run (124/124 PASS)
+npm run test:run    # vitest run (123/123 PASS)
 npm run build       # next build
-npm run test:e2e    # playwright test (87/87 PASS)
+npm run test:e2e    # playwright test (90/90 PASS)
 ```
 
 ### 🚀 Railway 배포 (Node.js 26.15.0 보안 패치 LTS)

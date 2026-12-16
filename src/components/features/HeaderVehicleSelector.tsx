@@ -73,25 +73,25 @@ export function HeaderVehicleSelector({
         aria-expanded={isOpen}
         aria-label="내 차량 변경 열기"
         data-testid="header-vehicle-trigger"
-        className="inline-flex max-w-full items-center gap-2 rounded-2xl border border-sky-200 bg-sky-50/90 px-2.5 py-1.5 text-left shadow-2xs transition hover:border-sky-400 hover:bg-sky-100/80 sm:px-3"
+        className="switch-car"
       >
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-sky-700 text-white">
+        <span className="inline-flex items-center justify-center">
           <CarFront className="h-4 w-4" aria-hidden="true" />
         </span>
         <span className="min-w-0 leading-tight">
-          <span className="block text-[10px] font-bold text-sky-800">
-            내 차량 선택 (12사 · {vehicles.length}종)
+          <span className="sr-only">
+            내 차량
           </span>
-          <span className="block max-w-[135px] truncate text-xs font-extrabold text-slate-950 sm:max-w-[200px]">
+          <span className="block max-w-[135px] truncate text-sm font-semibold text-slate-950 sm:max-w-[200px]">
             {customName
               ? `${customName} (${selectedVehicle.modelNameKo})`
               : `${selectedVehicle.brand} ${selectedVehicle.modelNameKo}`}
           </span>
         </span>
         {isOpen ? (
-          <ChevronUp className="h-4 w-4 shrink-0 text-sky-800" aria-hidden="true" />
+          <ChevronUp className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
         ) : (
-          <ChevronDown className="h-4 w-4 shrink-0 text-sky-800" aria-hidden="true" />
+          <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
         )}
       </button>
 
@@ -111,11 +111,11 @@ export function HeaderVehicleSelector({
               >
                 <div className="sticky top-0 z-10 mb-2 flex items-center justify-between gap-2 rounded-2xl bg-white/95 px-2 py-1.5 backdrop-blur-xs">
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-extrabold text-slate-950">
+                    <p className="truncate text-xs font-bold text-slate-950">
                       메인 차량 변경 (현재: {selectedVehicle.brand}{' '}
                       {selectedVehicle.modelNameKo})
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-xs text-slate-500">
                       제조사·차종·연식을 선택하면 즉시 반영됩니다.
                     </p>
                   </div>

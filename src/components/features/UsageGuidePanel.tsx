@@ -61,9 +61,8 @@ export function UsageGuidePanel({
     >
       <SectionHeading
         id="heading-usage-guide"
-        eyebrow="R2 · USAGE GUIDE"
-        title="세차용품 활용법 가이드"
-        description="기본 사용 순서·주의사항 요약과 희석 비율·도구 조합·단계별 상세 가이드를 확인하세요."
+        title="제품 활용법"
+        description="사용 순서와 주의사항, 희석 비율을 확인하세요."
       />
 
       {!product ? (
@@ -85,7 +84,7 @@ export function UsageGuidePanel({
               <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge variant="info">{product.categoryLabelKo}</Badge>
-                  <Badge variant="neutral">pH {product.phLevel}</Badge>
+                  <Badge variant="neutral">{product.phLevel}</Badge>
                   <Badge variant="accent">
                     세차 순서 #{product.usageSummary.sequenceOrder}
                   </Badge>
@@ -100,7 +99,7 @@ export function UsageGuidePanel({
                   <p className="text-xs font-bold text-slate-600">
                     {product.brand}
                   </p>
-                  <h3 className="mt-0.5 break-words text-lg font-extrabold text-slate-950">
+                  <h3 className="mt-0.5 break-words text-lg font-bold text-slate-950">
                     {product.nameKo}
                   </h3>
                   <p className="break-words text-xs font-medium text-slate-600">
@@ -111,7 +110,7 @@ export function UsageGuidePanel({
             </div>
 
             {product.paintMatchReason ? (
-              <p className="rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-2 text-xs leading-relaxed text-sky-950 break-words">
+              <p className="rounded-xl border border-transparent bg-sky-50/70 px-3 py-2 text-xs leading-relaxed text-sky-950 break-words">
                 <span className="font-bold">도장면 포인트: </span>
                 {product.paintMatchReason}
               </p>
@@ -204,7 +203,7 @@ export function UsageGuidePanel({
                   </ol>
                 </div>
 
-                <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-3.5">
+                <div className="rounded-xl border border-transparent bg-amber-50/80 p-3.5">
                   <div className="flex items-center gap-2 text-amber-950">
                     <AlertTriangle
                       className="h-4 w-4 shrink-0"

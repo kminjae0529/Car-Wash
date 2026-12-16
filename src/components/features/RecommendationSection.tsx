@@ -137,75 +137,73 @@ function ProductRecommendationCard({
     <Card
       as="article"
       highlighted={isActive}
-      className="flex flex-col justify-between gap-3"
+      className="product-card flex flex-col justify-between gap-3"
     >
       <div className="space-y-3">
         <ProductImage
           src={product.imageUrl}
           alt={`${product.brand} ${product.nameKo} 제품 사진`}
           category={product.category}
-          className="h-40 w-full"
+          className="h-52 w-full"
           sizes="(max-width: 768px) 100vw, 320px"
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant={item.suitability === 'recommended' ? 'success' : 'info'}>
-              {item.suitability === 'recommended' ? '재질 권장' : '안전 사용'}
-            </Badge>
-            {item.isPrimaryForMaterial ? (
-              <Badge variant="accent">핵심 세정</Badge>
-            ) : null}
-            {matchedPaintTone ? (
-              <Badge variant="success">도장 맞춤 · {toneLabel}</Badge>
-            ) : null}
-            <Badge variant="neutral">pH {product.phLevel}</Badge>
-            {item.segmentMatched ? (
-              <Badge variant="neutral">차종 일치</Badge>
-            ) : null}
-          </div>
-          <span className="text-xs font-semibold text-slate-600">
-            {product.priceRangeKrw}
-          </span>
-        </div>
-
         <div className="min-w-0">
-          <p className="text-xs font-bold text-slate-600">{product.brand}</p>
-          <h4 className="mt-0.5 break-words text-base font-extrabold text-slate-950">
+          <p className="text-xs font-medium text-slate-500">{product.brand}</p>
+          <h4 className="mt-0.5 break-words text-[17px] font-bold text-slate-950">
             {product.nameKo}
           </h4>
-          <p className="break-words text-xs font-medium text-slate-600">
-            {product.name}
+          <p className="break-words text-xs text-slate-500">{product.name}</p>
+          <p className="mt-2 text-sm font-semibold text-slate-900">
+            {product.priceRangeKrw}
           </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge variant={item.suitability === 'recommended' ? 'success' : 'info'}>
+            {item.suitability === 'recommended' ? '재질 권장' : '안전 사용'}
+          </Badge>
+          {item.isPrimaryForMaterial ? (
+            <Badge variant="accent">핵심 세정</Badge>
+          ) : null}
+          {matchedPaintTone ? (
+            <Badge variant="success">도장 맞춤 · {toneLabel}</Badge>
+          ) : null}
+          <Badge variant="neutral">{product.phLevel}</Badge>
+          {item.segmentMatched ? (
+            <Badge variant="neutral">차종 일치</Badge>
+          ) : null}
         </div>
 
         {product.paintMatchReason ? (
           <p
             className={cn(
-              'rounded-xl border px-3 py-2 text-xs leading-relaxed break-words',
+              'rounded-lg px-3 py-2 text-[13px] leading-relaxed break-words',
               matchedPaintTone
-                ? 'border-emerald-200 bg-emerald-50/75 text-emerald-950'
-                : 'border-sky-200 bg-sky-50/60 text-sky-950',
+                ? 'bg-emerald-50 text-emerald-950'
+                : 'bg-slate-50 text-slate-700',
             )}
           >
-            <span className="font-bold">도장면 포인트: </span>
             {product.paintMatchReason}
           </p>
         ) : null}
 
-        <p className="rounded-xl border border-slate-200 bg-slate-50/90 px-3 py-2 text-xs leading-relaxed text-slate-800 break-words">
+        <p className="text-[13px] leading-relaxed text-slate-600 break-words">
           {item.compatibilityNote}
         </p>
 
-        <ul className="flex flex-wrap gap-1.5">
-          {product.keyFeatures.slice(0, 3).map((feature, index) => (
-            <li key={`${product.id}-kf-${index}`}>
-              <Badge variant="neutral">{feature}</Badge>
-            </li>
-          ))}
-        </ul>
+        <details className="product-info">
+          <summary>제품 주요 특징</summary>
+          <ul className="flex flex-wrap gap-1.5">
+            {product.keyFeatures.slice(0, 3).map((feature, index) => (
+              <li key={`${product.id}-kf-${index}`}>
+                <Badge variant="neutral">{feature}</Badge>
+              </li>
+            ))}
+          </ul>
 
-        <ResearchSourceList sources={product.sources} compact />
+        </details>
+        <ResearchSourceList sources={product.sources} heading="출처" inline />
       </div>
 
       <footer className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
@@ -214,10 +212,10 @@ function ProductRecommendationCard({
           onClick={() => onSelectProduct(product.id)}
           aria-pressed={isActive}
           className={cn(
-            'inline-flex min-h-11 items-center gap-1.5 rounded-xl border-2 px-3.5 py-2 text-xs font-bold transition-colors',
+            'inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold transition-colors',
             isActive
-              ? 'border-sky-800 bg-sky-800 text-white'
-              : 'border-sky-700 bg-white text-sky-900 hover:bg-sky-50',
+              ? 'bg-sky-600 text-white'
+              : 'bg-slate-900 text-white hover:bg-slate-700',
           )}
         >
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -227,7 +225,7 @@ function ProductRecommendationCard({
 
         <Link
           href={`/products/${product.id}`}
-          className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+          className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-slate-100 px-3.5 py-2 text-[13px] font-semibold text-slate-800 hover:bg-slate-200"
         >
           <span>상세 페이지</span>
           <span className="visually-hidden"> ({product.nameKo})</span>
@@ -422,9 +420,8 @@ export function RecommendationSection({
     >
       <SectionHeading
         id="heading-recommendations"
-        eyebrow="R4 · PAINT & CATEGORY MATCH"
-        title="도장면 맞춤 시중 세차용품 추천"
-        description={`${vehicle.brand} ${vehicle.modelNameKo} · ${material.nameKo} 기준 안전성이 검증된 시중 제품을 카테고리별 사진과 함께 안내합니다.`}
+        title="세차용품 추천"
+        description={`${vehicle.brand} ${vehicle.modelNameKo} · ${material.nameKo}`}
         badge={
           <Badge variant="info">
             추천 {allRecommended.length}종 · 제외 {excludedWarnings.length}종
@@ -433,7 +430,7 @@ export function RecommendationSection({
       />
 
       {/* Current My Car Paint & Finish Matching Card */}
-      <Card className="space-y-3 border-emerald-200 bg-gradient-to-br from-emerald-50/70 via-white to-sky-50/60">
+      <Card className="space-y-3 border-0 bg-slate-50">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span
@@ -442,11 +439,11 @@ export function RecommendationSection({
               aria-hidden="true"
             />
             <div>
-              <p className="flex items-center gap-1 text-[11px] font-extrabold tracking-wide text-emerald-900">
+              <p className="flex items-center gap-1 text-xs font-semibold text-slate-500">
                 <Palette className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>현재 내 차 도장면 맞춤 추천</span>
               </p>
-              <h3 className="text-sm font-extrabold text-slate-950 sm:text-base">
+              <h3 className="text-sm font-bold text-slate-950 sm:text-base">
                 {activeColorPreset?.nameKo ?? '순정 색상'} · {material.nameKo}
               </h3>
             </div>
@@ -460,7 +457,7 @@ export function RecommendationSection({
         </p>
 
         {showMatteSwitchPrompt ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-transparent bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
             <p className="font-semibold">
               선택하신 차량 색상이 <strong>{activeColorPreset?.nameKo}</strong>
               (무광)입니다. 무광 도장 전용 안전 필터로 전환해 왁스·광택제
@@ -481,65 +478,59 @@ export function RecommendationSection({
       </Card>
 
       {/* Material Safety Rules Card */}
-      <Card className="space-y-4 border-sky-200 bg-sky-50/40">
+      <Card className="safety-rules space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs font-bold text-sky-900">{material.nameEn}</p>
-            <h3 className="text-base font-extrabold text-slate-950">
+            <h3 className="text-base font-bold text-slate-950">
               {material.nameKo} 재질 안전 규칙
             </h3>
           </div>
           <Badge variant="info">권장 {material.recommendedPhRange}</Badge>
         </div>
 
-        <p className="text-sm leading-relaxed text-slate-800">
-          {material.description}
-        </p>
+        <p className="text-sm leading-relaxed text-slate-800">{material.keyRuleSummary}</p>
+        <details className="surface-notes">
+          <summary>피해야 할 성분과 손상 예방 주의사항</summary>
+          <p className="mb-3 text-sm leading-relaxed text-slate-800">
+            {material.description}
+          </p>
 
-        <div className="rounded-xl border border-sky-200 bg-white p-3.5 text-sm leading-relaxed text-slate-900">
-          <span className="font-bold text-sky-950">핵심 기준: </span>
-          {material.keyRuleSummary}
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-rose-950">
-              <Ban className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>피해야 할 성분·도구</span>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-transparent bg-rose-50/70 p-3.5">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-rose-950">
+                <Ban className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>피해야 할 성분·도구</span>
+              </div>
+              <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-rose-950">
+                {material.avoidIngredients.map((item, idx) => (
+                  <li key={`${material.id}-avoid-${idx}`} className="break-words">
+                    {item}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-rose-950">
-              {material.avoidIngredients.map((item, idx) => (
-                <li key={`${material.id}-avoid-${idx}`} className="break-words">
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
 
-          <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-3.5">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-amber-950">
-              <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>치명적 손상 예방 주의사항</span>
+            <div className="rounded-xl border border-transparent bg-amber-50/80 p-3.5">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-amber-950">
+                <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>치명적 손상 예방 주의사항</span>
+              </div>
+              <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-amber-950">
+                {material.criticalWarnings.map((warning, idx) => (
+                  <li key={`${material.id}-warn-${idx}`} className="break-words">
+                    {warning}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-amber-950">
-              {material.criticalWarnings.map((warning, idx) => (
-                <li key={`${material.id}-warn-${idx}`} className="break-words">
-                  {warning}
-                </li>
-              ))}
-            </ul>
           </div>
-        </div>
-
-        <ResearchSourceList
-          sources={material.sources}
-          heading="재질 관리 기준 리서치 출처"
-          compact
-        />
+        </details>
+        <ResearchSourceList sources={material.sources} heading="재질 관리 기준 출처" inline />
       </Card>
 
       {/* Category Filter Tabs (Scrollable single-row accessible tablist) */}
-      <div className="space-y-4">
+      <div className="space-y-4" id="product-list">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-sky-800" aria-hidden="true" />
@@ -555,7 +546,7 @@ export function RecommendationSection({
         <div
           role="tablist"
           aria-label="세차용품 카테고리 필터"
-          className="flex flex-wrap gap-2 pb-1.5"
+          className="category-filter flex flex-wrap gap-2 pb-1.5"
         >
           <button
             ref={(el) => {
@@ -631,7 +622,7 @@ export function RecommendationSection({
                 >
                   <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                     <div className="flex items-center gap-2">
-                      <h4 className="text-sm font-extrabold text-slate-950 sm:text-base">
+                      <h4 className="text-sm font-bold text-slate-950 sm:text-base">
                         {group.label}
                       </h4>
                       <Badge variant="info">{group.items.length}종</Badge>
@@ -650,11 +641,11 @@ export function RecommendationSection({
                   <div className="grid gap-4 md:grid-cols-2">
                     {group.items.map((item) => (
                       <ProductRecommendationCard
+                        toneLabel={paintToneInfo.toneLabel}
                         key={item.product.id}
                         item={item}
                         isActive={item.product.id === resolvedActiveProductId}
                         effectiveTone={paintToneInfo.tone}
-                        toneLabel={paintToneInfo.toneLabel}
                         onSelectProduct={onSelectProduct}
                       />
                     ))}
@@ -681,8 +672,8 @@ export function RecommendationSection({
                 className={cn(
                   'rounded-2xl border p-4 text-xs leading-relaxed',
                   warning.severity === 'critical'
-                    ? 'border-rose-300 bg-rose-50/90 text-rose-950'
-                    : 'border-amber-300 bg-amber-50/80 text-amber-950',
+                    ? 'border-transparent bg-rose-50/90 text-rose-950'
+                    : 'border-transparent bg-amber-50/80 text-amber-950',
                 )}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -698,7 +689,7 @@ export function RecommendationSection({
                   </span>
                 </div>
                 <p className="mt-2 text-sm font-bold">{warning.productNameKo}</p>
-                <p className="text-[11px] opacity-80">
+                <p className="text-xs opacity-80">
                   {warning.brand} · {warning.productName}
                 </p>
                 <p className="mt-1.5 break-words font-medium">{warning.reason}</p>

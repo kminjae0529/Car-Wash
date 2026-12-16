@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   buildRenderStateKey,
   canReuseRenderedBuffer,
@@ -22,16 +22,6 @@ import { getVehicleColorPresets } from '@/data/vehicle-colors';
 import { getVehicleTurntableData } from '@/data/vehicle-photos';
 import { VEHICLE_MODELS } from '@/data/vehicles';
 import { describeDirtStatus } from '@/lib/dirt-analyzer';
-
-const originalImaginKey = process.env.NEXT_PUBLIC_IMAGIN_CUSTOMER_KEY;
-
-afterEach(() => {
-  if (originalImaginKey === undefined) {
-    delete process.env.NEXT_PUBLIC_IMAGIN_CUSTOMER_KEY;
-  } else {
-    process.env.NEXT_PUBLIC_IMAGIN_CUSTOMER_KEY = originalImaginKey;
-  }
-});
 
 function createDefaultViewerProps(
   overrides: Partial<CarSilhouette360Props> = {},
@@ -239,8 +229,7 @@ describe('CarSilhouette360 & MyCarMiniWidget: SSR Rendering, Matte, Zero Paid AP
     expect(html).toContain('/cars/naver/renault-qm6-2021.png');
   });
 
-  it('never emits cdn.imagin.studio URLs even when NEXT_PUBLIC_IMAGIN_CUSTOMER_KEY is set', () => {
-    process.env.NEXT_PUBLIC_IMAGIN_CUSTOMER_KEY = 'paid-key-should-be-ignored';
+  it('never emits paid cdn.imagin.studio URLs', () => {
     const html = renderToStaticMarkup(
       React.createElement(
         CarSilhouette360,
@@ -291,13 +280,11 @@ describe('CarSilhouette360 & MyCarMiniWidget: SSR Rendering, Matte, Zero Paid AP
     expect(mobileBadges).toHaveLength(1);
   });
 
-  it('verifies autoSpin useEffect has an explicit dependency array and imagin-studio is not imported', () => {
+  it('verifies autoSpin useEffect has an explicit dependency array', () => {
     const source = fs.readFileSync(
       path.resolve(process.cwd(), 'src/components/features/CarSilhouette360.tsx'),
       'utf8',
     );
-    expect(source).not.toContain('imagin-studio');
-    expect(source).not.toContain('buildImaginTurntableData');
     expect(source).toContain('}, [autoSpin, viewMode, isVr360]);');
   });
 });

@@ -373,7 +373,7 @@ export function InteractiveCarWashMap({
     <div
       ref={containerRef}
       data-testid="car-wash-interactive-map"
-      className="relative h-[380px] w-full touch-none select-none overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 sm:h-[440px]"
+      className="@container relative h-[380px] w-full touch-none select-none overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 sm:h-[440px]"
     >
       {/* Full-Bleed Interactive Tile, Route & Marker Viewport */}
       <div
@@ -492,19 +492,27 @@ export function InteractiveCarWashMap({
                 e.stopPropagation();
                 onSelectPlace(place.id);
               }}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 transition-transform ${
+              className={`absolute w-max transition-transform ${
                 isSelected ? 'z-30 scale-110' : 'z-20 hover:z-30 hover:scale-105'
               }`}
-              style={{ left, top }}
+              style={{
+                left,
+                top,
+                // Keep the map coordinate intact, but keep the label inside the viewport.
+                visibility: left < 0 || left > viewport.width || top < 0 || top > viewport.height
+                  ? 'hidden'
+                  : 'visible',
+                translate: `clamp(${12 - left}px, -50%, calc(100cqw - ${left + 12}px - 100%)) -50%`,
+              }}
             >
               <span
-                className={`inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-[11px] font-extrabold whitespace-nowrap shadow-md ${
+                className={`inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap shadow-md ${
                   drive.pinBgClass
                 } ${isSelected ? `ring-4 ${drive.pinRingClass}` : ''}`}
               >
                 <span>{drive.shortLabel}</span>
                 {isSelected ? (
-                  <span className="max-w-[130px] truncate border-l border-white/40 pl-1.5 text-[11px]">
+                  <span className="max-w-[130px] truncate border-l border-white/40 pl-1.5 text-xs">
                     {place.name}
                   </span>
                 ) : null}
@@ -518,7 +526,7 @@ export function InteractiveCarWashMap({
       {routeOverlay ? (
         <div
           data-testid="map-osrm-route-badge"
-          className="pointer-events-none absolute top-3 left-3 z-40 inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-extrabold text-slate-900 shadow-sm backdrop-blur-xs"
+          className="pointer-events-none absolute top-3 left-3 z-40 inline-flex max-w-[calc(100%_-_76px)] items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-bold text-slate-900 shadow-sm backdrop-blur-xs"
         >
           <Route className="h-3.5 w-3.5 text-sky-700" aria-hidden="true" />
           <span>
@@ -566,7 +574,7 @@ export function InteractiveCarWashMap({
         </button>
         <div
           data-testid="map-zoom-level-badge"
-          className="pointer-events-none rounded-lg border border-slate-200/80 bg-white/90 px-1.5 py-0.5 text-center font-mono text-[10px] font-bold text-slate-600 shadow-xs"
+          className="pointer-events-none rounded-lg border border-slate-200/80 bg-white/90 px-1.5 py-0.5 text-center font-mono text-[11px] font-bold text-slate-600 shadow-xs"
         >
           z{zoom.toFixed(1)}
         </div>
@@ -575,7 +583,7 @@ export function InteractiveCarWashMap({
       {/* Bottom-Left Travel Time Color Legend */}
       <div
         data-testid="map-color-legend"
-        className="pointer-events-none absolute bottom-3 left-3 z-40 flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-1.5 text-[11px] font-bold text-slate-700 shadow-sm backdrop-blur-xs"
+        className="pointer-events-none absolute bottom-3 left-3 z-40 flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm backdrop-blur-xs"
       >
         <span className="inline-flex items-center gap-1">
           <span className="h-2.5 w-2.5 rounded-full bg-sky-600 ring-1 ring-sky-200" />
@@ -596,7 +604,7 @@ export function InteractiveCarWashMap({
       </div>
 
       {/* Bottom-Right Gesture Hint & Attribution */}
-      <div className="pointer-events-none absolute right-3 bottom-2.5 z-40 rounded-lg bg-white/90 px-2 py-0.5 text-[10px] font-medium text-slate-600 shadow-xs">
+      <div className="pointer-events-none absolute right-3 bottom-2.5 z-40 rounded-lg bg-white/90 px-2 py-0.5 text-[11px] font-medium text-slate-600 shadow-xs">
         트랙패드 핀치·휠 확대/축소 · © OpenStreetMap · OSRM
       </div>
     </div>

@@ -183,9 +183,9 @@ export function WashWeatherChecklist({
   const progressPct = Math.round((completedCount / Math.max(1, steps.length)) * 100);
 
   return (
-    <Card className="space-y-4" data-testid="wash-weather-checklist">
+    <Card className="space-y-4 border-0 p-0 sm:p-0" data-testid="wash-weather-checklist">
       {/* Top: Real-Time Weather Wash Index Banner */}
-      <div className="rounded-2xl border border-sky-200/90 bg-gradient-to-r from-sky-50 via-white to-cyan-50/70 p-4">
+      <div className="rounded-xl bg-slate-50 p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -202,7 +202,7 @@ export function WashWeatherChecklist({
                   ? '날씨 분석 중...'
                   : `세차 지수 ${weather?.score ?? 85}점 · ${weather?.verdictLabel ?? '세차 추천'}`}
               </Badge>
-              <span className="text-[11px] font-semibold text-slate-500">
+              <span className="text-xs font-semibold text-slate-500">
                 {locationLabel}
                 {weather
                   ? ` · 현재 ${weather.currentTemp}°C · 습도 ${weather.humidity}% · 풍속 ${weather.windKmh}km/h`
@@ -211,7 +211,7 @@ export function WashWeatherChecklist({
             </div>
             <p
               data-testid="weather-wash-headline"
-              className="mt-1.5 text-sm font-extrabold text-slate-950"
+              className="mt-1.5 text-sm font-bold text-slate-950"
             >
               {weather?.headline ??
                 '오늘~모레 기상 예보를 불러와 세차 추천 여부를 계산하고 있습니다.'}
@@ -221,26 +221,26 @@ export function WashWeatherChecklist({
                 data-testid="paint-weather-condition-strip"
                 className="mt-2 flex flex-wrap items-center gap-1.5"
               >
-                <span className="rounded-lg border border-sky-200 bg-white/90 px-2 py-0.5 text-[11px] font-bold text-sky-900">
+                <span className="rounded-lg border border-sky-200 bg-white/90 px-2 py-0.5 text-xs font-bold text-sky-900">
                   {weather.cleanStreakDays > 0
                     ? `맑음 유지 예상 ${weather.cleanStreakDays}일`
                     : '오늘 강수 주의'}
                 </span>
                 <span
-                  className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
+                  className={`rounded-lg border px-2 py-0.5 text-xs font-bold ${
                     weather.coatingWorkStatus === 'optimal'
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                      : 'border-amber-200 bg-amber-50 text-amber-800'
+                      ? 'border-transparent bg-emerald-50 text-emerald-800'
+                      : 'border-transparent bg-amber-50 text-amber-800'
                   }`}
                 >
                   {weather.coatingWorkLabel}
                 </span>
                 <span
-                  className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
+                  className={`rounded-lg border px-2 py-0.5 text-xs font-bold ${
                     weather.dustLevel === 'high'
-                      ? 'border-rose-200 bg-rose-50 text-rose-800'
+                      ? 'border-transparent bg-rose-50 text-rose-800'
                       : weather.dustLevel === 'moderate'
-                        ? 'border-amber-200 bg-amber-50 text-amber-800'
+                        ? 'border-transparent bg-amber-50 text-amber-800'
                         : 'border-slate-200 bg-white/90 text-slate-700'
                   }`}
                 >
@@ -254,7 +254,7 @@ export function WashWeatherChecklist({
           <button
             type="button"
             onClick={handleUseMyLocation}
-            className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-sky-900 hover:bg-sky-50"
+            className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-white px-2.5 py-1.5 text-xs font-bold text-sky-900 hover:bg-sky-50"
           >
             <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
             내 위치 날씨
@@ -271,13 +271,13 @@ export function WashWeatherChecklist({
                   key={day.dateLabel}
                   className={`flex items-center justify-between rounded-xl border px-2.5 py-2 text-xs ${
                     isRainy
-                      ? 'border-amber-300 bg-amber-50/70'
+                      ? 'border-transparent bg-amber-50/70'
                       : 'border-slate-200/80 bg-white/90'
                   }`}
                 >
                   <div>
-                    <p className="font-extrabold text-slate-900">{day.dateLabel}</p>
-                    <p className="text-[11px] font-semibold text-slate-500">
+                    <p className="font-bold text-slate-900">{day.dateLabel}</p>
+                    <p className="text-xs font-semibold text-slate-500">
                       {day.conditionKo} · 강수 {day.rainProb}%
                     </p>
                   </div>
@@ -289,7 +289,7 @@ export function WashWeatherChecklist({
                     ) : (
                       <CloudSun className="h-4 w-4 text-sky-500" aria-hidden="true" />
                     )}
-                    <span className="mt-0.5 text-[10px] font-bold text-slate-600">
+                    <span className="mt-0.5 text-[11px] font-bold text-slate-600">
                       {day.tempMin}°/{day.tempMax}°
                     </span>
                   </div>
@@ -304,7 +304,7 @@ export function WashWeatherChecklist({
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-extrabold text-slate-950">
+            <h3 className="text-sm font-bold text-slate-950">
               초보자 맞춤 3단계 세차 체크리스트
             </h3>
             <p className="text-xs text-slate-600">
@@ -320,7 +320,7 @@ export function WashWeatherChecklist({
               <button
                 type="button"
                 onClick={() => setCheckedIds({})}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-50"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-600 hover:bg-slate-50"
               >
                 <RotateCcw className="h-3 w-3" aria-hidden="true" />
                 초기화
@@ -349,7 +349,7 @@ export function WashWeatherChecklist({
                   data-testid={`checklist-item-${step.id}`}
                   className={`flex w-full items-start gap-2.5 rounded-xl border p-3 text-left transition ${
                     checked
-                      ? 'border-emerald-300 bg-emerald-50/70'
+                      ? 'border-transparent bg-emerald-50/70'
                       : 'border-slate-200 bg-white hover:bg-slate-50'
                   }`}
                 >
@@ -366,11 +366,11 @@ export function WashWeatherChecklist({
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-700">
+                      <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-700">
                         {step.stage}
                       </span>
                       <span
-                        className={`text-xs font-extrabold ${
+                        className={`text-xs font-bold ${
                           checked
                             ? 'text-emerald-900 line-through'
                             : 'text-slate-950'
@@ -379,11 +379,11 @@ export function WashWeatherChecklist({
                         {step.title}
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600">
                       {step.detail}
                     </p>
                     {step.productHint ? (
-                      <p className="mt-1 text-[11px] font-bold text-sky-800">
+                      <p className="mt-1 text-xs font-bold text-sky-800">
                         추천 용품: {step.productHint}
                       </p>
                     ) : null}

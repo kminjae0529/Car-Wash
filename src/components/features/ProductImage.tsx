@@ -42,7 +42,7 @@ export function ProductImage({
   return (
     <div
       className={cn(
-        'relative flex items-center justify-center overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs',
+        'relative flex items-center justify-center overflow-hidden rounded-xl bg-slate-50',
         className,
       )}
     >
@@ -55,7 +55,7 @@ export function ProductImage({
           priority={priority}
           unoptimized={!normalizedSrc.startsWith('/')}
           onError={() => setFailedSrc(normalizedSrc)}
-          className={cn('object-contain p-2 transition-transform duration-300', imageClassName)}
+          className={cn('object-contain p-2 mix-blend-multiply transition-transform duration-300', imageClassName)}
         />
       ) : (
         <div
@@ -81,7 +81,7 @@ export function ProductImage({
             <path d="M16 21h16" />
             <path d="M16 33h16" />
           </svg>
-          <span className="text-[10px] font-bold tracking-tight opacity-75">
+          <span className="text-[11px] font-bold tracking-tight opacity-75">
             제품 이미지
           </span>
         </div>
