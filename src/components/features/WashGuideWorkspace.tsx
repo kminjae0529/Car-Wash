@@ -9,6 +9,7 @@ import {
   Sparkles,
   Trophy,
 } from 'lucide-react';
+import { DriftIntroOverlay } from '@/components/features/DriftIntroOverlay';
 import { HeaderVehicleSelector } from '@/components/features/HeaderVehicleSelector';
 import { MyCarGarageWidget } from '@/components/features/MyCarGarageWidget';
 import { MyCarMiniWidget } from '@/components/features/MyCarMiniWidget';
@@ -685,6 +686,10 @@ export function WashGuideWorkspace({
 
   return (
     <>
+      <DriftIntroOverlay
+        brandName={selectedVehicle.brand}
+        vehicleName={selectedVehicle.modelNameKo}
+      />
       <header className="site-header sticky top-0 z-40 bg-white">
         <div className="site-bar">
           <button
