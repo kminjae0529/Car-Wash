@@ -1,10 +1,12 @@
 'use client';
 
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Droplets,
   Eye,
   EyeOff,
@@ -435,33 +437,101 @@ export function MyCarGarageWidget({
     return bestId;
   })();
 
-  const handleSelectBayViewpoint = (targetDeg: number, fallbackAngle: CarAngleId) => {
-    setCameraFocusPart(null);
-    if (vehicleTurntable.mode === 'vr360' && vehicleTurntable.frames.length > 1) {
-      let bestIdx = 0;
-      let bestDiff = Infinity;
-      for (let i = 0; i < vehicleTurntable.frames.length; i++) {
-        const frame = vehicleTurntable.frames[i];
-        if (!frame) continue;
-        const diff = Math.abs((((frame.degree - targetDeg + 540) % 360) - 180));
-        if (diff < bestDiff) {
-          bestDiff = diff;
-          bestIdx = i;
-        }
+  const walkTimerRef = useRef<number | null>(null);
+  const [isWalkingViewpoint, setIsWalkingViewpoint] = useState(false);
+
+  const stopWalkAnimation = () => {
+    if (walkTimerRef.current !== null) {
+      window.clearInterval(walkTimerRef.current);
+      walkTimerRef.current = null;
+    }
+    setIsWalkingViewpoint(false);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (walkTimerRef.current !== null) {
+        window.clearInterval(walkTimerRef.current);
+        walkTimerRef.current = null;
       }
-      const chosen = vehicleTurntable.frames[bestIdx];
+    };
+  }, []);
+
+  const findClosestFrameIndexForDegree = (targetDeg: number) => {
+    let bestIdx = 0;
+    let bestDiff = Infinity;
+    for (let i = 0; i < vehicleTurntable.frames.length; i++) {
+      const frame = vehicleTurntable.frames[i];
+      if (!frame) continue;
+      const diff = Math.abs((((frame.degree - targetDeg + 540) % 360) - 180));
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  };
+
+  const walkToBayDegree = (
+    targetDeg: number,
+    fallbackAngle: CarAngleId,
+    onArrived?: () => void,
+  ) => {
+    stopWalkAnimation();
+    setCameraFocusPart(null);
+
+    if (vehicleTurntable.mode !== 'vr360' || vehicleTurntable.frames.length <= 1) {
+      setGarageViewAngle(vehicle.id, fallbackAngle);
+      onArrived?.();
+      return;
+    }
+
+    const total = vehicleTurntable.frames.length;
+    const targetIdx = findClosestFrameIndexForDegree(targetDeg);
+    let currentIdx = Math.max(0, Math.min(total - 1, frameIndex));
+
+    if (currentIdx === targetIdx) {
+      onArrived?.();
+      return;
+    }
+
+    const cwDist = (targetIdx - currentIdx + total) % total;
+    const ccwDist = (currentIdx - targetIdx + total) % total;
+    const stepDir = cwDist <= ccwDist ? 1 : -1;
+
+    setIsWalkingViewpoint(true);
+    walkTimerRef.current = window.setInterval(() => {
+      currentIdx = (currentIdx + stepDir + total) % total;
+      const chosen = vehicleTurntable.frames[currentIdx];
       updateClientGarageViewState(vehicle.id, (prev) => ({
         ...prev,
         activeAngle: chosen?.angleGroup ?? fallbackAngle,
-        frameIndex: bestIdx,
+        frameIndex: currentIdx,
         autoSpin: false,
       }));
-    } else {
-      setGarageViewAngle(vehicle.id, fallbackAngle);
+      if (currentIdx === targetIdx) {
+        stopWalkAnimation();
+        onArrived?.();
+      }
+    }, 55);
+  };
+
+  const handleSelectBayViewpoint = (targetDeg: number, fallbackAngle: CarAngleId) => {
+    walkToBayDegree(targetDeg, fallbackAngle);
+  };
+
+  const handleStepBayViewpoint = (direction: -1 | 1) => {
+    const currentIdx = BAY_VIEWPOINTS.findIndex((vp) => vp.id === activeBayViewpointId);
+    const safeIdx = currentIdx >= 0 ? currentIdx : 0;
+    const nextVp =
+      BAY_VIEWPOINTS[(safeIdx + direction + BAY_VIEWPOINTS.length) % BAY_VIEWPOINTS.length];
+    if (nextVp) {
+      walkToBayDegree(nextVp.degree, nextVp.angle);
     }
   };
 
   const handleEnterWashBay = () => {
+    stopWalkAnimation();
     washBaySnapshotRef.current = {
       garage: {
         ...garageState,
@@ -489,6 +559,7 @@ export function MyCarGarageWidget({
   };
 
   const handleCompleteWashBay = () => {
+    stopWalkAnimation();
     washBaySnapshotRef.current = null;
     setCameraFocusPart(null);
     setIsEditingIdentityName(false);
@@ -497,6 +568,7 @@ export function MyCarGarageWidget({
   };
 
   const handleCancelWashBay = () => {
+    stopWalkAnimation();
     const snapshot = washBaySnapshotRef.current;
     if (snapshot) {
       updateGarage(() => snapshot.garage);
@@ -703,7 +775,36 @@ export function MyCarGarageWidget({
             </p>
           </div>
           ) : null}
-          <div className="studio-stage-parallax">
+          <div
+            className={`studio-stage-parallax relative ${
+              isEditorOpen && isWalkingViewpoint ? 'wash-bay-walking-pulse' : ''
+            }`}
+          >
+          {/* Roadview-style Floor Step Navigation Buttons inside Wash Bay */}
+          {isEditorOpen ? (
+            <>
+              <button
+                type="button"
+                data-testid="bay-walk-left-btn"
+                aria-label="왼쪽 시점으로 이동"
+                onClick={() => handleStepBayViewpoint(-1)}
+                className="roadview-step-btn roadview-step-btn--left"
+              >
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                <span className="hidden sm:inline">좌측 이동</span>
+              </button>
+              <button
+                type="button"
+                data-testid="bay-walk-right-btn"
+                aria-label="오른쪽 시점으로 이동"
+                onClick={() => handleStepBayViewpoint(1)}
+                className="roadview-step-btn roadview-step-btn--right"
+              >
+                <span className="hidden sm:inline">우측 이동</span>
+                <ChevronRight className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </>
+          ) : null}
           <CarSilhouette360
             vehicleId={vehicle.id}
             vehicleName={`${vehicle.brand} ${vehicle.modelNameKo}`}
@@ -711,19 +812,21 @@ export function MyCarGarageWidget({
             color={selectedColor}
             materialId={materialId}
             activeAngle={activeAngle}
-            onAngleChange={(nextAngle) =>
+            onAngleChange={(nextAngle) => {
+              stopWalkAnimation();
               updateClientGarageViewState(vehicle.id, (prev) => ({
                 ...prev,
                 activeAngle: nextAngle,
-              }))
-            }
+              }));
+            }}
             frameIndex={frameIndex}
-            onFrameIndexChange={(nextIdx) =>
+            onFrameIndexChange={(nextIdx) => {
+              stopWalkAnimation();
               updateClientGarageViewState(vehicle.id, (prev) => ({
                 ...prev,
                 frameIndex: nextIdx,
-              }))
-            }
+              }));
+            }}
             studioTiltDeg={studioTiltDeg}
             onStudioTiltDegChange={(nextTilt) =>
               updateClientGarageViewState(vehicle.id, (prev) => ({
@@ -1337,8 +1440,18 @@ export function MyCarGarageWidget({
                     data-testid={`dirt-part-chip-${part.id}`}
                     aria-pressed={isSelected}
                     onClick={() => {
-                      handleSelectPart(part.id, { rotateToPreferred: true });
-                      setCameraFocusPart(part.id);
+                      handleSelectPart(part.id, { rotateToPreferred: false });
+                      const targetDeg =
+                        part.preferredAngle === 'front'
+                          ? 0
+                          : part.preferredAngle === 'right'
+                            ? 90
+                            : part.preferredAngle === 'rear'
+                              ? 180
+                              : 270;
+                      walkToBayDegree(targetDeg, part.preferredAngle, () => {
+                        setCameraFocusPart(part.id);
+                      });
                     }}
                     className="part-option"
                   >

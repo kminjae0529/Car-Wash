@@ -68,6 +68,41 @@
   background-repeat: no-repeat;
   filter: brightness(0.95) contrast(1.06) saturate(1.03);
 }
+/* Roadview-style Floor Step Navigation Buttons & Walking Step Pulse */
+.roadview-step-btn {
+  position: absolute;
+  bottom: 22%;
+  z-index: 32;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 23, 42, 0.62);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 700;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+.roadview-step-btn:hover {
+  background: rgba(249, 81, 24, 0.9);
+  border-color: rgba(255, 255, 255, 0.55);
+  transform: scale(1.05);
+}
+.roadview-step-btn--left {
+  left: clamp(6px, 2vw, 22px);
+}
+.roadview-step-btn--right {
+  right: clamp(6px, 2vw, 22px);
+}
+.wash-bay-walking-pulse {
+  transition: transform 180ms ease-out;
+  transform: scale(1.018);
+}
 .studio--wash-bay [data-view=cutout] > .camera-gaze-stage {
   align-items: flex-end;
   padding: 24px 16px 0;
