@@ -27,6 +27,7 @@ import {
   CarSilhouette360,
   type DirtMetricKey,
 } from '@/components/features/CarSilhouette360';
+import { WashBay3DRoom } from '@/components/features/WashBay3DRoom';
 import { describeDirtSymptoms } from '@/lib/car-dirt-renderer';
 import {
   getClientGarageSnapshot,
@@ -437,7 +438,9 @@ export function MyCarGarageWidget({
     return bestId;
   })();
 
-  const walkTimerRef = useRef<number | null>(null);
+  const walkRafRef = useRef<number | null>(null);
+  const [smoothCamDeg, setSmoothCamDeg] = useState<number>(currentViewDegree);
+  const smoothCamDegRef = useRef<number>(currentViewDegree);
   const [isWalkingViewpoint, setIsWalkingViewpoint] = useState(false);
   const [floorHover, setFloorHover] = useState<{
     x: number;
@@ -453,21 +456,31 @@ export function MyCarGarageWidget({
   const bayFloorZoneRef = useRef<HTMLDivElement | null>(null);
 
   const stopWalkAnimation = () => {
-    if (walkTimerRef.current !== null) {
-      window.clearInterval(walkTimerRef.current);
-      walkTimerRef.current = null;
+    if (walkRafRef.current !== null) {
+      window.cancelAnimationFrame(walkRafRef.current);
+      walkRafRef.current = null;
     }
     setIsWalkingViewpoint(false);
   };
 
   useEffect(() => {
     return () => {
-      if (walkTimerRef.current !== null) {
-        window.clearInterval(walkTimerRef.current);
-        walkTimerRef.current = null;
+      if (walkRafRef.current !== null) {
+        window.cancelAnimationFrame(walkRafRef.current);
+        walkRafRef.current = null;
       }
     };
   }, []);
+
+  // Sync smoothCamDeg immediately when user manually drags/slides the 360° car outside walk animation
+  const syncSmoothCamToDegree = (deg: number) => {
+    const prev = smoothCamDegRef.current;
+    let delta = ((deg - prev) % 360 + 540) % 360 - 180;
+    if (Number.isNaN(delta)) delta = 0;
+    const next = prev + delta;
+    smoothCamDegRef.current = next;
+    setSmoothCamDeg(next);
+  };
 
   const findClosestFrameIndexForDegree = (targetDeg: number) => {
     let bestIdx = 0;
@@ -492,40 +505,62 @@ export function MyCarGarageWidget({
     stopWalkAnimation();
     setCameraFocusPart(null);
 
-    if (vehicleTurntable.mode !== 'vr360' || vehicleTurntable.frames.length <= 1) {
-      setGarageViewAngle(vehicle.id, fallbackAngle);
+    const startDeg = smoothCamDegRef.current;
+    const normalizedStart = ((startDeg % 360) + 360) % 360;
+    let shortestDelta = ((targetDeg - normalizedStart + 540) % 360) - 180;
+    if (Math.abs(shortestDelta) < 0.5) {
       onArrived?.();
       return;
     }
+    if (shortestDelta === -180) shortestDelta = 180;
 
-    const total = vehicleTurntable.frames.length;
-    const targetIdx = findClosestFrameIndexForDegree(targetDeg);
-    let currentIdx = Math.max(0, Math.min(total - 1, frameIndex));
-
-    if (currentIdx === targetIdx) {
-      onArrived?.();
-      return;
-    }
-
-    const cwDist = (targetIdx - currentIdx + total) % total;
-    const ccwDist = (currentIdx - targetIdx + total) % total;
-    const stepDir = cwDist <= ccwDist ? 1 : -1;
+    const endDeg = startDeg + shortestDelta;
+    const durationMs = Math.max(320, Math.min(820, Math.abs(shortestDelta) * 4.4));
+    const startTime = performance.now();
+    const isVr = vehicleTurntable.mode === 'vr360' && vehicleTurntable.frames.length > 1;
+    let lastSyncedFrame = -1;
 
     setIsWalkingViewpoint(true);
-    walkTimerRef.current = window.setInterval(() => {
-      currentIdx = (currentIdx + stepDir + total) % total;
-      const chosen = vehicleTurntable.frames[currentIdx];
-      updateClientGarageViewState(vehicle.id, (prev) => ({
-        ...prev,
-        activeAngle: chosen?.angleGroup ?? fallbackAngle,
-        frameIndex: currentIdx,
-        autoSpin: false,
-      }));
-      if (currentIdx === targetIdx) {
-        stopWalkAnimation();
+
+    const tick = (now: number) => {
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / durationMs);
+      // Smooth easeInOutCubic walking stride
+      const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      const currentDeg = startDeg + shortestDelta * eased;
+      smoothCamDegRef.current = currentDeg;
+      setSmoothCamDeg(currentDeg);
+
+      if (isVr) {
+        const normalized = ((currentDeg % 360) + 360) % 360;
+        const nextFrameIdx = findClosestFrameIndexForDegree(normalized);
+        if (nextFrameIdx !== lastSyncedFrame) {
+          lastSyncedFrame = nextFrameIdx;
+          const chosen = vehicleTurntable.frames[nextFrameIdx];
+          updateClientGarageViewState(vehicle.id, (prev) => ({
+            ...prev,
+            activeAngle: chosen?.angleGroup ?? fallbackAngle,
+            frameIndex: nextFrameIdx,
+            autoSpin: false,
+          }));
+        }
+      } else if (t >= 0.5 && lastSyncedFrame !== 1) {
+        lastSyncedFrame = 1;
+        setGarageViewAngle(vehicle.id, fallbackAngle);
+      }
+
+      if (t < 1) {
+        walkRafRef.current = window.requestAnimationFrame(tick);
+      } else {
+        smoothCamDegRef.current = endDeg;
+        setSmoothCamDeg(endDeg);
+        walkRafRef.current = null;
+        setIsWalkingViewpoint(false);
         onArrived?.();
       }
-    }, 55);
+    };
+
+    walkRafRef.current = window.requestAnimationFrame(tick);
   };
 
   const handleSelectBayViewpoint = (targetDeg: number, fallbackAngle: CarAngleId) => {
@@ -632,6 +667,8 @@ export function MyCarGarageWidget({
       autoSpin: false,
     }));
     setGarageViewAngle(vehicle.id, 'front');
+    smoothCamDegRef.current = 0;
+    setSmoothCamDeg(0);
     setEditorOpen(true);
   };
 
@@ -717,13 +754,13 @@ export function MyCarGarageWidget({
         data-wash-bay={isEditorOpen ? 'open' : 'closed'}
         className={`studio ${isEditorOpen ? 'studio--wash-bay' : ''}`}
       >
-        {/* Static Photorealistic Self-Wash Bay Background (Car stays parked while your viewpoint orbits 8 directions) */}
+        {/* True 3D Self-Wash Bay Room (Car stays parked in center while your camera walks around in 3D!) */}
         {isEditorOpen ? (
           <>
-            <div
-              className="wash-bay-static-bg"
-              data-testid="wash-bay-360-backdrop"
-              aria-hidden="true"
+            <WashBay3DRoom
+              cameraAngleDeg={smoothCamDeg}
+              zoomScale={cameraFocusPart ? 1.35 : 1}
+              onWalkToDegree={handleSelectBayViewpoint}
             />
             <div className="wash-bay-360-vignette" aria-hidden="true" />
           </>
@@ -970,6 +1007,10 @@ export function MyCarGarageWidget({
             frameIndex={frameIndex}
             onFrameIndexChange={(nextIdx) => {
               stopWalkAnimation();
+              const nextDeg = vehicleTurntable.frames[nextIdx]?.degree;
+              if (nextDeg !== undefined) {
+                syncSmoothCamToDegree(nextDeg);
+              }
               updateClientGarageViewState(vehicle.id, (prev) => ({
                 ...prev,
                 frameIndex: nextIdx,

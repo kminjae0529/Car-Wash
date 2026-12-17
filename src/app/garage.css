@@ -57,16 +57,161 @@
 .studio--wash-bay [data-view] {
   height: clamp(390px, 54vh, 570px);
 }
-.wash-bay-static-bg {
+/* True 3D Self-Wash Bay Room (4 Photorealistic Walls + Hexagon LED Ceiling + Wet Epoxy Floor) */
+.wash-bay-3d-scene {
   position: absolute;
   inset: 0;
   z-index: 0;
+  perspective: 760px;
+  perspective-origin: 50% 47%;
+  overflow: hidden;
+  background: #0d1218;
+}
+.wash-bay-3d-world {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.wash-bay-3d-face {
+  position: absolute;
+  backface-visibility: hidden;
   pointer-events: none;
+}
+.wash-bay-3d-wall {
+  width: 1440px;
+  height: 760px;
+  margin-left: -720px;
+  margin-top: -380px;
   background-image: url('/wash-bay-panorama.jpg');
-  background-position: 50% 56%;
-  background-size: cover;
+  background-size: 260% 152%;
   background-repeat: no-repeat;
-  filter: brightness(0.95) contrast(1.06) saturate(1.03);
+  box-shadow: inset 0 0 120px rgba(6, 10, 16, 0.55);
+}
+.wash-bay-3d-wall--back {
+  transform: translateZ(-720px);
+  background-position: 48% 42%;
+}
+.wash-bay-3d-wall--left {
+  transform: rotateY(90deg) translateZ(-720px);
+  background-position: 6% 42%;
+}
+.wash-bay-3d-wall--front {
+  transform: rotateY(180deg) translateZ(-720px);
+  background-position: 96% 42%;
+}
+.wash-bay-3d-wall--right {
+  transform: rotateY(-90deg) translateZ(-720px);
+  background-position: 66% 42%;
+}
+.wash-bay-3d-ceiling {
+  width: 1440px;
+  height: 1440px;
+  margin-left: -720px;
+  margin-top: -720px;
+  transform: rotateX(-90deg) translateZ(-380px);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(224, 242, 254, 0.14) 0%, rgba(15, 23, 42, 0.92) 72%),
+    #141921;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wash-bay-3d-hex-lights {
+  width: 780px;
+  height: 860px;
+  border: 6px solid rgba(255, 255, 255, 0.88);
+  border-radius: 18px;
+  box-shadow: 0 0 42px rgba(186, 230, 253, 0.6), inset 0 0 36px rgba(186, 230, 253, 0.35);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='104' viewBox='0 0 120 104'%3E%3Cpolygon points='30,2 90,2 118,52 90,102 30,102 2,52' fill='none' stroke='%23ffffff' stroke-width='4.5' stroke-opacity='0.92'/%3E%3C/svg%3E");
+  background-size: 132px 114px;
+}
+.wash-bay-3d-floor {
+  width: 1440px;
+  height: 1440px;
+  margin-left: -720px;
+  margin-top: -720px;
+  transform: rotateX(90deg) translateZ(-380px);
+  pointer-events: auto;
+  background:
+    radial-gradient(ellipse 52% 52% at 50% 50%, rgba(186, 230, 253, 0.16) 0%, rgba(30, 41, 59, 0.72) 55%, rgba(15, 20, 28, 0.96) 100%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 2px,
+      transparent 2px,
+      transparent 48px
+    ),
+    #242b33;
+  box-shadow: inset 0 0 180px rgba(4, 8, 14, 0.72);
+}
+.wash-bay-3d-parking-box {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 540px;
+  height: 700px;
+  transform: translate(-50%, -50%);
+  border: 14px solid rgba(255, 255, 255, 0.78);
+  border-radius: 6px;
+  box-shadow: 0 0 24px rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wash-bay-3d-grate {
+  width: 64px;
+  height: 610px;
+  border: 3px solid rgba(148, 163, 184, 0.45);
+  border-radius: 4px;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(203, 213, 225, 0.34) 0px,
+    rgba(203, 213, 225, 0.34) 5px,
+    rgba(10, 15, 24, 0.9) 5px,
+    rgba(10, 15, 24, 0.9) 14px
+  );
+}
+.wash-bay-3d-floor-pad {
+  position: absolute;
+  width: 82px;
+  height: 82px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 180ms ease;
+}
+.wash-bay-3d-floor-pad:hover {
+  transform: translate(-50%, -50%) scale(1.18);
+}
+.wash-bay-3d-floor-pad-ring {
+  width: 66px;
+  height: 66px;
+  border-radius: 999px;
+  border: 5px solid rgba(255, 255, 255, 0.75);
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.42) 0%, rgba(15, 23, 42, 0.4) 75%);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.55);
+}
+.wash-bay-3d-floor-pad--active .wash-bay-3d-floor-pad-ring {
+  border-color: #ff5a1f;
+  background: radial-gradient(circle, rgba(255, 90, 31, 0.55) 0%, rgba(255, 90, 31, 0.15) 75%);
+  box-shadow: 0 0 26px rgba(255, 90, 31, 0.8);
+}
+.wash-bay-3d-floor-pad-label {
+  position: absolute;
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
 }
 /* Naver Roadview-style 3D Perspective Floor Cursor, Ground Waypoint Chevrons & Click Ripple */
 .roadview-floor-layer {
