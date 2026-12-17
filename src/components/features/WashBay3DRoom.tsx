@@ -43,11 +43,11 @@ export function WashBay3DRoom({
       data-testid="wash-bay-360-backdrop"
       data-camera-deg={Math.round(normalizedDeg)}
     >
-      {/* 3D Camera World: Car stays parked at origin (0,0,0), camera orbits around it at constant radius */}
+      {/* 3D Camera World: Car stays parked at origin (0,0,0), positive rotateY locks room to car nose direction */}
       <div
         className="wash-bay-3d-world"
         style={{
-          transform: `translateZ(${(520 + (zoomScale - 1) * 140).toFixed(1)}px) rotateX(-6deg) rotateY(${(-cameraAngleDeg).toFixed(2)}deg)`,
+          transform: `translateZ(${(520 + (zoomScale - 1) * 140).toFixed(1)}px) rotateX(-6deg) rotateY(${cameraAngleDeg.toFixed(2)}deg)`,
         }}
       >
         {/* Back Wall (visible behind car at 0° Front view): Korean self-wash control box & hoses */}

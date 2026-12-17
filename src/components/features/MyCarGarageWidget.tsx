@@ -1053,7 +1053,7 @@ export function MyCarGarageWidget({
             }}
             onQuickUploadPhoto={() => quickPhotoInputRef.current?.click()}
             isEditorOpen={isEditorOpen}
-            disableDragRotation={false}
+            disableDragRotation={isEditorOpen}
             cameraFocusPart={isEditorOpen ? cameraFocusPart : null}
             onClearCameraFocus={() => setCameraFocusPart(null)}
             autoSpin={autoSpin}
