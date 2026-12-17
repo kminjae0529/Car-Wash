@@ -1397,7 +1397,7 @@ export function CarSilhouette360({
                     compact
                       ? 'drop-shadow-[0_12px_18px_rgba(15,23,42,0.20)]'
                       : isEditorOpen
-                        ? 'scale-[1.035] cursor-pointer drop-shadow-[0_22px_32px_rgba(255,90,31,0.22)] active:scale-[0.985]'
+                        ? 'cursor-grab active:cursor-grabbing drop-shadow-[0_18px_24px_rgba(2,6,18,0.45)]'
                         : 'cursor-pointer drop-shadow-[0_12px_18px_rgba(15,23,42,0.20)] hover:scale-[1.02] active:scale-[0.985]'
                   }`}
                   style={{

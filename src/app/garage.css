@@ -57,30 +57,9 @@
 .studio--wash-bay [data-view] {
   height: clamp(390px, 54vh, 570px);
 }
-.wash-bay-viewport {
-  position: relative;
-  width: 100%;
-  overflow: hidden;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-}
-.wash-bay-viewport[data-dragging="true"] {
-  cursor: grabbing;
-}
-.wash-bay-unified-scene {
-  position: relative;
-  width: 100%;
-  transform-style: preserve-3d;
-  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-}
-.wash-bay-viewport[data-dragging="true"] .wash-bay-unified-scene {
-  transition: none;
-}
 .wash-bay-static-bg {
   position: absolute;
-  inset: -16%;
+  inset: 0;
   z-index: 0;
   pointer-events: none;
   background-image: url('/wash-bay-panorama.jpg');
