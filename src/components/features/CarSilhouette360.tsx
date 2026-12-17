@@ -329,13 +329,13 @@ export interface CarSilhouette360Props {
 const PART_CAMERA_TARGETS: Readonly<
   Record<CarPartId, { originX: string; originY: string; scale: number; label: string }>
 > = {
-  hood: { originX: '44%', originY: '48%', scale: 1.52, label: '본넷 확대 보기' },
-  bumper: { originX: '30%', originY: '66%', scale: 1.58, label: '전면 범퍼 확대 보기' },
-  wheel: { originX: '56%', originY: '72%', scale: 1.72, label: '휠 확대 보기' },
-  tire: { originX: '60%', originY: '78%', scale: 1.74, label: '타이어 확대 보기' },
-  door: { originX: '58%', originY: '58%', scale: 1.55, label: '도어 확대 보기' },
-  glass: { originX: '52%', originY: '36%', scale: 1.6, label: '유리 확대 보기' },
-  roof: { originX: '58%', originY: '26%', scale: 1.55, label: '루프·트렁크 확대 보기' },
+  hood: { originX: '50%', originY: '52%', scale: 1.72, label: '본넷 확대 포커스' },
+  bumper: { originX: '50%', originY: '72%', scale: 1.78, label: '전면 범퍼 확대 포커스' },
+  wheel: { originX: '56%', originY: '74%', scale: 1.88, label: '휠 확대 포커스' },
+  tire: { originX: '60%', originY: '78%', scale: 1.9, label: '타이어 확대 포커스' },
+  door: { originX: '58%', originY: '58%', scale: 1.72, label: '도어 확대 포커스' },
+  glass: { originX: '50%', originY: '36%', scale: 1.76, label: '유리 확대 포커스' },
+  roof: { originX: '50%', originY: '26%', scale: 1.72, label: '루프·트렁크 확대 포커스' },
 };
 
 export function CarSilhouette360({
@@ -1327,17 +1327,33 @@ export function CarSilhouette360({
                   : 'px-4 pt-6 pb-8'
               : ''
           }`}
-          style={
-            !compact && cameraFocusPart
-              ? {
-                  transformOrigin: `${PART_CAMERA_TARGETS[cameraFocusPart].originX} ${PART_CAMERA_TARGETS[cameraFocusPart].originY}`,
-                  transform: `scale(${PART_CAMERA_TARGETS[cameraFocusPart].scale})`,
-                }
-              : {
-                  transformOrigin: '50% 50%',
-                  transform: 'scale(1)',
-                }
-          }
+          style={(() => {
+            if (compact || !cameraFocusPart) {
+              return {
+                transformOrigin: '50% 50%',
+                transform: 'translate3d(0, 0, 0) scale(1)',
+              };
+            }
+            const target = PART_CAMERA_TARGETS[cameraFocusPart];
+            const projected = projectVehiclePartToScreen(
+              cameraFocusPart,
+              activeDegree,
+              activeBounds,
+              effectiveTiltDeg,
+            );
+            const ox = projected.visible
+              ? Math.max(18, Math.min(82, projected.xPercent))
+              : Number.parseFloat(target.originX);
+            const oy = projected.visible
+              ? Math.max(18, Math.min(82, projected.yPercent))
+              : Number.parseFloat(target.originY);
+            const panX = Math.max(-14, Math.min(14, (50 - ox) * 0.42));
+            const panY = Math.max(-14, Math.min(14, (50 - oy) * 0.42));
+            return {
+              transformOrigin: `${ox.toFixed(1)}% ${oy.toFixed(1)}%`,
+              transform: `translate3d(${panX.toFixed(1)}%, ${panY.toFixed(1)}%, 0) scale(${target.scale})`,
+            };
+          })()}
         >
           <div
             className="relative flex h-full w-full shrink-0 items-center justify-center"
@@ -1433,7 +1449,7 @@ export function CarSilhouette360({
                   const isHighlighted = selectedPart
                     ? selectedPart === partMeta.id
                     : highlightedDirtKey === partMeta.legacyMetricKey;
-                  if (value < 15 && !isHighlighted) {
+                  if (!isEditorOpen && value < 15 && !isHighlighted) {
                     return null;
                   }
 
