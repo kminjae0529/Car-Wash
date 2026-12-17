@@ -109,7 +109,7 @@
 .studio--wash-bay .rotation-bar input::-webkit-slider-runnable-track {
   background: rgba(226, 232, 240, 0.42);
 }
-/* 24-frame (6x4) 360° Self-Wash Detailing Garage Bay Dual-Layer Crossfade Backdrop */
+/* High-res Seamless 360° Cylindrical Detailing Garage Panorama (continuous smooth rotation) */
 .wash-bay-360-stage {
   position: absolute;
   inset: -4%;
@@ -120,15 +120,16 @@
     transform-origin 650ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
-.wash-bay-360-layer {
+.wash-bay-360-panorama {
   position: absolute;
-  inset: -2% -4%;
-  background-image: url('/wash-bay-360-sheet.jpg');
-  background-size: 600% 400%;
-  background-repeat: no-repeat;
-  filter: brightness(0.95) contrast(1.06) saturate(1.06);
-  transition: opacity 160ms linear, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
+  inset: 0;
+  background-image: url('/wash-bay-panorama.jpg');
+  background-repeat: repeat-x;
+  background-size: max(185%, 1680px) 108%;
+  background-position-y: 58%;
+  filter: brightness(0.96) contrast(1.05) saturate(1.05);
+  transition: background-position-x 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: background-position;
 }
 .wash-bay-360-vignette {
   position: absolute;
@@ -136,8 +137,8 @@
   z-index: 1;
   pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(10, 15, 24, 0.68) 0%, rgba(10, 15, 24, 0.1) 24%, rgba(10, 15, 24, 0.05) 72%, rgba(10, 15, 24, 0.72) 100%),
-    radial-gradient(ellipse 84% 72% at 50% 58%, transparent 54%, rgba(8, 12, 20, 0.38) 100%);
+    linear-gradient(180deg, rgba(10, 15, 24, 0.64) 0%, rgba(10, 15, 24, 0.08) 24%, rgba(10, 15, 24, 0.04) 74%, rgba(10, 15, 24, 0.68) 100%),
+    radial-gradient(ellipse 84% 72% at 50% 58%, transparent 56%, rgba(8, 12, 20, 0.34) 100%);
 }
 .wash-bay-hud {
   position: relative;

@@ -407,15 +407,23 @@ export function MyCarGarageWidget({
           : 270);
   const continuousBayDegree =
     (((rawBayDegree + studioTiltDeg * 1.6) % 360) + 360) % 360;
-  const exactBayFrame = continuousBayDegree / 15;
-  const bayFrameA = Math.floor(exactBayFrame) % 24;
-  const bayFrameB = (bayFrameA + 1) % 24;
-  const bayBlendAlpha = exactBayFrame - Math.floor(exactBayFrame);
-  const getBayBgPos = (idx: number) => {
-    const col = idx % 6;
-    const row = Math.floor(idx / 6);
-    return `${((col / 5) * 100).toFixed(4)}% ${((row / 3) * 100).toFixed(4)}%`;
-  };
+  const [unwrappedBay, setUnwrappedBay] = useState<{
+    lastDeg: number;
+    cumulativeDeg: number;
+  }>({ lastDeg: continuousBayDegree, cumulativeDeg: continuousBayDegree });
+
+  if (continuousBayDegree !== unwrappedBay.lastDeg) {
+    let delta = continuousBayDegree - unwrappedBay.lastDeg;
+    if (delta > 180) delta -= 360;
+    if (delta < -180) delta += 360;
+    setUnwrappedBay({
+      lastDeg: continuousBayDegree,
+      cumulativeDeg: unwrappedBay.cumulativeDeg + delta,
+    });
+  }
+
+  // Smooth continuous 360° horizontal panorama offset (4.67px per degree ≈ 1680px per full 360° orbit)
+  const bayPanoramaOffsetPx = -unwrappedBay.cumulativeDeg * 4.67;
   const bayZoomOriginByPart: Record<CarPartId, string> = {
     hood: '50% 58%',
     bumper: '50% 76%',
@@ -533,13 +541,13 @@ export function MyCarGarageWidget({
         data-wash-bay={isEditorOpen ? 'open' : 'closed'}
         className={`studio ${isEditorOpen ? 'studio--wash-bay' : ''}`}
       >
-        {/* Self-Wash Bay 360° Smooth Dual-Layer Rotating Garage Backdrop (Synced 1:1 with Car Rotation & Part Zoom) */}
+        {/* Self-Wash Bay 360° Seamless Continuous Panorama Backdrop (Synced 1:1 with Car Rotation & Part Zoom) */}
         {isEditorOpen ? (
           <>
             <div
               className="wash-bay-360-stage"
               data-testid="wash-bay-360-backdrop"
-              data-bay-frame={bayFrameA}
+              data-bay-degree={Math.round(continuousBayDegree)}
               aria-hidden="true"
               style={{
                 transformOrigin: cameraFocusPart
@@ -549,19 +557,9 @@ export function MyCarGarageWidget({
               }}
             >
               <div
-                className="wash-bay-360-layer"
+                className="wash-bay-360-panorama"
                 style={{
-                  backgroundPosition: getBayBgPos(bayFrameA),
-                  opacity: 1,
-                  transform: `translate3d(${(-bayBlendAlpha * 2.4).toFixed(2)}%, 0, 0)`,
-                }}
-              />
-              <div
-                className="wash-bay-360-layer"
-                style={{
-                  backgroundPosition: getBayBgPos(bayFrameB),
-                  opacity: bayBlendAlpha,
-                  transform: `translate3d(${((1 - bayBlendAlpha) * 2.4).toFixed(2)}%, 0, 0)`,
+                  backgroundPositionX: `calc(50% + ${bayPanoramaOffsetPx.toFixed(1)}px)`,
                 }}
               />
             </div>
