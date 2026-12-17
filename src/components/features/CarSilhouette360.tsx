@@ -310,6 +310,8 @@ export interface CarSilhouette360Props {
   onCarTap?: () => void;
   onQuickUploadPhoto?: () => void;
   isEditorOpen?: boolean;
+  cameraFocusPart?: CarPartId | null;
+  onClearCameraFocus?: () => void;
   compact?: boolean;
   className?: string;
   autoSpin?: boolean;
@@ -323,6 +325,18 @@ export interface CarSilhouette360Props {
   washSequenceId?: number;
   interactive?: boolean;
 }
+
+const PART_CAMERA_TARGETS: Readonly<
+  Record<CarPartId, { originX: string; originY: string; scale: number; label: string }>
+> = {
+  hood: { originX: '44%', originY: '48%', scale: 1.52, label: '본넷 확대 보기' },
+  bumper: { originX: '30%', originY: '66%', scale: 1.58, label: '전면 범퍼 확대 보기' },
+  wheel: { originX: '56%', originY: '72%', scale: 1.72, label: '휠 확대 보기' },
+  tire: { originX: '60%', originY: '78%', scale: 1.74, label: '타이어 확대 보기' },
+  door: { originX: '58%', originY: '58%', scale: 1.55, label: '도어 확대 보기' },
+  glass: { originX: '52%', originY: '36%', scale: 1.6, label: '유리 확대 보기' },
+  roof: { originX: '58%', originY: '26%', scale: 1.55, label: '루프·트렁크 확대 보기' },
+};
 
 export function CarSilhouette360({
   vehicleId,
@@ -345,6 +359,8 @@ export function CarSilhouette360({
   onCarTap,
   onQuickUploadPhoto,
   isEditorOpen = false,
+  cameraFocusPart = null,
+  onClearCameraFocus,
   compact = false,
   className,
   autoSpin = false,
@@ -1298,11 +1314,11 @@ export function CarSilhouette360({
         </div>
       ) : null}
 
-      {/* Main Cutout Car Canvas or User Photo */}
+      {/* Main Cutout Car Canvas or User Photo (with smooth camera gaze-tracking zoom) */}
       {rawImageSrc ? (
         <div
           ref={stageViewportRef}
-          className={`relative z-10 flex h-full w-full items-center justify-center ${
+          className={`camera-gaze-stage relative z-10 flex h-full w-full items-center justify-center ${
             isCutoutMode
               ? isCompactThumbnail
                 ? 'px-1 py-0.5'
@@ -1311,6 +1327,17 @@ export function CarSilhouette360({
                   : 'px-4 pt-6 pb-8'
               : ''
           }`}
+          style={
+            !compact && cameraFocusPart
+              ? {
+                  transformOrigin: `${PART_CAMERA_TARGETS[cameraFocusPart].originX} ${PART_CAMERA_TARGETS[cameraFocusPart].originY}`,
+                  transform: `scale(${PART_CAMERA_TARGETS[cameraFocusPart].scale})`,
+                }
+              : {
+                  transformOrigin: '50% 50%',
+                  transform: 'scale(1)',
+                }
+          }
         >
           <div
             className="relative flex h-full w-full shrink-0 items-center justify-center"
@@ -1539,6 +1566,27 @@ export function CarSilhouette360({
               ? '상태 수정 닫기 (터치)'
               : '차량 터치 → 내 차 상태 수정'}
           </span>
+        </div>
+      ) : null}
+
+      {/* Camera Zoom Reset Pill when focusing on a specific car part */}
+      {!compact && cameraFocusPart && onClearCameraFocus ? (
+        <div className="absolute top-3 left-3 z-40 flex items-center gap-1.5">
+          <span className="rounded-full bg-[#FF5A1F] px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
+            {PART_CAMERA_TARGETS[cameraFocusPart].label}
+          </span>
+          <button
+            type="button"
+            data-testid="camera-zoom-reset-btn"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onClearCameraFocus();
+            }}
+            className="rounded-full border border-white/25 bg-black/75 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm backdrop-blur-xs transition hover:bg-black"
+          >
+            전체 보기
+          </button>
         </div>
       ) : null}
 

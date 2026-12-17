@@ -34,6 +34,87 @@
   --py: 0;
   background: linear-gradient(90deg, #faf9f5ed, #f7f6f184 33%, transparent 65%),
     url("/studio.webp") center 60% / cover #ebe9e4;
+  transition: background 450ms ease, color 350ms ease;
+}
+/* Indoor Detailing Wash Bay Garage environment when user enters car editor */
+.studio.studio--wash-bay {
+  background:
+    radial-gradient(ellipse 68% 32% at 62% 8%, rgba(224, 242, 254, 0.34) 0%, transparent 72%),
+    radial-gradient(ellipse 55% 24% at 62% 86%, rgba(56, 189, 248, 0.16) 0%, transparent 75%),
+    linear-gradient(180deg, #101419 0%, #171d25 46%, #1c222b 66%, #11151b 100%);
+  color: #f8fafc;
+}
+.studio--wash-bay .car-identity h2,
+.studio--wash-bay .car-identity h2 span,
+.studio--wash-bay .car-status,
+.studio--wash-bay .car-status strong {
+  color: #f8fafc;
+}
+.studio--wash-bay .car-identity small {
+  color: #cbd5e1;
+}
+.studio--wash-bay .studio-watermark {
+  color: rgba(255, 255, 255, 0.045);
+}
+.studio--wash-bay .rotation-bar {
+  color: #e2e8f0;
+}
+.studio--wash-bay .rotation-bar input::-webkit-slider-runnable-track {
+  background: rgba(226, 232, 240, 0.35);
+}
+/* Overhead LED Detailing Bay Light Bars */
+.wash-bay-lights {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 110px;
+  z-index: 1;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+  gap: clamp(28px, 6vw, 84px);
+  padding-top: 14px;
+}
+.wash-bay-light-bar {
+  width: clamp(90px, 16vw, 220px);
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(186, 230, 253, 0.25), #ffffff 50%, rgba(186, 230, 253, 0.25));
+  box-shadow: 0 0 24px 6px rgba(186, 230, 253, 0.42), 0 8px 42px 8px rgba(56, 189, 248, 0.18);
+}
+/* Wet Epoxy Wash Bay Floor & Drainage Grate Reflection */
+.wash-bay-floor {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 30%;
+  z-index: 1;
+  pointer-events: none;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.035) 0px,
+      rgba(255, 255, 255, 0.035) 1px,
+      transparent 1px,
+      transparent 44px
+    ),
+    linear-gradient(180deg, rgba(15, 23, 42, 0.42) 0%, rgba(15, 23, 42, 0.82) 100%);
+}
+.wash-bay-hud {
+  position: relative;
+  z-index: 25;
+  width: var(--content);
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 18px;
+}
+.camera-gaze-stage {
+  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform-origin 650ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 /* LITHIC-inspired subtle analog film grain overlay */
 .studio-grain {

@@ -384,8 +384,14 @@ export function MyCarGarageWidget({
   const customCarName = garageState.customName?.trim() || '';
   const [isEditingIdentityName, setIsEditingIdentityName] = useState(false);
   const [identityNameDraft, setIdentityNameDraft] = useState('');
+  const [cameraFocusPart, setCameraFocusPart] = useState<CarPartId | null>(null);
   const studioRef = useRef<HTMLDivElement | null>(null);
-  const magneticBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const handleCloseWashBay = () => {
+    setCameraFocusPart(null);
+    setIsEditingIdentityName(false);
+    setEditorOpen(false);
+  };
 
   const handleStudioPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== 'mouse') return;
@@ -403,21 +409,6 @@ export function MyCarGarageWidget({
     if (!el) return;
     el.style.setProperty('--px', '0');
     el.style.setProperty('--py', '0');
-  };
-
-  const handleMagneticMove = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (event.pointerType !== 'mouse') return;
-    const btn = magneticBtnRef.current;
-    if (!btn) return;
-    const rect = btn.getBoundingClientRect();
-    const dx = ((event.clientX - rect.left) / rect.width - 0.5) * 10;
-    const dy = ((event.clientY - rect.top) / rect.height - 0.5) * 8;
-    btn.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
-  };
-
-  const handleMagneticLeave = () => {
-    const btn = magneticBtnRef.current;
-    if (btn) btn.style.transform = 'translate3d(0, 0, 0)';
   };
 
   const handleOpenIdentityNameEdit = () => {
@@ -452,8 +443,38 @@ export function MyCarGarageWidget({
         ref={studioRef}
         onPointerMove={handleStudioPointerMove}
         onPointerLeave={handleStudioPointerLeave}
-        className="studio"
+        data-wash-bay={isEditorOpen ? 'open' : 'closed'}
+        className={`studio ${isEditorOpen ? 'studio--wash-bay' : ''}`}
       >
+        {/* Wash Bay Indoor Detailing LED Lights & Wet Epoxy Floor (only when car is clicked) */}
+        {isEditorOpen ? (
+          <>
+            <div className="wash-bay-lights" aria-hidden="true">
+              <span className="wash-bay-light-bar" />
+              <span className="wash-bay-light-bar" />
+              <span className="wash-bay-light-bar hidden sm:block" />
+            </div>
+            <div className="wash-bay-floor" aria-hidden="true" />
+            <div className="wash-bay-hud" data-testid="wash-bay-hud">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-md">
+                <span className="h-2 w-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
+                BAY 01 · WASH GARAGE
+                <span className="text-slate-300 font-medium">
+                  · 부위를 클릭하면 카메라가 확대 이동합니다
+                </span>
+              </div>
+              <button
+                type="button"
+                data-testid="exit-wash-bay-btn"
+                onClick={handleCloseWashBay}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-white/20 bg-white/12 px-4 text-xs font-bold text-white backdrop-blur-md transition hover:bg-white/22"
+              >
+                ← 스튜디오로 나가기
+              </button>
+            </div>
+          </>
+        ) : null}
+
         {/* LITHIC-inspired subtle analog film grain & oversized parallax watermark */}
         <div className="studio-grain" aria-hidden="true" />
         <div className="studio-watermark" aria-hidden="true">
@@ -474,82 +495,73 @@ export function MyCarGarageWidget({
               </small>
             </h2>
 
-            {isEditingIdentityName ? (
-              <div
-                data-testid="car-identity-name-editor"
-                className="mt-3 flex max-w-xs flex-wrap items-center gap-1.5"
-              >
-                <input
-                  type="text"
-                  value={identityNameDraft}
-                  maxLength={24}
-                  autoFocus
-                  aria-label="내 차 이름 입력"
-                  data-testid="car-identity-name-input"
-                  onChange={(e) => setIdentityNameDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleSaveIdentityName();
-                    if (e.key === 'Escape') setIsEditingIdentityName(false);
-                  }}
-                  placeholder={vehicle.modelNameKo}
-                  className="min-h-[36px] flex-1 rounded-lg border border-black/15 bg-white/95 px-2.5 text-xs font-semibold text-neutral-900 outline-none focus:border-[#FF5A1F]"
-                />
-                <button
-                  type="button"
-                  data-testid="car-identity-save-name-btn"
-                  onClick={handleSaveIdentityName}
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-[#111111] px-2.5 text-xs font-bold text-white transition hover:bg-neutral-800"
+            {/* Edit controls are hidden on the clean Home Studio and revealed ONLY inside Wash Bay Garage */}
+            {isEditorOpen ? (
+              isEditingIdentityName ? (
+                <div
+                  data-testid="car-identity-name-editor"
+                  className="mt-3 flex max-w-xs flex-wrap items-center gap-1.5"
                 >
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  저장
-                </button>
-                {customCarName ? (
+                  <input
+                    type="text"
+                    value={identityNameDraft}
+                    maxLength={24}
+                    autoFocus
+                    aria-label="내 차 이름 입력"
+                    data-testid="car-identity-name-input"
+                    onChange={(e) => setIdentityNameDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSaveIdentityName();
+                      if (e.key === 'Escape') setIsEditingIdentityName(false);
+                    }}
+                    placeholder={vehicle.modelNameKo}
+                    className="min-h-[36px] flex-1 rounded-lg border border-white/20 bg-white/95 px-2.5 text-xs font-semibold text-neutral-900 outline-none focus:border-[#FF5A1F]"
+                  />
                   <button
                     type="button"
-                    data-testid="car-identity-reset-name-btn"
-                    onClick={handleResetIdentityName}
-                    aria-label="차량 이름 초기화"
-                    className="inline-flex min-h-[36px] items-center rounded-lg border border-black/15 bg-white/90 px-2 text-xs font-semibold text-neutral-700 transition hover:bg-white"
+                    data-testid="car-identity-save-name-btn"
+                    onClick={handleSaveIdentityName}
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-[#FF5A1F] px-2.5 text-xs font-bold text-white transition hover:opacity-90"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    저장
                   </button>
-                ) : null}
-              </div>
-            ) : (
-              <button
-                type="button"
-                data-testid="car-identity-edit-name-btn"
-                onClick={handleOpenIdentityNameEdit}
-                className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-black/12 bg-white/75 px-3 py-1 text-xs font-semibold text-neutral-800 backdrop-blur-xs transition hover:border-black/25 hover:bg-white"
-              >
-                <Pencil className="h-3 w-3 text-[#FF5A1F]" aria-hidden="true" />
-                {customCarName ? '내 차 이름 수정' : '내 차 이름 수정하기'}
-              </button>
-            )}
+                  {customCarName ? (
+                    <button
+                      type="button"
+                      data-testid="car-identity-reset-name-btn"
+                      onClick={handleResetIdentityName}
+                      aria-label="차량 이름 초기화"
+                      className="inline-flex min-h-[36px] items-center rounded-lg border border-white/20 bg-white/15 px-2 text-xs font-semibold text-white transition hover:bg-white/25"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="car-identity-edit-name-btn"
+                  onClick={handleOpenIdentityNameEdit}
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/12 px-3 py-1 text-xs font-semibold text-white backdrop-blur-xs transition hover:bg-white/22"
+                >
+                  <Pencil className="h-3 w-3 text-[#FF5A1F]" aria-hidden="true" />
+                  {customCarName ? '내 차 이름 수정' : '내 차 이름 수정하기'}
+                </button>
+              )
+            ) : null}
 
             <div className="car-status">
               <span>청결도 <strong>{dirt.cleanlinessScore}%</strong></span>
               <span>{dirt.statusLabel}</span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                ref={magneticBtnRef}
-                type="button"
-                onClick={() => setEditorOpen((prev) => !prev)}
-                onPointerMove={handleMagneticMove}
-                onPointerLeave={handleMagneticLeave}
-                aria-expanded={isEditorOpen}
-                data-testid="toggle-car-editor-btn"
-                className="edit-car transition-transform duration-150 ease-out"
-              >
-                <Palette className="h-3.5 w-3.5" aria-hidden="true" />
-                {isEditorOpen ? '상태 수정 닫기' : '내 차 상태 수정'}
-              </button>
-            </div>
-
-            {/* @studiodle_-inspired floating circular OEM paint swatch dock */}
-            {vehicleColors.length > 1 ? (
+            {!isEditorOpen ? (
+              <p className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/75 px-3.5 py-1.5 text-xs font-semibold text-neutral-700 backdrop-blur-xs">
+                <Sparkles className="h-3.5 w-3.5 text-[#FF5A1F]" aria-hidden="true" />
+                차량을 클릭하면 세차 게러지 베이로 입장합니다
+              </p>
+            ) : vehicleColors.length > 1 ? (
               <div
                 role="group"
                 aria-label="순정 도장 색상 빠른 변경"
@@ -576,7 +588,7 @@ export function MyCarGarageWidget({
                     />
                   );
                 })}
-                <span className="ml-1 truncate text-[11px] font-bold text-neutral-700">
+                <span className="ml-1 truncate text-[11px] font-bold text-neutral-800">
                   {selectedColor.nameKo}
                 </span>
               </div>
@@ -618,17 +630,26 @@ export function MyCarGarageWidget({
             highlightedDirtKey={highlightedDirtKey}
             selectedPart={selectedPart}
             onSelectPart={(partId) => {
-              handleSelectPart(partId, { rotateToPreferred: false });
+              handleSelectPart(partId, { rotateToPreferred: true });
+              setCameraFocusPart(partId);
               setEditorOpen(true);
             }}
-            showDirtMarkers={showDirtMarkers}
+            showDirtMarkers={isEditorOpen && showDirtMarkers}
             onSelectDirtZone={(key) => {
               setHighlightedDirtKey(key);
               setEditorOpen(true);
             }}
-            onCarTap={() => setEditorOpen((prev) => !prev)}
+            onCarTap={() => {
+              if (isEditorOpen) {
+                setCameraFocusPart(null);
+              } else {
+                setEditorOpen(true);
+              }
+            }}
             onQuickUploadPhoto={() => quickPhotoInputRef.current?.click()}
             isEditorOpen={isEditorOpen}
+            cameraFocusPart={isEditorOpen ? cameraFocusPart : null}
+            onClearCameraFocus={() => setCameraFocusPart(null)}
             autoSpin={autoSpin}
             isWashing={isWashing}
             washSequenceId={washSequenceId}
@@ -1095,6 +1116,7 @@ export function MyCarGarageWidget({
           </div>
         </div>
       ) : null}
+      {isEditorOpen ? (
       <div className="garage-management">
         <div className="dirt-panel">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1137,7 +1159,10 @@ export function MyCarGarageWidget({
                     type="button"
                     data-testid={`dirt-part-chip-${part.id}`}
                     aria-pressed={isSelected}
-                    onClick={() => handleSelectPart(part.id)}
+                    onClick={() => {
+                      handleSelectPart(part.id, { rotateToPreferred: true });
+                      setCameraFocusPart(part.id);
+                    }}
                     className="part-option"
                   >
                     <div
@@ -1301,6 +1326,7 @@ export function MyCarGarageWidget({
           </button>
         </aside>
       </div>
+      ) : null}
     </section>
   );
 }
