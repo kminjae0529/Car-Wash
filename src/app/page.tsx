@@ -91,7 +91,8 @@ export default async function HomePage({
   });
 
   const rawTab = firstParam(resolved.tab)?.trim();
-  const initialTab: 'home' | 'products' | 'rankings' | 'carwashes' | 'all' =
+  const initialTab: 'home' | 'washlog' | 'products' | 'rankings' | 'carwashes' | 'all' =
+    rawTab === 'washlog' ||
     rawTab === 'products' ||
     rawTab === 'rankings' ||
     rawTab === 'carwashes' ||

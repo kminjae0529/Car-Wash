@@ -7,9 +7,7 @@ import {
   ChevronUp,
   MapPin,
   Sparkles,
-  Trophy,
 } from 'lucide-react';
-import { DriftIntroOverlay } from '@/components/features/DriftIntroOverlay';
 import { HeaderVehicleSelector } from '@/components/features/HeaderVehicleSelector';
 import { MyCarGarageWidget } from '@/components/features/MyCarGarageWidget';
 import { MyCarMiniWidget } from '@/components/features/MyCarMiniWidget';
@@ -61,6 +59,7 @@ const ProductDetailApiResponseSchema = createApiSuccessSchema(
 
 export type WorkspaceTabId =
   | 'home'
+  | 'washlog'
   | 'products'
   | 'rankings'
   | 'carwashes'
@@ -679,6 +678,7 @@ export function WashGuideWorkspace({
 
   const navItems = [
     { id: 'home', label: '내 차' },
+    { id: 'washlog', label: '날씨 · 세차일지' },
     { id: 'products', label: '세차용품' },
     { id: 'rankings', label: '인기 순위' },
     { id: 'carwashes', label: '주변 세차장' },
@@ -686,10 +686,6 @@ export function WashGuideWorkspace({
 
   return (
     <>
-      <DriftIntroOverlay
-        brandName={selectedVehicle.brand}
-        vehicleName={selectedVehicle.modelNameKo}
-      />
       <header className="site-header sticky top-0 z-40 bg-white">
         <div className="site-bar">
           <button
@@ -852,88 +848,123 @@ export function WashGuideWorkspace({
             </div>
           ) : null}
 
-          {/* Real-Time Weather Wash Index + 3-Step Checklist & Persistent My Garage Wash Log */}
+          {/* Visual Image Category Showcase (Home tab only: 세차용품 & 주변 세차장) */}
           {activeTab === 'home' ? (
-            <div className="grid gap-12 border-t border-slate-200 py-10 lg:grid-cols-12">
-              <div className="min-w-0 lg:col-span-6">
-                <WashWeatherChecklist
-                  materialId={materialId}
-                  dirt={garageState.dirt}
-                  recommendedProducts={recommendations.allRecommended.map(
-                    (r) => r.product,
-                  )}
-                />
-              </div>
-              <div className="min-w-0 lg:col-span-6">
-                <WashLogPanel
-                  vehicle={selectedVehicle}
-                  materialId={materialId}
-                  currentDirtScore={garageState.dirt.overallDirtScore}
-                  recommendedProducts={recommendations.allRecommended.map(
-                    (r) => r.product,
-                  )}
-                  onRestoreProfile={(nextVehId, nextMatId) => {
-                    handleVehicleChange(nextVehId);
-                    handleMaterialChange(nextMatId);
-                  }}
-                />
-              </div>
-            </div>
-          ) : null}
+            <section
+              aria-label="주요 카테고리 바로가기"
+              data-testid="home-visual-categories"
+              className="border-t border-slate-200 py-8"
+            >
+              <div className="grid gap-5 sm:grid-cols-2">
+                <button
+                  type="button"
+                  data-testid="home-category-card-products"
+                  onClick={() => setActiveTab('products')}
+                  className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
+                >
+                  <div className="relative flex h-44 items-center justify-center gap-4 overflow-hidden bg-gradient-to-br from-[#f6f4f0] via-[#efece6] to-[#e4dfd6] px-6 sm:h-48">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/products/bilt-hamber-touch-less.webp"
+                      alt="프리워시 세차용품"
+                      className="h-28 w-auto object-contain drop-shadow-md transition duration-300 group-hover:scale-105 sm:h-32"
+                    />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/products/gyeon-q2m-wetcoat.webp"
+                      alt="코팅 세차용품"
+                      className="h-32 w-auto object-contain drop-shadow-lg transition duration-300 group-hover:scale-110 sm:h-36"
+                    />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/products/carpro-reset.png"
+                      alt="카샴푸 세차용품"
+                      className="h-28 w-auto object-contain drop-shadow-md transition duration-300 group-hover:scale-105 sm:h-32"
+                    />
+                    <span className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-[#111111] shadow-xs backdrop-blur-xs">
+                      <Sparkles className="h-3 w-3 text-[#FF5A1F]" aria-hidden="true" />
+                      34종 재질별 추천
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 px-5 py-4">
+                    <div className="min-w-0">
+                      <p className="text-base font-bold text-[#111111]">세차용품</p>
+                      <p className="mt-0.5 text-sm text-slate-500">
+                        내 차 재질에 안전한 제품 추천 · 희석 비율 · 단계별 활용법
+                      </p>
+                    </div>
+                    <ArrowRight
+                      className="h-5 w-5 shrink-0 text-slate-400 transition group-hover:translate-x-1 group-hover:text-[#FF5A1F]"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </button>
 
-          {/* Quick Jump Menu Cards (Home tab only) */}
-          {activeTab === 'home' ? (
-            <div className="quick-links">
-              {(
-                [
-                  {
-                    tab: 'products',
-                    icon: Sparkles,
-                    title: '내 차 맞춤 세차용품',
-                    body: '재질별로 안전한 제품과 희석 비율, 단계별 사용법',
-                  },
-                  {
-                    tab: 'rankings',
-                    icon: Trophy,
-                    title: `${selectedVehicle.modelNameKo} 오너 인기 순위`,
-                    body: '같은 차 오너들이 가장 많이 쓰는 세차용품 TOP 5',
-                  },
-                  {
-                    tab: 'carwashes',
-                    icon: MapPin,
-                    title: '내 주변 세차장 찾기',
-                    body: '손세차·자동·셀프 세차장 평점과 무광/PPF 안전 여부',
-                  },
-                ] as const
-              ).map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.tab}
-                    type="button"
-                    onClick={() => setActiveTab(item.tab)}
-                    className="group flex items-center gap-4 py-6 text-left"
-                  >
-                    <span className="shrink-0 text-slate-700 transition group-hover:text-orange-700">
-                      <Icon className="h-5 w-5" aria-hidden="true" />
+                <button
+                  type="button"
+                  data-testid="home-category-card-carwashes"
+                  onClick={() => setActiveTab('carwashes')}
+                  className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
+                >
+                  <div className="relative h-44 w-full overflow-hidden bg-slate-100 sm:h-48">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/category-carwash-map.png"
+                      alt="내 위치 주변 세차장 지도 미리보기"
+                      className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-105"
+                    />
+                    <span className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-white/92 px-2.5 py-1 text-[11px] font-bold text-[#111111] shadow-xs backdrop-blur-xs">
+                      <MapPin className="h-3 w-3 text-[#FF5A1F]" aria-hidden="true" />
+                      실시간 도로 지도 · OSRM 경로
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1 text-[15px] font-semibold text-slate-950">
-                        {item.title}
-                        <ArrowRight
-                          className="h-4 w-4 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-slate-900"
-                          aria-hidden="true"
-                        />
-                      </span>
-                      <span className="mt-1 block text-sm leading-relaxed text-slate-500">
-                        {item.body}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 px-5 py-4">
+                    <div className="min-w-0">
+                      <p className="text-base font-bold text-[#111111]">주변 세차장</p>
+                      <p className="mt-0.5 text-sm text-slate-500">
+                        손세차·자동·셀프 세차장 위치와 무광/PPF 안전 여부 확인
+                      </p>
+                    </div>
+                    <ArrowRight
+                      className="h-5 w-5 shrink-0 text-slate-400 transition group-hover:translate-x-1 group-hover:text-[#FF5A1F]"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </button>
+              </div>
+            </section>
           ) : null}
+        </div>
+      ) : null}
+
+      {/* TAB 2: WEATHER & WASH LOG — DEDICATED CATEGORY */}
+      {activeTab === 'washlog' || activeTab === 'all' ? (
+        <div className="space-y-6" data-testid="tab-panel-washlog">
+          <div className="grid gap-12 border-t border-slate-200 py-10 lg:grid-cols-12">
+            <div className="min-w-0 lg:col-span-6">
+              <WashWeatherChecklist
+                materialId={materialId}
+                dirt={garageState.dirt}
+                recommendedProducts={recommendations.allRecommended.map(
+                  (r) => r.product,
+                )}
+              />
+            </div>
+            <div className="min-w-0 lg:col-span-6">
+              <WashLogPanel
+                vehicle={selectedVehicle}
+                materialId={materialId}
+                currentDirtScore={garageState.dirt.overallDirtScore}
+                recommendedProducts={recommendations.allRecommended.map(
+                  (r) => r.product,
+                )}
+                onRestoreProfile={(nextVehId, nextMatId) => {
+                  handleVehicleChange(nextVehId);
+                  handleMaterialChange(nextMatId);
+                }}
+              />
+            </div>
+          </div>
         </div>
       ) : null}
 

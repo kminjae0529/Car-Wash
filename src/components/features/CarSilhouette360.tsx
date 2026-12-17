@@ -1338,7 +1338,13 @@ export function CarSilhouette360({
                   data-testid={
                     compact ? 'car-360-canvas-compact' : 'car-360-canvas'
                   }
-                  className="relative z-10 h-full w-full object-contain drop-shadow-[0_12px_18px_rgba(15,23,42,0.20)]"
+                  className={`relative z-10 h-full w-full object-contain transition-transform duration-300 ease-out will-change-transform ${
+                    compact
+                      ? 'drop-shadow-[0_12px_18px_rgba(15,23,42,0.20)]'
+                      : isEditorOpen
+                        ? 'scale-[1.035] cursor-pointer drop-shadow-[0_22px_32px_rgba(255,90,31,0.22)] active:scale-[0.985]'
+                        : 'cursor-pointer drop-shadow-[0_12px_18px_rgba(15,23,42,0.20)] hover:scale-[1.02] active:scale-[0.985]'
+                  }`}
                   style={{
                     filter:
                       photoFilters.length > 0

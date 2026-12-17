@@ -3,6 +3,7 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
 import {
   Camera,
+  Check,
   CheckCircle2,
   Droplets,
   Eye,
@@ -10,7 +11,9 @@ import {
   ImagePlus,
   MapPin,
   Palette,
+  Pencil,
   PictureInPicture2,
+  RotateCcw,
   RotateCw,
   Shuffle,
   Sparkles,
@@ -378,6 +381,35 @@ export function MyCarGarageWidget({
   const selectedPartMeta = CAR_PART_META_MAP[selectedPart];
   const selectedPartValue = partDirt[selectedPart];
   const maxPartScore = Math.max(...Object.values(partDirt));
+  const customCarName = garageState.customName?.trim() || '';
+  const [isEditingIdentityName, setIsEditingIdentityName] = useState(false);
+  const [identityNameDraft, setIdentityNameDraft] = useState('');
+
+  const handleOpenIdentityNameEdit = () => {
+    setIdentityNameDraft(customCarName || vehicle.modelNameKo);
+    setIsEditingIdentityName(true);
+  };
+
+  const handleSaveIdentityName = () => {
+    const trimmed = identityNameDraft.trim().slice(0, 24);
+    updateClientGarageState(vehicle.id, (prev) => ({
+      ...prev,
+      customName:
+        trimmed.length > 0 && trimmed !== vehicle.modelNameKo
+          ? trimmed
+          : undefined,
+    }));
+    setIsEditingIdentityName(false);
+  };
+
+  const handleResetIdentityName = () => {
+    updateClientGarageState(vehicle.id, (prev) => ({
+      ...prev,
+      customName: undefined,
+    }));
+    setIdentityNameDraft(vehicle.modelNameKo);
+    setIsEditingIdentityName(false);
+  };
 
   return (
     <section aria-label="내 차 360도 가라지 및 오염도 위젯" data-testid="my-car-garage-widget">
@@ -385,12 +417,68 @@ export function MyCarGarageWidget({
         <div className="studio-inner">
           <div className="car-identity">
             <h2>
-              <span>{vehicle.brand}</span>{' '}{vehicle.modelNameKo}
+              <span>{vehicle.brand}</span>{' '}
+              {customCarName || vehicle.modelNameKo}
               <small>
-                {selectedYearLabel ? ` (${selectedYearLabel}) · ` : null}
+                {customCarName ? `${vehicle.modelNameKo} · ` : null}
+                {selectedYearLabel ? `(${selectedYearLabel}) · ` : null}
                 {selectedColor.nameKo}
               </small>
             </h2>
+
+            {isEditingIdentityName ? (
+              <div
+                data-testid="car-identity-name-editor"
+                className="mt-3 flex max-w-xs flex-wrap items-center gap-1.5"
+              >
+                <input
+                  type="text"
+                  value={identityNameDraft}
+                  maxLength={24}
+                  autoFocus
+                  aria-label="내 차 이름 입력"
+                  data-testid="car-identity-name-input"
+                  onChange={(e) => setIdentityNameDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSaveIdentityName();
+                    if (e.key === 'Escape') setIsEditingIdentityName(false);
+                  }}
+                  placeholder={vehicle.modelNameKo}
+                  className="min-h-[36px] flex-1 rounded-lg border border-black/15 bg-white/95 px-2.5 text-xs font-semibold text-neutral-900 outline-none focus:border-[#FF5A1F]"
+                />
+                <button
+                  type="button"
+                  data-testid="car-identity-save-name-btn"
+                  onClick={handleSaveIdentityName}
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-[#111111] px-2.5 text-xs font-bold text-white transition hover:bg-neutral-800"
+                >
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  저장
+                </button>
+                {customCarName ? (
+                  <button
+                    type="button"
+                    data-testid="car-identity-reset-name-btn"
+                    onClick={handleResetIdentityName}
+                    aria-label="차량 이름 초기화"
+                    className="inline-flex min-h-[36px] items-center rounded-lg border border-black/15 bg-white/90 px-2 text-xs font-semibold text-neutral-700 transition hover:bg-white"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+            ) : (
+              <button
+                type="button"
+                data-testid="car-identity-edit-name-btn"
+                onClick={handleOpenIdentityNameEdit}
+                className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-black/12 bg-white/75 px-3 py-1 text-xs font-semibold text-neutral-800 backdrop-blur-xs transition hover:border-black/25 hover:bg-white"
+              >
+                <Pencil className="h-3 w-3 text-[#FF5A1F]" aria-hidden="true" />
+                {customCarName ? '내 차 이름 수정' : '내 차 이름 수정하기'}
+              </button>
+            )}
+
             <div className="car-status">
               <span>청결도 <strong>{dirt.cleanlinessScore}%</strong></span>
               <span>{dirt.statusLabel}</span>

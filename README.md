@@ -8,7 +8,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Zod](https://img.shields.io/badge/Zod_Validation-3E67B1?style=flat-square&logo=zod&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-125%2F125_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-123%2F123_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright_E2E-90%2F90_PASS-2EAD33?style=flat-square&logo=playwright&logoColor=white)
 
 ---
@@ -20,14 +20,14 @@
 | **프로젝트명** | 카워시 가이드 (Car Wash Guide) |
 | **플랫폼** | Next.js 16 풀스택 웹 · macOS 상단바 동반 앱 · 모바일 PWA |
 | **등록 데이터** | 12개 제조사 · 246개 차종 (100% 실사 PNG) · 세차용품 34종 · 8대 재질 |
-| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 125/125 · `E2E` 90/90 |
+| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 123/123 · `E2E` 90/90 |
 
 ### 화면별 사용 방법
 
 | 메뉴 | 주요 조작 |
 | :--- | :--- |
-| 드리프트 인트로 | 첫 진입 시 반응형 60fps Canvas 드리프트 연출(타이어 스키드마크·연기·360° 프레임 회전) 후 메인 스튜디오로 자연 전환됩니다. (`건너뛰기`·`Escape`·`prefers-reduced-motion` 지원) |
-| 내 차 | 차량을 드래그하거나 각도를 선택합니다. 차량 또는 **내 차 상태 수정**을 누르면 색상과 오염도를 편집할 수 있습니다. |
+| 내 차 | 차량 이미지 터치(반응형 인터랙션) 또는 **내 차 상태 수정**으로 색상·오염도를 편집하고, **내 차 이름 수정하기**로 별명을 바로 변경합니다. 하단에 **세차용품**·**주변 세차장** 이미지 카테고리 카드를 제공합니다. |
+| 날씨 · 세차일지 | 실시간 기상·미세먼지 세차 지수, 3단계 체크리스트, 코팅 D-14 세차 일지 기록을 별도 카테고리에서 관리합니다. |
 | 내 차 관리 | **360° 영상 촬영 및 진단**, 화면 위젯, 잠금화면 위젯, 차량·연식·재질 변경을 모았습니다. |
 | 세차용품 | 재질을 고른 뒤 **제품 추천**, **활용법**, **맞춤 관리**로 바로 이동합니다. 재질별 금지 성분과 주의사항은 펼쳐서 확인합니다. |
 | 인기 순위 | 카테고리별 사용 비율, 리뷰 수와 평점을 비교하고 오너 평가에 연결된 출처를 열 수 있습니다. |
