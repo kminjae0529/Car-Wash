@@ -310,6 +310,7 @@ export interface CarSilhouette360Props {
   onCarTap?: () => void;
   onQuickUploadPhoto?: () => void;
   isEditorOpen?: boolean;
+  disableDragRotation?: boolean;
   cameraFocusPart?: CarPartId | null;
   onClearCameraFocus?: () => void;
   compact?: boolean;
@@ -359,6 +360,7 @@ export function CarSilhouette360({
   onCarTap,
   onQuickUploadPhoto,
   isEditorOpen = false,
+  disableDragRotation = false,
   cameraFocusPart = null,
   onClearCameraFocus,
   compact = false,
@@ -568,6 +570,9 @@ export function CarSilhouette360({
   }, [autoSpin, viewMode, isVr360]);
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (disableDragRotation) {
+      return;
+    }
     dragStartXRef.current = event.clientX;
     pointerDownXRef.current = event.clientX;
     movedPixelsRef.current = 0;
@@ -576,7 +581,7 @@ export function CarSilhouette360({
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (dragStartXRef.current === null) {
+    if (disableDragRotation || dragStartXRef.current === null) {
       return;
     }
     if (pointerDownXRef.current !== null) {
