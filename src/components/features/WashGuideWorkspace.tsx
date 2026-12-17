@@ -848,6 +848,40 @@ export function WashGuideWorkspace({
             </div>
           ) : null}
 
+          {/* LITHIC-inspired Editorial Studio Marquee Strip */}
+          {activeTab === 'home' ? (
+            <div
+              aria-hidden="true"
+              data-testid="studio-editorial-marquee"
+              className="editorial-marquee"
+            >
+              <div className="editorial-marquee-track">
+                {Array.from({ length: 2 }).map((_, dupIdx) => (
+                  <div key={dupIdx} className="flex items-center gap-9">
+                    <span className="editorial-marquee-item">
+                      <strong>WASHGUIDE</strong> STUDIO
+                    </span>
+                    <span className="editorial-marquee-item">
+                      360° OEM PAINT CONFIGURATOR
+                    </span>
+                    <span className="editorial-marquee-item">
+                      <strong>246</strong> VERIFIED VEHICLES
+                    </span>
+                    <span className="editorial-marquee-item">
+                      MATTE &amp; PPF SAFE CARE
+                    </span>
+                    <span className="editorial-marquee-item">
+                      <strong>OSRM</strong> LIVE CAR WASH RADAR
+                    </span>
+                    <span className="editorial-marquee-item">
+                      COATING D-14 AUTO SCHEDULE
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           {/* Visual Image Category Showcase (Home tab only: 세차용품 & 주변 세차장) */}
           {activeTab === 'home' ? (
             <section

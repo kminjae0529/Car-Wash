@@ -384,6 +384,41 @@ export function MyCarGarageWidget({
   const customCarName = garageState.customName?.trim() || '';
   const [isEditingIdentityName, setIsEditingIdentityName] = useState(false);
   const [identityNameDraft, setIdentityNameDraft] = useState('');
+  const studioRef = useRef<HTMLDivElement | null>(null);
+  const magneticBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const handleStudioPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'mouse') return;
+    const el = studioRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const nx = ((event.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
+    const ny = ((event.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
+    el.style.setProperty('--px', nx.toFixed(3));
+    el.style.setProperty('--py', ny.toFixed(3));
+  };
+
+  const handleStudioPointerLeave = () => {
+    const el = studioRef.current;
+    if (!el) return;
+    el.style.setProperty('--px', '0');
+    el.style.setProperty('--py', '0');
+  };
+
+  const handleMagneticMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType !== 'mouse') return;
+    const btn = magneticBtnRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const dx = ((event.clientX - rect.left) / rect.width - 0.5) * 10;
+    const dy = ((event.clientY - rect.top) / rect.height - 0.5) * 8;
+    btn.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+  };
+
+  const handleMagneticLeave = () => {
+    const btn = magneticBtnRef.current;
+    if (btn) btn.style.transform = 'translate3d(0, 0, 0)';
+  };
 
   const handleOpenIdentityNameEdit = () => {
     setIdentityNameDraft(customCarName || vehicle.modelNameKo);
@@ -413,12 +448,25 @@ export function MyCarGarageWidget({
 
   return (
     <section aria-label="내 차 360도 가라지 및 오염도 위젯" data-testid="my-car-garage-widget">
-      <div className="studio">
+      <div
+        ref={studioRef}
+        onPointerMove={handleStudioPointerMove}
+        onPointerLeave={handleStudioPointerLeave}
+        className="studio"
+      >
+        {/* LITHIC-inspired subtle analog film grain & oversized parallax watermark */}
+        <div className="studio-grain" aria-hidden="true" />
+        <div className="studio-watermark" aria-hidden="true">
+          {(vehicle.modelNameEn || vehicle.modelNameKo).toUpperCase()}
+        </div>
+
         <div className="studio-inner">
           <div className="car-identity">
-            <h2>
-              <span>{vehicle.brand}</span>{' '}
-              {customCarName || vehicle.modelNameKo}
+            <h2 key={`${vehicle.id}-${customCarName}`} className="overflow-hidden">
+              <span className="split-reveal">{vehicle.brand}</span>{' '}
+              <strong className="split-reveal font-inherit">
+                {customCarName || vehicle.modelNameKo}
+              </strong>
               <small>
                 {customCarName ? `${vehicle.modelNameKo} · ` : null}
                 {selectedYearLabel ? `(${selectedYearLabel}) · ` : null}
@@ -483,17 +531,58 @@ export function MyCarGarageWidget({
               <span>청결도 <strong>{dirt.cleanlinessScore}%</strong></span>
               <span>{dirt.statusLabel}</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setEditorOpen((prev) => !prev)}
-              aria-expanded={isEditorOpen}
-              data-testid="toggle-car-editor-btn"
-              className="edit-car"
-            >
-              <Palette className="h-3.5 w-3.5" aria-hidden="true" />
-              {isEditorOpen ? '상태 수정 닫기' : '내 차 상태 수정'}
-            </button>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                ref={magneticBtnRef}
+                type="button"
+                onClick={() => setEditorOpen((prev) => !prev)}
+                onPointerMove={handleMagneticMove}
+                onPointerLeave={handleMagneticLeave}
+                aria-expanded={isEditorOpen}
+                data-testid="toggle-car-editor-btn"
+                className="edit-car transition-transform duration-150 ease-out"
+              >
+                <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+                {isEditorOpen ? '상태 수정 닫기' : '내 차 상태 수정'}
+              </button>
+            </div>
+
+            {/* @studiodle_-inspired floating circular OEM paint swatch dock */}
+            {vehicleColors.length > 1 ? (
+              <div
+                role="group"
+                aria-label="순정 도장 색상 빠른 변경"
+                data-testid="studio-quick-color-dock"
+                className="studio-color-dock"
+              >
+                {vehicleColors.slice(0, 7).map((preset) => {
+                  const isActive = preset.id === selectedColor.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      title={preset.nameKo}
+                      aria-label={`순정 색상 ${preset.nameKo}`}
+                      aria-pressed={isActive}
+                      onClick={() =>
+                        updateGarage((prev) => ({
+                          ...prev,
+                          colorId: preset.id,
+                        }))
+                      }
+                      className="studio-color-dot"
+                      style={{ backgroundColor: preset.hex }}
+                    />
+                  );
+                })}
+                <span className="ml-1 truncate text-[11px] font-bold text-neutral-700">
+                  {selectedColor.nameKo}
+                </span>
+              </div>
+            ) : null}
           </div>
+          <div className="studio-stage-parallax">
           <CarSilhouette360
             vehicleId={vehicle.id}
             vehicleName={`${vehicle.brand} ${vehicle.modelNameKo}`}
@@ -544,6 +633,7 @@ export function MyCarGarageWidget({
             isWashing={isWashing}
             washSequenceId={washSequenceId}
           />
+          </div>
         </div>
       </div>
       <div className="viewer-controls" role="group" aria-label="차량 보기 설정">
