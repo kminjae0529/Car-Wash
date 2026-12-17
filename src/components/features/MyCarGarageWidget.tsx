@@ -422,8 +422,6 @@ export function MyCarGarageWidget({
     });
   }
 
-  // Smooth continuous 360° horizontal panorama offset (4.67px per degree ≈ 1680px per full 360° orbit)
-  const bayPanoramaOffsetPx = -unwrappedBay.cumulativeDeg * 4.67;
   const bayZoomOriginByPart: Record<CarPartId, string> = {
     hood: '50% 58%',
     bumper: '50% 76%',
@@ -549,19 +547,17 @@ export function MyCarGarageWidget({
               data-testid="wash-bay-360-backdrop"
               data-bay-degree={Math.round(continuousBayDegree)}
               aria-hidden="true"
-              style={{
-                transformOrigin: cameraFocusPart
-                  ? bayZoomOriginByPart[cameraFocusPart]
-                  : '50% 62%',
-                transform: cameraFocusPart ? 'scale(1.24)' : 'scale(1)',
-              }}
+              style={
+                {
+                  '--bay-deg': unwrappedBay.cumulativeDeg.toFixed(2),
+                  transformOrigin: cameraFocusPart
+                    ? bayZoomOriginByPart[cameraFocusPart]
+                    : '50% 62%',
+                  transform: cameraFocusPart ? 'scale(1.24)' : 'scale(1)',
+                } as React.CSSProperties
+              }
             >
-              <div
-                className="wash-bay-360-panorama"
-                style={{
-                  backgroundPositionX: `calc(50% + ${bayPanoramaOffsetPx.toFixed(1)}px)`,
-                }}
-              />
+              <div className="wash-bay-360-panorama" />
             </div>
             <div className="wash-bay-360-vignette" aria-hidden="true" />
             <div className="wash-bay-hud" data-testid="wash-bay-hud">
