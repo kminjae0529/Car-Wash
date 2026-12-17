@@ -1356,12 +1356,19 @@ export function CarSilhouette360({
           })()}
         >
           <div
-            className="relative flex h-full w-full shrink-0 items-center justify-center"
+            className={`relative flex h-full w-full shrink-0 items-center justify-center ${
+              isEditorOpen && !compact && isCutoutMode
+                ? 'wash-bay-car-grounded'
+                : ''
+            }`}
             style={{
               ...fittedStageStyle,
               ...studio3dTransform,
             }}
           >
+            {isEditorOpen && !compact && isCutoutMode ? (
+              <div className="wash-bay-tire-shadow" aria-hidden="true" />
+            ) : null}
             {isCutoutMode ? (
               <>
                 {/* eslint-disable-next-line @next/next/no-img-element */}

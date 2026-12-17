@@ -396,7 +396,7 @@ export function MyCarGarageWidget({
   } | null>(null);
 
   const vehicleTurntable = getVehicleTurntableData(vehicle.id);
-  const currentBayDegree =
+  const rawBayDegree =
     vehicleTurntable.frames[frameIndex]?.degree ??
     (activeAngle === 'front'
       ? 0
@@ -405,19 +405,25 @@ export function MyCarGarageWidget({
         : activeAngle === 'rear'
           ? 180
           : 270);
-  const baySpriteIndex = ((Math.round(currentBayDegree / 15) % 24) + 24) % 24;
-  const baySpriteCol = baySpriteIndex % 6;
-  const baySpriteRow = Math.floor(baySpriteIndex / 6);
-  const bayBgPosX = `${((baySpriteCol / 5) * 100).toFixed(4)}%`;
-  const bayBgPosY = `${((baySpriteRow / 3) * 100).toFixed(4)}%`;
+  const continuousBayDegree =
+    (((rawBayDegree + studioTiltDeg * 1.6) % 360) + 360) % 360;
+  const exactBayFrame = continuousBayDegree / 15;
+  const bayFrameA = Math.floor(exactBayFrame) % 24;
+  const bayFrameB = (bayFrameA + 1) % 24;
+  const bayBlendAlpha = exactBayFrame - Math.floor(exactBayFrame);
+  const getBayBgPos = (idx: number) => {
+    const col = idx % 6;
+    const row = Math.floor(idx / 6);
+    return `${((col / 5) * 100).toFixed(4)}% ${((row / 3) * 100).toFixed(4)}%`;
+  };
   const bayZoomOriginByPart: Record<CarPartId, string> = {
-    hood: '50% 52%',
-    bumper: '50% 68%',
-    wheel: '56% 70%',
-    tire: '58% 74%',
-    door: '56% 58%',
-    glass: '50% 38%',
-    roof: '50% 30%',
+    hood: '50% 58%',
+    bumper: '50% 76%',
+    wheel: '56% 78%',
+    tire: '58% 82%',
+    door: '56% 64%',
+    glass: '50% 44%',
+    roof: '50% 34%',
   };
 
   const handleEnterWashBay = () => {
@@ -527,22 +533,38 @@ export function MyCarGarageWidget({
         data-wash-bay={isEditorOpen ? 'open' : 'closed'}
         className={`studio ${isEditorOpen ? 'studio--wash-bay' : ''}`}
       >
-        {/* Self-Wash Bay 360° Rotating Garage Backdrop (Synced 1:1 with Car Rotation & Part Zoom) */}
+        {/* Self-Wash Bay 360° Smooth Dual-Layer Rotating Garage Backdrop (Synced 1:1 with Car Rotation & Part Zoom) */}
         {isEditorOpen ? (
           <>
             <div
-              className="wash-bay-360-backdrop"
+              className="wash-bay-360-stage"
               data-testid="wash-bay-360-backdrop"
-              data-bay-frame={baySpriteIndex}
+              data-bay-frame={bayFrameA}
               aria-hidden="true"
               style={{
-                backgroundPosition: `${bayBgPosX} ${bayBgPosY}`,
                 transformOrigin: cameraFocusPart
                   ? bayZoomOriginByPart[cameraFocusPart]
-                  : '50% 50%',
-                transform: cameraFocusPart ? 'scale(1.22)' : 'scale(1)',
+                  : '50% 62%',
+                transform: cameraFocusPart ? 'scale(1.24)' : 'scale(1)',
               }}
-            />
+            >
+              <div
+                className="wash-bay-360-layer"
+                style={{
+                  backgroundPosition: getBayBgPos(bayFrameA),
+                  opacity: 1,
+                  transform: `translate3d(${(-bayBlendAlpha * 2.4).toFixed(2)}%, 0, 0)`,
+                }}
+              />
+              <div
+                className="wash-bay-360-layer"
+                style={{
+                  backgroundPosition: getBayBgPos(bayFrameB),
+                  opacity: bayBlendAlpha,
+                  transform: `translate3d(${((1 - bayBlendAlpha) * 2.4).toFixed(2)}%, 0, 0)`,
+                }}
+              />
+            </div>
             <div className="wash-bay-360-vignette" aria-hidden="true" />
             <div className="wash-bay-hud" data-testid="wash-bay-hud">
               <div className="flex flex-wrap items-center gap-2">

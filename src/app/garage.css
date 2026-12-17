@@ -54,7 +54,32 @@
   width: min(100%, 960px);
 }
 .studio--wash-bay [data-view] {
-  height: clamp(360px, 50vh, 550px);
+  height: clamp(390px, 54vh, 570px);
+}
+.studio--wash-bay [data-view=cutout] > .camera-gaze-stage {
+  align-items: flex-end;
+  padding: 24px 16px 0;
+}
+.studio--wash-bay .wash-bay-car-grounded {
+  translate: 0 13%;
+}
+.studio--wash-bay .wash-bay-tire-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 11%;
+  width: 74%;
+  height: 14%;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(2, 6, 14, 0.78) 0%,
+    rgba(2, 6, 14, 0.45) 48%,
+    rgba(2, 6, 14, 0) 76%
+  );
+  filter: blur(6px);
+  pointer-events: none;
+  z-index: 5;
 }
 .studio--wash-bay .car-identity h2,
 .studio--wash-bay .car-identity h2 span,
@@ -73,24 +98,37 @@
   transform: translate3d(calc(-50% + var(--px) * -18px), calc(-50% + var(--py) * -10px), 0);
 }
 .studio--wash-bay .rotation-bar {
-  color: #e2e8f0;
+  color: #f1f5f9;
+  bottom: 8px;
+  padding: 2px 14px;
+  border-radius: 999px;
+  background: rgba(10, 15, 24, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
 }
 .studio--wash-bay .rotation-bar input::-webkit-slider-runnable-track {
-  background: rgba(226, 232, 240, 0.35);
+  background: rgba(226, 232, 240, 0.42);
 }
-/* 24-frame (6x4) 360° Self-Wash Detailing Garage Bay Spritesheet Backdrop */
-.wash-bay-360-backdrop {
+/* 24-frame (6x4) 360° Self-Wash Detailing Garage Bay Dual-Layer Crossfade Backdrop */
+.wash-bay-360-stage {
   position: absolute;
   inset: -4%;
   z-index: 0;
   pointer-events: none;
-  background-image: url('/wash-bay-360-sheet.jpg');
-  background-size: 600% 400%;
-  background-repeat: no-repeat;
-  filter: brightness(0.94) contrast(1.06) saturate(1.06);
+  overflow: hidden;
   transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1),
     transform-origin 650ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
+}
+.wash-bay-360-layer {
+  position: absolute;
+  inset: -2% -4%;
+  background-image: url('/wash-bay-360-sheet.jpg');
+  background-size: 600% 400%;
+  background-repeat: no-repeat;
+  filter: brightness(0.95) contrast(1.06) saturate(1.06);
+  transition: opacity 160ms linear, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
 }
 .wash-bay-360-vignette {
   position: absolute;
@@ -98,8 +136,8 @@
   z-index: 1;
   pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(10, 15, 24, 0.72) 0%, rgba(10, 15, 24, 0.14) 24%, rgba(10, 15, 24, 0.08) 70%, rgba(10, 15, 24, 0.78) 100%),
-    radial-gradient(ellipse 80% 70% at 50% 56%, transparent 52%, rgba(8, 12, 20, 0.42) 100%);
+    linear-gradient(180deg, rgba(10, 15, 24, 0.68) 0%, rgba(10, 15, 24, 0.1) 24%, rgba(10, 15, 24, 0.05) 72%, rgba(10, 15, 24, 0.72) 100%),
+    radial-gradient(ellipse 84% 72% at 50% 58%, transparent 54%, rgba(8, 12, 20, 0.38) 100%);
 }
 .wash-bay-hud {
   position: relative;
