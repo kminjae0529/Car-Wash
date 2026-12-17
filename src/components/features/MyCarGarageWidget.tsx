@@ -439,6 +439,18 @@ export function MyCarGarageWidget({
 
   const walkTimerRef = useRef<number | null>(null);
   const [isWalkingViewpoint, setIsWalkingViewpoint] = useState(false);
+  const [floorHover, setFloorHover] = useState<{
+    x: number;
+    y: number;
+    label: string;
+    zone: 'left' | 'right' | 'center';
+  } | null>(null);
+  const [floorRipple, setFloorRipple] = useState<{
+    id: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  const bayFloorZoneRef = useRef<HTMLDivElement | null>(null);
 
   const stopWalkAnimation = () => {
     if (walkTimerRef.current !== null) {
@@ -520,13 +532,78 @@ export function MyCarGarageWidget({
     walkToBayDegree(targetDeg, fallbackAngle);
   };
 
-  const handleStepBayViewpoint = (direction: -1 | 1) => {
+  const handleStepBayViewpoint = (direction: -1 | 1, steps = 1) => {
     const currentIdx = BAY_VIEWPOINTS.findIndex((vp) => vp.id === activeBayViewpointId);
     const safeIdx = currentIdx >= 0 ? currentIdx : 0;
     const nextVp =
-      BAY_VIEWPOINTS[(safeIdx + direction + BAY_VIEWPOINTS.length) % BAY_VIEWPOINTS.length];
+      BAY_VIEWPOINTS[
+        (safeIdx + direction * steps + BAY_VIEWPOINTS.length * 4) %
+          BAY_VIEWPOINTS.length
+      ];
     if (nextVp) {
       walkToBayDegree(nextVp.degree, nextVp.angle);
+    }
+  };
+
+  const handleBayFloorMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!isEditorOpen) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button, input, a, label')) {
+      setFloorHover(null);
+      return;
+    }
+    const el = bayFloorZoneRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const relX = event.clientX - rect.left;
+    const relY = event.clientY - rect.top;
+    const pctX = relX / Math.max(1, rect.width);
+    const pctY = relY / Math.max(1, rect.height);
+    if (pctY < 0.36) {
+      setFloorHover(null);
+      return;
+    }
+    const zone: 'left' | 'right' | 'center' =
+      pctX < 0.35 ? 'left' : pctX > 0.65 ? 'right' : 'center';
+    const label =
+      zone === 'left'
+        ? '클릭 → 왼쪽으로 걸어 이동'
+        : zone === 'right'
+          ? '클릭 → 오른쪽으로 걸어 이동'
+          : cameraFocusPart
+            ? '클릭 → 전체 시점 복귀'
+            : '클릭 → 가까이 보기';
+    setFloorHover({ x: relX, y: relY, label, zone });
+  };
+
+  const handleBayFloorClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!isEditorOpen) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button, input, a, label')) {
+      return;
+    }
+    const el = bayFloorZoneRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const relX = event.clientX - rect.left;
+    const relY = event.clientY - rect.top;
+    const pctX = relX / Math.max(1, rect.width);
+    const pctY = relY / Math.max(1, rect.height);
+    if (pctY < 0.36) return;
+
+    setFloorRipple((prev) => ({
+      id: (prev?.id ?? 0) + 1,
+      x: relX,
+      y: relY,
+    }));
+    if (pctX < 0.35) {
+      handleStepBayViewpoint(-1, 1);
+    } else if (pctX > 0.65) {
+      handleStepBayViewpoint(1, 1);
+    } else if (cameraFocusPart) {
+      setCameraFocusPart(null);
+    } else {
+      setCameraFocusPart(selectedPart);
     }
   };
 
@@ -776,35 +853,106 @@ export function MyCarGarageWidget({
           </div>
           ) : null}
           <div
-            className={`studio-stage-parallax relative ${
-              isEditorOpen && isWalkingViewpoint ? 'wash-bay-walking-pulse' : ''
-            }`}
+            ref={bayFloorZoneRef}
+            onMouseMove={isEditorOpen ? handleBayFloorMouseMove : undefined}
+            onMouseLeave={isEditorOpen ? () => setFloorHover(null) : undefined}
+            onClick={isEditorOpen ? handleBayFloorClick : undefined}
+            className="studio-stage-parallax relative"
           >
-          {/* Roadview-style Floor Step Navigation Buttons inside Wash Bay */}
+          {/* Naver Roadview 3D Floor Hover Cursor & Click Ripple */}
+          {isEditorOpen ? (
+            <div className="roadview-floor-layer" aria-hidden="true">
+              {floorHover ? (
+                <>
+                  <div
+                    className="roadview-floor-cursor"
+                    style={{ left: `${floorHover.x}px`, top: `${floorHover.y}px` }}
+                  />
+                  <div
+                    className="roadview-floor-label"
+                    style={{ left: `${floorHover.x}px`, top: `${floorHover.y}px` }}
+                  >
+                    {floorHover.label}
+                  </div>
+                </>
+              ) : null}
+              {floorRipple ? (
+                <div
+                  key={floorRipple.id}
+                  className="roadview-click-ripple"
+                  style={{ left: `${floorRipple.x}px`, top: `${floorRipple.y}px` }}
+                />
+              ) : null}
+            </div>
+          ) : null}
+          {/* Naver Roadview 3D Perspective Ground Waypoint Pads on the Wet Epoxy Floor */}
           {isEditorOpen ? (
             <>
               <button
                 type="button"
                 data-testid="bay-walk-left-btn"
-                aria-label="왼쪽 시점으로 이동"
-                onClick={() => handleStepBayViewpoint(-1)}
-                className="roadview-step-btn roadview-step-btn--left"
+                aria-label="왼쪽으로 한 걸음 이동"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleStepBayViewpoint(-1, 1);
+                }}
+                className="roadview-ground-pad roadview-ground-pad--left"
               >
-                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-                <span className="hidden sm:inline">좌측 이동</span>
+                <span className="roadview-ground-pad-disc">
+                  <ChevronLeft className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <span className="roadview-ground-pad-text">좌측 이동</span>
+              </button>
+              <button
+                type="button"
+                data-testid="bay-walk-far-left-btn"
+                aria-label="좌측 측면으로 이동"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleStepBayViewpoint(-1, 2);
+                }}
+                className="roadview-ground-pad roadview-ground-pad--far-left hidden sm:flex"
+              >
+                <span className="roadview-ground-pad-disc !h-11 !w-11">
+                  <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="roadview-ground-pad-text">옆면으로</span>
               </button>
               <button
                 type="button"
                 data-testid="bay-walk-right-btn"
-                aria-label="오른쪽 시점으로 이동"
-                onClick={() => handleStepBayViewpoint(1)}
-                className="roadview-step-btn roadview-step-btn--right"
+                aria-label="오른쪽으로 한 걸음 이동"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleStepBayViewpoint(1, 1);
+                }}
+                className="roadview-ground-pad roadview-ground-pad--right"
               >
-                <span className="hidden sm:inline">우측 이동</span>
-                <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                <span className="roadview-ground-pad-disc">
+                  <ChevronRight className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <span className="roadview-ground-pad-text">우측 이동</span>
+              </button>
+              <button
+                type="button"
+                data-testid="bay-walk-far-right-btn"
+                aria-label="우측 측면으로 이동"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleStepBayViewpoint(1, 2);
+                }}
+                className="roadview-ground-pad roadview-ground-pad--far-right hidden sm:flex"
+              >
+                <span className="roadview-ground-pad-disc !h-11 !w-11">
+                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="roadview-ground-pad-text">옆면으로</span>
               </button>
             </>
           ) : null}
+          <div
+            className={isEditorOpen && isWalkingViewpoint ? 'wash-bay-walking-pulse' : undefined}
+          >
           <CarSilhouette360
             vehicleId={vehicle.id}
             vehicleName={`${vehicle.brand} ${vehicle.modelNameKo}`}
@@ -871,6 +1019,7 @@ export function MyCarGarageWidget({
             isWashing={isWashing}
             washSequenceId={washSequenceId}
           />
+          </div>
           </div>
         </div>
         {isEditorOpen ? (

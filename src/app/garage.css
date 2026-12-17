@@ -68,40 +68,153 @@
   background-repeat: no-repeat;
   filter: brightness(0.95) contrast(1.06) saturate(1.03);
 }
-/* Roadview-style Floor Step Navigation Buttons & Walking Step Pulse */
-.roadview-step-btn {
+/* Naver Roadview-style 3D Perspective Floor Cursor, Ground Waypoint Chevrons & Click Ripple */
+.roadview-floor-layer {
   position: absolute;
-  bottom: 22%;
-  z-index: 32;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 40px;
-  padding: 0 12px;
+  inset: 0;
+  z-index: 22;
+  pointer-events: none;
+  overflow: hidden;
+}
+.roadview-floor-cursor {
+  position: absolute;
+  width: 66px;
+  height: 66px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(15, 23, 42, 0.62);
+  border: 2.5px solid rgba(255, 255, 255, 0.92);
+  background: radial-gradient(
+    circle,
+    rgba(56, 189, 248, 0.36) 0%,
+    rgba(255, 255, 255, 0.16) 58%,
+    transparent 74%
+  );
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.55), inset 0 0 10px rgba(255, 255, 255, 0.45);
+  transform: translate(-50%, -50%) perspective(420px) rotateX(64deg);
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+.roadview-floor-cursor::after {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+}
+.roadview-floor-label {
+  position: absolute;
+  transform: translate(-50%, -155%);
+  white-space: nowrap;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   color: #f8fafc;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+@keyframes roadview-ripple-expand {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) perspective(420px) rotateX(64deg) scale(0.45);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) perspective(420px) rotateX(64deg) scale(1.9);
+  }
+}
+.roadview-click-ripple {
+  position: absolute;
+  width: 72px;
+  height: 72px;
+  border-radius: 999px;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 20px rgba(56, 189, 248, 0.8);
+  pointer-events: none;
+  animation: roadview-ripple-expand 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+/* 3D Perspective Ground Chevrons Painted Flat on the Wash Bay Epoxy Floor */
+.roadview-ground-pad {
+  position: absolute;
+  bottom: 12%;
+  z-index: 32;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  pointer-events: auto;
+  cursor: pointer;
+  color: #ffffff;
+  transition: transform 180ms ease, opacity 180ms ease;
+}
+.roadview-ground-pad-disc {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.78);
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(15, 23, 42, 0.52) 72%
+  );
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: perspective(420px) rotateX(58deg);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 14px rgba(56, 189, 248, 0.35);
   transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease;
 }
-.roadview-step-btn:hover {
-  background: rgba(249, 81, 24, 0.9);
-  border-color: rgba(255, 255, 255, 0.55);
-  transform: scale(1.05);
+.roadview-ground-pad:hover .roadview-ground-pad-disc {
+  transform: perspective(420px) rotateX(54deg) scale(1.14);
+  border-color: #ffffff;
+  background: radial-gradient(
+    circle,
+    rgba(249, 81, 24, 0.88) 0%,
+    rgba(249, 81, 24, 0.35) 75%
+  );
 }
-.roadview-step-btn--left {
-  left: clamp(6px, 2vw, 22px);
+.roadview-ground-pad-text {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(6px);
+  white-space: nowrap;
 }
-.roadview-step-btn--right {
-  right: clamp(6px, 2vw, 22px);
+.roadview-ground-pad--left {
+  left: clamp(10px, 6vw, 84px);
+}
+.roadview-ground-pad--right {
+  right: clamp(10px, 6vw, 84px);
+}
+.roadview-ground-pad--far-left {
+  left: clamp(72px, 16vw, 190px);
+  bottom: 24%;
+}
+.roadview-ground-pad--far-right {
+  right: clamp(72px, 16vw, 190px);
+  bottom: 24%;
+}
+/* Signature Naver Roadview Forward Step-Zoom Transition while walking to clicked spot */
+@keyframes roadview-step-glide {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  38% {
+    transform: scale(1.075);
+    filter: brightness(1.06);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
 }
 .wash-bay-walking-pulse {
-  transition: transform 180ms ease-out;
-  transform: scale(1.018);
+  animation: roadview-step-glide 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .studio--wash-bay [data-view=cutout] > .camera-gaze-stage {
   align-items: flex-end;
