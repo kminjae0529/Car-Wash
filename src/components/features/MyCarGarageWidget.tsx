@@ -647,6 +647,7 @@ export function MyCarGarageWidget({
         {isEditorOpen ? (
           <div className="relative z-10 mt-3 w-full">
             <WashBay3DCanvas
+              vehicleId={vehicle.id}
               vehicleName={`${vehicle.brand} ${customCarName || vehicle.modelNameKo}`}
               segment={vehicle.segment}
               color={selectedColor}

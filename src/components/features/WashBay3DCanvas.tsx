@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type {
   CarPartId,
   DirtAnalysisResult,
@@ -10,8 +11,13 @@ import type {
 } from '@/types/wash';
 import type { CarColorPreset } from '@/lib/car-garage-storage';
 import { getPartDirtLevels } from '@/lib/dirt-analyzer';
+import {
+  buildIoniq53DCar,
+  type Built3DCarModel,
+} from '@/lib/three-ioniq5-builder';
 
 export interface WashBay3DCanvasProps {
+  vehicleId: string;
   vehicleName: string;
   segment: VehicleSegment;
   color: CarColorPreset;
@@ -362,6 +368,7 @@ interface Built3DCar {
   root: THREE.Group;
   partMaterials: Record<CarPartId, THREE.MeshPhysicalMaterial[]>;
   partMeshes: THREE.Mesh[];
+  disposables?: Array<{ dispose: () => void }>;
 }
 
 function buildParked3DCar(
@@ -738,6 +745,7 @@ function buildParked3DCar(
 }
 
 export function WashBay3DCanvas({
+  vehicleId,
   vehicleName,
   segment,
   color,
@@ -774,7 +782,7 @@ export function WashBay3DCanvas({
     lookAt: new THREE.Vector3(...DEFAULT_LOOK_AT),
   });
 
-  const builtCarRef = useRef<Built3DCar | null>(null);
+  const builtCarRef = useRef<Built3DCar | Built3DCarModel | null>(null);
   const baseColorHexRef = useRef(color.hex);
   const isMatteRef = useRef(materialId === 'matte-paint');
   const partDirtRef = useRef(getPartDirtLevels(dirt));
@@ -908,6 +916,14 @@ export function WashBay3DCanvas({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#10151d');
     scene.fog = new THREE.Fog('#10151d', 11, 22);
+
+    // Photorealistic showroom clearcoat & metallic reflections via RoomEnvironment PMREM
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
+    scene.environment = envRT.texture;
+    roomEnv.dispose();
+    pmremGenerator.dispose();
 
     const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 40);
 
@@ -1078,11 +1094,16 @@ export function WashBay3DCanvas({
     scene.add(hoverRing);
 
     // 3. Build Stationary 3D Parked Car at (0, 0, 0) — NEVER ROTATES!
-    const builtCar = buildParked3DCar(
-      segment,
-      baseColorHexRef.current,
-      isMatteRef.current,
-    );
+    // Use dedicated sculptural Hyundai IONIQ 5 3D model when testing IONIQ 5 / IONIQ 5 N
+    const isIoniq5 =
+      vehicleId === 'hyundai-ioniq-5' || vehicleId === 'hyundai-ioniq-5-n';
+    const builtCar: Built3DCar | Built3DCarModel = isIoniq5
+      ? buildIoniq53DCar(baseColorHexRef.current, isMatteRef.current)
+      : buildParked3DCar(
+          segment,
+          baseColorHexRef.current,
+          isMatteRef.current,
+        );
     builtCarRef.current = builtCar;
     scene.add(builtCar.root);
     applyMaterialsToCar();
@@ -1289,13 +1310,19 @@ export function WashBay3DCanvas({
       renderer.domElement.removeEventListener('pointerleave', handlePointerLeave);
       floorTex.dispose();
       ceilingTex.dispose();
+      envRT.dispose();
       for (const tex of loadedWallTextures) {
         tex.dispose();
+      }
+      if (builtCar.disposables) {
+        for (const item of builtCar.disposables) {
+          item.dispose();
+        }
       }
       renderer.dispose();
       builtCarRef.current = null;
     };
-  }, [segment]);
+  }, [vehicleId, segment]);
 
   return (
     <div
