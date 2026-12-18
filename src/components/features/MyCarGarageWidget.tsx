@@ -1,12 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import dynamic from 'next/dynamic';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import {
   Camera,
   Check,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Droplets,
   Eye,
   EyeOff,
@@ -27,7 +26,21 @@ import {
   CarSilhouette360,
   type DirtMetricKey,
 } from '@/components/features/CarSilhouette360';
-import { WashBay3DRoom } from '@/components/features/WashBay3DRoom';
+
+const WashBay3DCanvas = dynamic(
+  () =>
+    import('@/components/features/WashBay3DCanvas').then(
+      (mod) => mod.WashBay3DCanvas,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-[clamp(400px,56vh,590px)] w-full items-center justify-center bg-[#10151d] text-sm font-semibold text-slate-300">
+        3D 셀프 세차장 베이를 준비하는 중...
+      </div>
+    ),
+  },
+);
 import { describeDirtSymptoms } from '@/lib/car-dirt-renderer';
 import {
   getClientGarageSnapshot,
@@ -44,7 +57,6 @@ import {
   getVehicleColorPresets,
   resolveVehicleColorPreset,
 } from '@/data/vehicle-colors';
-import { getVehicleTurntableData } from '@/data/vehicle-photos';
 import { addWashLogEntry } from '@/lib/wash-log-storage';
 import {
   CAR_PART_META,
@@ -402,34 +414,28 @@ export function MyCarGarageWidget({
     id: string;
     label: string;
     degree: number;
-    angle: CarAngleId;
   }> = [
-    { id: 'front', label: '정면', degree: 0, angle: 'front' },
-    { id: 'front-right', label: '전측방(우)', degree: 36, angle: 'front' },
-    { id: 'right', label: '우측방', degree: 90, angle: 'right' },
-    { id: 'rear-right', label: '후측방(우)', degree: 135, angle: 'rear' },
-    { id: 'rear', label: '후방', degree: 180, angle: 'rear' },
-    { id: 'rear-left', label: '후측방(좌)', degree: 225, angle: 'rear' },
-    { id: 'left', label: '좌측방', degree: 270, angle: 'left' },
-    { id: 'front-left', label: '전측방(좌)', degree: 324, angle: 'front' },
+    { id: 'front', label: '정면', degree: 0 },
+    { id: 'front-right', label: '전측방(우)', degree: 45 },
+    { id: 'right', label: '우측방', degree: 90 },
+    { id: 'rear-right', label: '후측방(우)', degree: 135 },
+    { id: 'rear', label: '후방', degree: 180 },
+    { id: 'rear-left', label: '후측방(좌)', degree: 225 },
+    { id: 'left', label: '좌측방', degree: 270 },
+    { id: 'front-left', label: '전측방(좌)', degree: 315 },
   ];
 
-  const vehicleTurntable = getVehicleTurntableData(vehicle.id);
-  const currentViewDegree =
-    vehicleTurntable.frames[frameIndex]?.degree ??
-    (activeAngle === 'front'
-      ? 0
-      : activeAngle === 'right'
-        ? 90
-        : activeAngle === 'rear'
-          ? 180
-          : 270);
+  const [bayCameraDeg, setBayCameraDeg] = useState<number>(0);
+  const [bayViewCmd, setBayViewCmd] = useState<{ deg: number; seq: number }>({
+    deg: 0,
+    seq: 0,
+  });
 
   const activeBayViewpointId = (() => {
     let bestId = 'front';
     let bestDiff = Infinity;
     for (const vp of BAY_VIEWPOINTS) {
-      const diff = Math.abs((((currentViewDegree - vp.degree + 540) % 360) - 180));
+      const diff = Math.abs((((bayCameraDeg - vp.degree + 540) % 360) - 180));
       if (diff < bestDiff) {
         bestDiff = diff;
         bestId = vp.id;
@@ -438,209 +444,12 @@ export function MyCarGarageWidget({
     return bestId;
   })();
 
-  const walkRafRef = useRef<number | null>(null);
-  const [smoothCamDeg, setSmoothCamDeg] = useState<number>(currentViewDegree);
-  const smoothCamDegRef = useRef<number>(currentViewDegree);
-  const [floorHover, setFloorHover] = useState<{
-    x: number;
-    y: number;
-    label: string;
-    zone: 'left' | 'right' | 'center';
-  } | null>(null);
-  const [floorRipple, setFloorRipple] = useState<{
-    id: number;
-    x: number;
-    y: number;
-  } | null>(null);
-  const bayFloorZoneRef = useRef<HTMLDivElement | null>(null);
-
-  const stopWalkAnimation = () => {
-    if (walkRafRef.current !== null) {
-      window.cancelAnimationFrame(walkRafRef.current);
-      walkRafRef.current = null;
-    }
-  };
-
-  useEffect(() => {
-    return () => {
-      if (walkRafRef.current !== null) {
-        window.cancelAnimationFrame(walkRafRef.current);
-        walkRafRef.current = null;
-      }
-    };
-  }, []);
-
-  // Sync smoothCamDeg immediately when user manually drags/slides the 360° car outside walk animation
-  const syncSmoothCamToDegree = (deg: number) => {
-    const prev = smoothCamDegRef.current;
-    let delta = ((deg - prev) % 360 + 540) % 360 - 180;
-    if (Number.isNaN(delta)) delta = 0;
-    const next = prev + delta;
-    smoothCamDegRef.current = next;
-    setSmoothCamDeg(next);
-  };
-
-  const findClosestFrameIndexForDegree = (targetDeg: number) => {
-    let bestIdx = 0;
-    let bestDiff = Infinity;
-    for (let i = 0; i < vehicleTurntable.frames.length; i++) {
-      const frame = vehicleTurntable.frames[i];
-      if (!frame) continue;
-      const diff = Math.abs((((frame.degree - targetDeg + 540) % 360) - 180));
-      if (diff < bestDiff) {
-        bestDiff = diff;
-        bestIdx = i;
-      }
-    }
-    return bestIdx;
-  };
-
-  const walkToBayDegree = (
-    targetDeg: number,
-    fallbackAngle: CarAngleId,
-    onArrived?: () => void,
-  ) => {
-    stopWalkAnimation();
+  const handleSelectBayViewpoint = (targetDeg: number) => {
     setCameraFocusPart(null);
-
-    const startDeg = smoothCamDegRef.current;
-    const normalizedStart = ((startDeg % 360) + 360) % 360;
-    let shortestDelta = ((targetDeg - normalizedStart + 540) % 360) - 180;
-    if (Math.abs(shortestDelta) < 0.5) {
-      onArrived?.();
-      return;
-    }
-    if (shortestDelta === -180) shortestDelta = 180;
-
-    const endDeg = startDeg + shortestDelta;
-    const durationMs = Math.max(320, Math.min(820, Math.abs(shortestDelta) * 4.4));
-    const startTime = performance.now();
-    const isVr = vehicleTurntable.mode === 'vr360' && vehicleTurntable.frames.length > 1;
-    let lastSyncedFrame = -1;
-
-    const tick = (now: number) => {
-      const elapsed = now - startTime;
-      const t = Math.min(1, elapsed / durationMs);
-      // Smooth easeInOutCubic walking stride
-      const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      const currentDeg = startDeg + shortestDelta * eased;
-      smoothCamDegRef.current = currentDeg;
-      setSmoothCamDeg(currentDeg);
-
-      if (isVr) {
-        const normalized = ((currentDeg % 360) + 360) % 360;
-        const nextFrameIdx = findClosestFrameIndexForDegree(normalized);
-        if (nextFrameIdx !== lastSyncedFrame) {
-          lastSyncedFrame = nextFrameIdx;
-          const chosen = vehicleTurntable.frames[nextFrameIdx];
-          updateClientGarageViewState(vehicle.id, (prev) => ({
-            ...prev,
-            activeAngle: chosen?.angleGroup ?? fallbackAngle,
-            frameIndex: nextFrameIdx,
-            autoSpin: false,
-          }));
-        }
-      } else if (t >= 0.5 && lastSyncedFrame !== 1) {
-        lastSyncedFrame = 1;
-        setGarageViewAngle(vehicle.id, fallbackAngle);
-      }
-
-      if (t < 1) {
-        walkRafRef.current = window.requestAnimationFrame(tick);
-      } else {
-        smoothCamDegRef.current = endDeg;
-        setSmoothCamDeg(endDeg);
-        walkRafRef.current = null;
-        onArrived?.();
-      }
-    };
-
-    walkRafRef.current = window.requestAnimationFrame(tick);
-  };
-
-  const handleSelectBayViewpoint = (targetDeg: number, fallbackAngle: CarAngleId) => {
-    walkToBayDegree(targetDeg, fallbackAngle);
-  };
-
-  const handleStepBayViewpoint = (direction: -1 | 1, steps = 1) => {
-    const currentIdx = BAY_VIEWPOINTS.findIndex((vp) => vp.id === activeBayViewpointId);
-    const safeIdx = currentIdx >= 0 ? currentIdx : 0;
-    const nextVp =
-      BAY_VIEWPOINTS[
-        (safeIdx + direction * steps + BAY_VIEWPOINTS.length * 4) %
-          BAY_VIEWPOINTS.length
-      ];
-    if (nextVp) {
-      walkToBayDegree(nextVp.degree, nextVp.angle);
-    }
-  };
-
-  const handleBayFloorMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (!isEditorOpen) return;
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('button, input, a, label')) {
-      setFloorHover(null);
-      return;
-    }
-    const el = bayFloorZoneRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const relX = event.clientX - rect.left;
-    const relY = event.clientY - rect.top;
-    const pctX = relX / Math.max(1, rect.width);
-    const pctY = relY / Math.max(1, rect.height);
-    if (pctY < 0.36) {
-      setFloorHover(null);
-      return;
-    }
-    const zone: 'left' | 'right' | 'center' =
-      pctX < 0.35 ? 'left' : pctX > 0.65 ? 'right' : 'center';
-    const label =
-      zone === 'left'
-        ? '클릭 → 왼쪽으로 걸어 이동'
-        : zone === 'right'
-          ? '클릭 → 오른쪽으로 걸어 이동'
-          : cameraFocusPart
-            ? '클릭 → 전체 시점 복귀'
-            : '클릭 → 가까이 보기';
-    setFloorHover({ x: relX, y: relY, label, zone });
-  };
-
-  const handleBayFloorClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (!isEditorOpen) return;
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('button, input, a, label')) {
-      return;
-    }
-    const el = bayFloorZoneRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const relX = event.clientX - rect.left;
-    const relY = event.clientY - rect.top;
-    const pctX = relX / Math.max(1, rect.width);
-    const pctY = relY / Math.max(1, rect.height);
-    if (pctY < 0.36) return;
-
-    setFloorRipple((prev) => ({
-      id: (prev?.id ?? 0) + 1,
-      x: relX,
-      y: relY,
-    }));
-    if (pctX < 0.35) {
-      // Clicking left side of floor walks camera to the left (+degree brings -X floor to viewer's feet)
-      handleStepBayViewpoint(1, 1);
-    } else if (pctX > 0.65) {
-      // Clicking right side of floor walks camera to the right (-degree brings +X floor to viewer's feet)
-      handleStepBayViewpoint(-1, 1);
-    } else if (cameraFocusPart) {
-      setCameraFocusPart(null);
-    } else {
-      setCameraFocusPart(selectedPart);
-    }
+    setBayViewCmd((prev) => ({ deg: targetDeg, seq: prev.seq + 1 }));
   };
 
   const handleEnterWashBay = () => {
-    stopWalkAnimation();
     washBaySnapshotRef.current = {
       garage: {
         ...garageState,
@@ -659,18 +468,12 @@ export function MyCarGarageWidget({
     };
     setCameraFocusPart(null);
     setStatusNotice(null);
-    updateClientGarageViewState(vehicle.id, (prev) => ({
-      ...prev,
-      autoSpin: false,
-    }));
-    setGarageViewAngle(vehicle.id, 'front');
-    smoothCamDegRef.current = 0;
-    setSmoothCamDeg(0);
+    setBayCameraDeg(0);
+    setBayViewCmd((prev) => ({ deg: 0, seq: prev.seq + 1 }));
     setEditorOpen(true);
   };
 
   const handleCompleteWashBay = () => {
-    stopWalkAnimation();
     washBaySnapshotRef.current = null;
     setCameraFocusPart(null);
     setIsEditingIdentityName(false);
@@ -679,7 +482,6 @@ export function MyCarGarageWidget({
   };
 
   const handleCancelWashBay = () => {
-    stopWalkAnimation();
     const snapshot = washBaySnapshotRef.current;
     if (snapshot) {
       updateGarage(() => snapshot.garage);
@@ -751,25 +553,13 @@ export function MyCarGarageWidget({
         data-wash-bay={isEditorOpen ? 'open' : 'closed'}
         className={`studio ${isEditorOpen ? 'studio--wash-bay' : ''}`}
       >
-        {/* True 3D Self-Wash Bay Room (Car stays parked in center while your camera walks around in 3D!) */}
-        {isEditorOpen ? (
-          <>
-            <WashBay3DRoom
-              cameraAngleDeg={smoothCamDeg}
-              zoomScale={cameraFocusPart ? 1.35 : 1}
-              onWalkToDegree={handleSelectBayViewpoint}
-            />
-            <div className="wash-bay-360-vignette" aria-hidden="true" />
-          </>
-        ) : null}
-
-        {/* Self-Wash Bay Top HUD (only when editing inside bay) */}
+        {/* Self-Wash Bay Top HUD (only when editing inside 3D bay) */}
         {isEditorOpen ? (
             <div className="wash-bay-hud" data-testid="wash-bay-hud">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-md">
                   <span className="h-2 w-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
-                  BAY 01 · 셀프 세차장
+                  BAY 01 · 3D 셀프 세차장
                 </div>
                 <div className="inline-flex flex-wrap items-center gap-2 text-sm font-bold text-white">
                   <span>
@@ -854,210 +644,116 @@ export function MyCarGarageWidget({
             </div>
         ) : null}
 
-        {/* LITHIC-inspired subtle analog film grain & oversized parallax watermark */}
-        <div className="studio-grain" aria-hidden="true" />
-        <div className="studio-watermark" aria-hidden="true">
-          {(vehicle.modelNameEn || vehicle.modelNameKo).toUpperCase()}
-        </div>
-
-        <div className="studio-inner">
-          {!isEditorOpen ? (
-          <div className="car-identity">
-            <h2 key={`${vehicle.id}-${customCarName}`} className="overflow-hidden">
-              <span className="split-reveal">{vehicle.brand}</span>{' '}
-              <strong className="split-reveal font-inherit">
-                {customCarName || vehicle.modelNameKo}
-              </strong>
-              <small>
-                {customCarName ? `${vehicle.modelNameKo} · ` : null}
-                {selectedYearLabel ? `(${selectedYearLabel}) · ` : null}
-                {selectedColor.nameKo}
-              </small>
-            </h2>
-
-            <div className="car-status">
-              <span>청결도 <strong>{dirt.cleanlinessScore}%</strong></span>
-              <span>{dirt.statusLabel}</span>
+        {isEditorOpen ? (
+          <div className="relative z-10 mt-3 w-full">
+            <WashBay3DCanvas
+              vehicleName={`${vehicle.brand} ${customCarName || vehicle.modelNameKo}`}
+              segment={vehicle.segment}
+              color={selectedColor}
+              materialId={materialId}
+              dirt={dirt}
+              selectedPart={selectedPart}
+              cameraFocusPart={cameraFocusPart}
+              targetViewpointDeg={bayViewCmd.deg}
+              targetViewpointSeq={bayViewCmd.seq}
+              onSelectPart={(partId) => {
+                handleSelectPart(partId, { rotateToPreferred: false });
+                setCameraFocusPart(partId);
+              }}
+              onClearCameraFocus={() => setCameraFocusPart(null)}
+              onCameraAngleChange={(deg) => setBayCameraDeg(deg)}
+            />
+          </div>
+        ) : (
+          <>
+            {/* LITHIC-inspired subtle analog film grain & oversized parallax watermark */}
+            <div className="studio-grain" aria-hidden="true" />
+            <div className="studio-watermark" aria-hidden="true">
+              {(vehicle.modelNameEn || vehicle.modelNameKo).toUpperCase()}
             </div>
 
-            <p className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/75 px-3.5 py-1.5 text-xs font-semibold text-neutral-700 backdrop-blur-xs">
-              <Sparkles className="h-3.5 w-3.5 text-[#FF5A1F]" aria-hidden="true" />
-              차량을 클릭하면 셀프 세차장 베이로 입장합니다
-            </p>
-          </div>
-          ) : null}
-          <div
-            ref={bayFloorZoneRef}
-            onMouseMove={isEditorOpen ? handleBayFloorMouseMove : undefined}
-            onMouseLeave={isEditorOpen ? () => setFloorHover(null) : undefined}
-            onClick={isEditorOpen ? handleBayFloorClick : undefined}
-            className="studio-stage-parallax relative"
-          >
-          {/* Naver Roadview 3D Floor Hover Cursor & Click Ripple */}
-          {isEditorOpen ? (
-            <div className="roadview-floor-layer" aria-hidden="true">
-              {floorHover ? (
-                <>
-                  <div
-                    className="roadview-floor-cursor"
-                    style={{ left: `${floorHover.x}px`, top: `${floorHover.y}px` }}
-                  />
-                  <div
-                    className="roadview-floor-label"
-                    style={{ left: `${floorHover.x}px`, top: `${floorHover.y}px` }}
-                  >
-                    {floorHover.label}
-                  </div>
-                </>
-              ) : null}
-              {floorRipple ? (
-                <div
-                  key={floorRipple.id}
-                  className="roadview-click-ripple"
-                  style={{ left: `${floorRipple.x}px`, top: `${floorRipple.y}px` }}
+            <div className="studio-inner">
+              <div className="car-identity">
+                <h2 key={`${vehicle.id}-${customCarName}`} className="overflow-hidden">
+                  <span className="split-reveal">{vehicle.brand}</span>{' '}
+                  <strong className="split-reveal font-inherit">
+                    {customCarName || vehicle.modelNameKo}
+                  </strong>
+                  <small>
+                    {customCarName ? `${vehicle.modelNameKo} · ` : null}
+                    {selectedYearLabel ? `(${selectedYearLabel}) · ` : null}
+                    {selectedColor.nameKo}
+                  </small>
+                </h2>
+
+                <div className="car-status">
+                  <span>청결도 <strong>{dirt.cleanlinessScore}%</strong></span>
+                  <span>{dirt.statusLabel}</span>
+                </div>
+
+                <p className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/75 px-3.5 py-1.5 text-xs font-semibold text-neutral-700 backdrop-blur-xs">
+                  <Sparkles className="h-3.5 w-3.5 text-[#FF5A1F]" aria-hidden="true" />
+                  차량을 클릭하면 3D 셀프 세차장 베이로 입장합니다
+                </p>
+              </div>
+              <div className="studio-stage-parallax relative">
+                <CarSilhouette360
+                  vehicleId={vehicle.id}
+                  vehicleName={`${vehicle.brand} ${vehicle.modelNameKo}`}
+                  segment={vehicle.segment}
+                  color={selectedColor}
+                  materialId={materialId}
+                  activeAngle={activeAngle}
+                  onAngleChange={(nextAngle) =>
+                    updateClientGarageViewState(vehicle.id, (prev) => ({
+                      ...prev,
+                      activeAngle: nextAngle,
+                    }))
+                  }
+                  frameIndex={frameIndex}
+                  onFrameIndexChange={(nextIdx) =>
+                    updateClientGarageViewState(vehicle.id, (prev) => ({
+                      ...prev,
+                      frameIndex: nextIdx,
+                    }))
+                  }
+                  studioTiltDeg={studioTiltDeg}
+                  onStudioTiltDegChange={(nextTilt) =>
+                    updateClientGarageViewState(vehicle.id, (prev) => ({
+                      ...prev,
+                      studioTiltDeg: nextTilt,
+                    }))
+                  }
+                  viewMode={garageState.viewMode}
+                  photos={garageState.photos}
+                  dirt={dirt}
+                  dirtSeed={dirtSeed}
+                  overridePhotoSrc={overridePhotoSrc}
+                  highlightedDirtKey={highlightedDirtKey}
+                  selectedPart={selectedPart}
+                  onSelectPart={(partId) => {
+                    handleSelectPart(partId, { rotateToPreferred: true });
+                    setCameraFocusPart(partId);
+                    handleEnterWashBay();
+                  }}
+                  showDirtMarkers={false}
+                  onSelectDirtZone={(key) => {
+                    setHighlightedDirtKey(key);
+                    handleEnterWashBay();
+                  }}
+                  onCarTap={handleEnterWashBay}
+                  onQuickUploadPhoto={() => quickPhotoInputRef.current?.click()}
+                  isEditorOpen={false}
+                  cameraFocusPart={null}
+                  onClearCameraFocus={() => setCameraFocusPart(null)}
+                  autoSpin={autoSpin}
+                  isWashing={isWashing}
+                  washSequenceId={washSequenceId}
                 />
-              ) : null}
+              </div>
             </div>
-          ) : null}
-          {/* Naver Roadview 3D Perspective Ground Waypoint Pads on the Wet Epoxy Floor */}
-          {isEditorOpen ? (
-            <>
-              <button
-                type="button"
-                data-testid="bay-walk-left-btn"
-                aria-label="왼쪽으로 한 걸음 이동"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleStepBayViewpoint(1, 1);
-                }}
-                className="roadview-ground-pad roadview-ground-pad--left"
-              >
-                <span className="roadview-ground-pad-disc">
-                  <ChevronLeft className="h-6 w-6" aria-hidden="true" />
-                </span>
-                <span className="roadview-ground-pad-text">좌측 이동</span>
-              </button>
-              <button
-                type="button"
-                data-testid="bay-walk-far-left-btn"
-                aria-label="좌측 측면으로 이동"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleStepBayViewpoint(1, 2);
-                }}
-                className="roadview-ground-pad roadview-ground-pad--far-left hidden sm:flex"
-              >
-                <span className="roadview-ground-pad-disc !h-11 !w-11">
-                  <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <span className="roadview-ground-pad-text">옆면으로</span>
-              </button>
-              <button
-                type="button"
-                data-testid="bay-walk-right-btn"
-                aria-label="오른쪽으로 한 걸음 이동"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleStepBayViewpoint(-1, 1);
-                }}
-                className="roadview-ground-pad roadview-ground-pad--right"
-              >
-                <span className="roadview-ground-pad-disc">
-                  <ChevronRight className="h-6 w-6" aria-hidden="true" />
-                </span>
-                <span className="roadview-ground-pad-text">우측 이동</span>
-              </button>
-              <button
-                type="button"
-                data-testid="bay-walk-far-right-btn"
-                aria-label="우측 측면으로 이동"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleStepBayViewpoint(-1, 2);
-                }}
-                className="roadview-ground-pad roadview-ground-pad--far-right hidden sm:flex"
-              >
-                <span className="roadview-ground-pad-disc !h-11 !w-11">
-                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <span className="roadview-ground-pad-text">옆면으로</span>
-              </button>
-            </>
-          ) : null}
-          <div>
-          <CarSilhouette360
-            vehicleId={vehicle.id}
-            vehicleName={`${vehicle.brand} ${vehicle.modelNameKo}`}
-            segment={vehicle.segment}
-            color={selectedColor}
-            materialId={materialId}
-            activeAngle={activeAngle}
-            onAngleChange={(nextAngle) => {
-              stopWalkAnimation();
-              updateClientGarageViewState(vehicle.id, (prev) => ({
-                ...prev,
-                activeAngle: nextAngle,
-              }));
-            }}
-            frameIndex={frameIndex}
-            onFrameIndexChange={(nextIdx) => {
-              stopWalkAnimation();
-              const nextDeg = vehicleTurntable.frames[nextIdx]?.degree;
-              if (nextDeg !== undefined) {
-                syncSmoothCamToDegree(nextDeg);
-              }
-              updateClientGarageViewState(vehicle.id, (prev) => ({
-                ...prev,
-                frameIndex: nextIdx,
-              }));
-            }}
-            studioTiltDeg={studioTiltDeg}
-            onStudioTiltDegChange={(nextTilt) =>
-              updateClientGarageViewState(vehicle.id, (prev) => ({
-                ...prev,
-                studioTiltDeg: nextTilt,
-              }))
-            }
-            viewMode={garageState.viewMode}
-            photos={garageState.photos}
-            dirt={dirt}
-            dirtSeed={dirtSeed}
-            overridePhotoSrc={overridePhotoSrc}
-            highlightedDirtKey={highlightedDirtKey}
-            selectedPart={selectedPart}
-            onSelectPart={(partId) => {
-              handleSelectPart(partId, { rotateToPreferred: !isEditorOpen });
-              setCameraFocusPart(partId);
-              if (!isEditorOpen) {
-                handleEnterWashBay();
-              }
-            }}
-            showDirtMarkers={isEditorOpen && showDirtMarkers}
-            onSelectDirtZone={(key) => {
-              setHighlightedDirtKey(key);
-              if (!isEditorOpen) {
-                handleEnterWashBay();
-              }
-            }}
-            onCarTap={() => {
-              if (isEditorOpen) {
-                setCameraFocusPart(null);
-              } else {
-                handleEnterWashBay();
-              }
-            }}
-            onQuickUploadPhoto={() => quickPhotoInputRef.current?.click()}
-            isEditorOpen={isEditorOpen}
-            disableDragRotation={isEditorOpen}
-            cameraFocusPart={isEditorOpen ? cameraFocusPart : null}
-            onClearCameraFocus={() => setCameraFocusPart(null)}
-            autoSpin={autoSpin}
-            isWashing={isWashing}
-            washSequenceId={washSequenceId}
-          />
-          </div>
-          </div>
-        </div>
+          </>
+        )}
         {isEditorOpen ? (
           <div className="wash-bay-bottom-bar">
             <div
@@ -1074,7 +770,7 @@ export function MyCarGarageWidget({
                     type="button"
                     data-testid={`bay-viewpoint-${vp.id}`}
                     aria-pressed={isSelected}
-                    onClick={() => handleSelectBayViewpoint(vp.degree, vp.angle)}
+                    onClick={() => handleSelectBayViewpoint(vp.degree)}
                     className={`min-h-[32px] rounded-full px-3 text-xs font-bold transition ${
                       isSelected
                         ? 'bg-[#FF5A1F] text-white shadow-sm'
@@ -1626,17 +1322,7 @@ export function MyCarGarageWidget({
                     aria-pressed={isSelected}
                     onClick={() => {
                       handleSelectPart(part.id, { rotateToPreferred: false });
-                      const targetDeg =
-                        part.preferredAngle === 'front'
-                          ? 0
-                          : part.preferredAngle === 'right'
-                            ? 90
-                            : part.preferredAngle === 'rear'
-                              ? 180
-                              : 270;
-                      walkToBayDegree(targetDeg, part.preferredAngle, () => {
-                        setCameraFocusPart(part.id);
-                      });
+                      setCameraFocusPart(part.id);
                     }}
                     className="part-option"
                   >
