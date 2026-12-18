@@ -631,11 +631,26 @@ export function WashBay3DCanvas({
 
     let loadedCarGroup: THREE.Object3D | null = null;
 
-    const mountLoadedGlb = (rootObj: THREE.Object3D) => {
+    const mountLoadedGlb = (rootObj: THREE.Object3D, isCustomGlb: boolean) => {
       if (cancelled) return;
-      // Rotate so front faces +Z (toward the entrance camera at 0°)
-      rootObj.rotation.y = Math.PI;
+      rootObj.rotation.set(0, isCustomGlb ? 0 : Math.PI, 0);
       rootObj.updateMatrixWorld(true);
+
+      // Auto-normalize any external GLB (Sketchfab/Blender/Meshy) to real 4.63m car length
+      const rawBox = new THREE.Box3().setFromObject(rootObj);
+      const rawSize = rawBox.getSize(new THREE.Vector3());
+      if (rawSize.x > rawSize.z * 1.15) {
+        rootObj.rotation.y += Math.PI / 2;
+        rootObj.updateMatrixWorld(true);
+      }
+      const orientedBox = new THREE.Box3().setFromObject(rootObj);
+      const orientedSize = orientedBox.getSize(new THREE.Vector3());
+      const longestHorizontal = Math.max(orientedSize.x, orientedSize.z);
+      if (longestHorizontal > 0.001 && (longestHorizontal < 3.6 || longestHorizontal > 5.4)) {
+        const scaleFactor = 4.63 / longestHorizontal;
+        rootObj.scale.multiplyScalar(scaleFactor);
+        rootObj.updateMatrixWorld(true);
+      }
 
       // Compute exact 3D bounding box to seat all 4 tires at EXACT y = 0.000m on the wet epoxy floor
       const box = new THREE.Box3().setFromObject(rootObj);
@@ -649,18 +664,35 @@ export function WashBay3DCanvas({
           mesh.receiveShadow = true;
           carInteractMeshes.push(mesh);
 
-          const name = mesh.name.toLowerCase();
-          if (name === 'body') {
+          const meshName = mesh.name.toLowerCase();
+          const matName = Array.isArray(mesh.material)
+            ? mesh.material.map((m) => m.name.toLowerCase()).join(' ')
+            : (mesh.material?.name?.toLowerCase() ?? '');
+          const combined = `${meshName} ${matName}`;
+
+          if (
+            meshName === 'body' ||
+            combined.includes('carpaint') ||
+            combined.includes('car_paint') ||
+            combined.includes('body_paint') ||
+            combined.includes('paint')
+          ) {
             mesh.material = bodyMaterial;
           } else if (
-            name === 'rim_fl' ||
-            name === 'rim_fr' ||
-            name === 'rim_rr' ||
-            name === 'rim_rl' ||
-            name === 'trim'
+            meshName === 'rim_fl' ||
+            meshName === 'rim_fr' ||
+            meshName === 'rim_rr' ||
+            meshName === 'rim_rl' ||
+            meshName === 'trim' ||
+            combined.includes('rim') ||
+            combined.includes('alloy')
           ) {
             mesh.material = detailsMaterial;
-          } else if (name === 'glass') {
+          } else if (
+            meshName === 'glass' ||
+            combined.includes('glass') ||
+            combined.includes('windshield')
+          ) {
             mesh.material = glassMaterial;
           }
         }
@@ -677,13 +709,13 @@ export function WashBay3DCanvas({
     const fallbackModelUrl = '/models/showroom-car.glb';
     gltfLoader.load(
       customModelUrl,
-      (gltf) => mountLoadedGlb(gltf.scene),
+      (gltf) => mountLoadedGlb(gltf.scene, true),
       undefined,
       () => {
         if (cancelled) return;
         gltfLoader.load(
           fallbackModelUrl,
-          (gltf) => mountLoadedGlb(gltf.scene),
+          (gltf) => mountLoadedGlb(gltf.scene, false),
           undefined,
           () => {
             if (!cancelled) setIsModelLoading(false);
