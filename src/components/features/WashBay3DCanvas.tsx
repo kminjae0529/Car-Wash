@@ -719,11 +719,13 @@ export function WashBay3DCanvas({
       setIsModelLoading(false);
     };
 
-    // Select matching real 3D GLB: vehicle-specific first -> Hyundai SUV (ev/suv/rv) or Sedan (sedan/luxury) -> showroom fallback
+    // Select matching real 3D GLB: vehicle-specific first -> segment GLB (rv / sedan-luxury / hyundai-suv) -> showroom fallback
     const segmentModelUrl =
-      segment === 'sedan' || segment === 'luxury'
-        ? '/models/sedan-car.glb'
-        : '/models/hyundai-suv.glb';
+      segment === 'rv'
+        ? '/models/rv-car.glb'
+        : segment === 'sedan' || segment === 'luxury'
+          ? '/models/sedan-car.glb'
+          : '/models/hyundai-suv.glb';
     const customModelUrl = `/models/${vehicleId}.glb`;
     const fallbackModelUrl = '/models/showroom-car.glb';
 
