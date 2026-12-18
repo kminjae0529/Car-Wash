@@ -162,8 +162,11 @@
 
 ---
 
-## 🗺 5. 추후 개발 예정 (Future Roadmap)
+## 🗺 5. 추후 개발 예정 및 해결할 점 (Roadmap & Known Issues)
 
+- **🔧 [해결 필요] 3D 세차장 베이 차량 모델 연동 문제 (메인 화면 선택 차종 일치)**
+  - 현재 3D 세차장 베이에서는 360° 자유 시점 이동·바닥 접지·부위 확대가 정상 동작하지만, 메인 화면에 선택된 실제 차종(246종, 예: 아이오닉 5)을 그대로 3D 메쉬로 가져오지 못하고 차급별 대표 오픈소스 `.glb` 모델(현대 SUV / 세단)로 대체 표시되는 문제가 있어 해결이 필요함
+  - 향후 인기 차종별 `.glb` 에셋 확보(`public/models/<vehicleId>.glb`) 및 Multi-View Image-to-3D(20방면 실사 PNG → 3D 메쉬 자동 변환) 파이프라인 구축으로 메인 화면 차량과 1:1 일치하도록 개선 예정
 - **🔔 지역 날씨 기반 운전 유의점 사전 알림 (Push / 잠금화면 알람)**
   - 사용자 지역의 실시간 기상 예보(**폭우 · 결빙/블랙아이스 · 짙은 안개 · 강풍 · 황사/초미세먼지 · 폭설**)를 분석해 출근·운행 전 운전 유의점과 차량 관리 팁을 미리 알람으로 띄워주는 기능 개발 예정
   - 예: *“오전 7시 -3°C · 교량 블랙아이스 주의 — 감속 운행 및 타이어 공기압 점검 권장”*
@@ -176,7 +179,7 @@
 
 - **Full-Stack**: Next.js 16 (App Router, Turbopack) · React 19 · TypeScript (`strict`) · Tailwind CSS v4 · Zod
 - **Design System**: Pretendard 가변 폰트(로컬 번들) · 흰색과 짙은 회색 중심의 화면 · 주황색 선택 표시 (`src/app/globals.css`, `src/app/garage.css`)
-- **Graphics & Widget**: HTML5 Canvas 2D · macOS Swift (`NSStatusBar` + `NSTrackingArea`) · PWA Service Worker (`public/sw.js`)
+- **Graphics & Widget**: Three.js (WebGL 3D · GLTFLoader · DRACOLoader) · HTML5 Canvas 2D · macOS Swift (`NSStatusBar` + `NSTrackingArea`) · PWA Service Worker (`public/sw.js`)
 - **Open APIs**: Open-Meteo (기상·대기질) · NHTSA vPIC · OpenStreetMap Overpass & Nominatim · OSRM (도로 경로) · (선택) Kakao Local
 - **Verification**: Vitest (**123/123 PASS**) · Playwright E2E (**90/90 PASS**)
 
