@@ -16,18 +16,18 @@ const FLOOR_WAYPOINTS: ReadonlyArray<{
   label: string;
   degree: number;
   angle: CarAngleId;
-  /** Polar placement on the 3D floor around the parked car (radius 390px) */
+  /** Exact polar placement (x = -R*sin(deg), z = +R*cos(deg)) so rotateY(+deg) brings the clicked pad directly to the viewer's feet */
   xPx: number;
   zPx: number;
 }> = [
   { id: 'front', label: '정면', degree: 0, angle: 'front', xPx: 0, zPx: 410 },
-  { id: 'front-right', label: '전측(우)', degree: 36, angle: 'front', xPx: 250, zPx: 330 },
-  { id: 'right', label: '우측', degree: 90, angle: 'right', xPx: 410, zPx: 0 },
-  { id: 'rear-right', label: '후측(우)', degree: 135, angle: 'rear', xPx: 290, zPx: -290 },
+  { id: 'front-right', label: '전측(우)', degree: 36, angle: 'front', xPx: -241, zPx: 332 },
+  { id: 'right', label: '우측', degree: 90, angle: 'right', xPx: -410, zPx: 0 },
+  { id: 'rear-right', label: '후측(우)', degree: 135, angle: 'rear', xPx: -290, zPx: -290 },
   { id: 'rear', label: '후방', degree: 180, angle: 'rear', xPx: 0, zPx: -410 },
-  { id: 'rear-left', label: '후측(좌)', degree: 225, angle: 'rear', xPx: -290, zPx: -290 },
-  { id: 'left', label: '좌측', degree: 270, angle: 'left', xPx: -410, zPx: 0 },
-  { id: 'front-left', label: '전측(좌)', degree: 324, angle: 'front', xPx: -250, zPx: 330 },
+  { id: 'rear-left', label: '후측(좌)', degree: 225, angle: 'rear', xPx: 290, zPx: -290 },
+  { id: 'left', label: '좌측', degree: 270, angle: 'left', xPx: 410, zPx: 0 },
+  { id: 'front-left', label: '전측(좌)', degree: 324, angle: 'front', xPx: 241, zPx: 332 },
 ];
 
 export function WashBay3DRoom({

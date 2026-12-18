@@ -441,7 +441,6 @@ export function MyCarGarageWidget({
   const walkRafRef = useRef<number | null>(null);
   const [smoothCamDeg, setSmoothCamDeg] = useState<number>(currentViewDegree);
   const smoothCamDegRef = useRef<number>(currentViewDegree);
-  const [isWalkingViewpoint, setIsWalkingViewpoint] = useState(false);
   const [floorHover, setFloorHover] = useState<{
     x: number;
     y: number;
@@ -460,7 +459,6 @@ export function MyCarGarageWidget({
       window.cancelAnimationFrame(walkRafRef.current);
       walkRafRef.current = null;
     }
-    setIsWalkingViewpoint(false);
   };
 
   useEffect(() => {
@@ -520,8 +518,6 @@ export function MyCarGarageWidget({
     const isVr = vehicleTurntable.mode === 'vr360' && vehicleTurntable.frames.length > 1;
     let lastSyncedFrame = -1;
 
-    setIsWalkingViewpoint(true);
-
     const tick = (now: number) => {
       const elapsed = now - startTime;
       const t = Math.min(1, elapsed / durationMs);
@@ -555,7 +551,6 @@ export function MyCarGarageWidget({
         smoothCamDegRef.current = endDeg;
         setSmoothCamDeg(endDeg);
         walkRafRef.current = null;
-        setIsWalkingViewpoint(false);
         onArrived?.();
       }
     };
@@ -632,9 +627,11 @@ export function MyCarGarageWidget({
       y: relY,
     }));
     if (pctX < 0.35) {
-      handleStepBayViewpoint(-1, 1);
-    } else if (pctX > 0.65) {
+      // Clicking left side of floor walks camera to the left (+degree brings -X floor to viewer's feet)
       handleStepBayViewpoint(1, 1);
+    } else if (pctX > 0.65) {
+      // Clicking right side of floor walks camera to the right (-degree brings +X floor to viewer's feet)
+      handleStepBayViewpoint(-1, 1);
     } else if (cameraFocusPart) {
       setCameraFocusPart(null);
     } else {
@@ -931,7 +928,7 @@ export function MyCarGarageWidget({
                 aria-label="왼쪽으로 한 걸음 이동"
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleStepBayViewpoint(-1, 1);
+                  handleStepBayViewpoint(1, 1);
                 }}
                 className="roadview-ground-pad roadview-ground-pad--left"
               >
@@ -946,7 +943,7 @@ export function MyCarGarageWidget({
                 aria-label="좌측 측면으로 이동"
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleStepBayViewpoint(-1, 2);
+                  handleStepBayViewpoint(1, 2);
                 }}
                 className="roadview-ground-pad roadview-ground-pad--far-left hidden sm:flex"
               >
@@ -961,7 +958,7 @@ export function MyCarGarageWidget({
                 aria-label="오른쪽으로 한 걸음 이동"
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleStepBayViewpoint(1, 1);
+                  handleStepBayViewpoint(-1, 1);
                 }}
                 className="roadview-ground-pad roadview-ground-pad--right"
               >
@@ -976,7 +973,7 @@ export function MyCarGarageWidget({
                 aria-label="우측 측면으로 이동"
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleStepBayViewpoint(1, 2);
+                  handleStepBayViewpoint(-1, 2);
                 }}
                 className="roadview-ground-pad roadview-ground-pad--far-right hidden sm:flex"
               >
@@ -987,9 +984,7 @@ export function MyCarGarageWidget({
               </button>
             </>
           ) : null}
-          <div
-            className={isEditorOpen && isWalkingViewpoint ? 'wash-bay-walking-pulse' : undefined}
-          >
+          <div>
           <CarSilhouette360
             vehicleId={vehicle.id}
             vehicleName={`${vehicle.brand} ${vehicle.modelNameKo}`}
