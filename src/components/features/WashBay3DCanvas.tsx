@@ -290,6 +290,7 @@ function resolvePartIdFrom3DPoint(
 export function WashBay3DCanvas({
   vehicleId,
   vehicleName,
+  segment,
   color,
   materialId,
   dirt,
@@ -631,22 +632,37 @@ export function WashBay3DCanvas({
 
     let loadedCarGroup: THREE.Object3D | null = null;
 
-    const mountLoadedGlb = (rootObj: THREE.Object3D, isCustomGlb: boolean) => {
+    const mountLoadedGlb = (rootObj: THREE.Object3D, isFallbackFerrari: boolean) => {
       if (cancelled) return;
-      rootObj.rotation.set(0, isCustomGlb ? 0 : Math.PI, 0);
+      rootObj.rotation.set(0, isFallbackFerrari ? Math.PI : 0, 0);
       rootObj.updateMatrixWorld(true);
 
-      // Auto-normalize any external GLB (Sketchfab/Blender/Meshy) to real 4.63m car length
+      // Auto-normalize any external GLB (ASAM OpenX / Sketchfab / Blender) to real 4.63m car length facing +Z
       const rawBox = new THREE.Box3().setFromObject(rootObj);
       const rawSize = rawBox.getSize(new THREE.Vector3());
       if (rawSize.x > rawSize.z * 1.15) {
         rootObj.rotation.y += Math.PI / 2;
         rootObj.updateMatrixWorld(true);
       }
+
+      // Ensure front bumper / front license plate faces +Z (toward the entrance camera at 0°)
+      const frontPlate = rootObj.getObjectByName('NumberPlateFront');
+      if (frontPlate) {
+        const platePos = new THREE.Vector3();
+        frontPlate.getWorldPosition(platePos);
+        const curCenter = new THREE.Box3()
+          .setFromObject(rootObj)
+          .getCenter(new THREE.Vector3());
+        if (platePos.z < curCenter.z) {
+          rootObj.rotation.y += Math.PI;
+          rootObj.updateMatrixWorld(true);
+        }
+      }
+
       const orientedBox = new THREE.Box3().setFromObject(rootObj);
       const orientedSize = orientedBox.getSize(new THREE.Vector3());
       const longestHorizontal = Math.max(orientedSize.x, orientedSize.z);
-      if (longestHorizontal > 0.001 && (longestHorizontal < 3.6 || longestHorizontal > 5.4)) {
+      if (longestHorizontal > 0.001 && (longestHorizontal < 3.8 || longestHorizontal > 5.2)) {
         const scaleFactor = 4.63 / longestHorizontal;
         rootObj.scale.multiplyScalar(scaleFactor);
         rootObj.updateMatrixWorld(true);
@@ -668,14 +684,14 @@ export function WashBay3DCanvas({
           const matName = Array.isArray(mesh.material)
             ? mesh.material.map((m) => m.name.toLowerCase()).join(' ')
             : (mesh.material?.name?.toLowerCase() ?? '');
-          const combined = `${meshName} ${matName}`;
+          const isPlate = meshName.includes('plate');
 
           if (
-            meshName === 'body' ||
-            combined.includes('carpaint') ||
-            combined.includes('car_paint') ||
-            combined.includes('body_paint') ||
-            combined.includes('paint')
+            !isPlate &&
+            (matName.includes('cover_paint_white') ||
+              meshName === 'body' ||
+              matName.includes('carpaint') ||
+              matName.includes('body_paint'))
           ) {
             mesh.material = bodyMaterial;
           } else if (
@@ -684,14 +700,13 @@ export function WashBay3DCanvas({
             meshName === 'rim_rr' ||
             meshName === 'rim_rl' ||
             meshName === 'trim' ||
-            combined.includes('rim') ||
-            combined.includes('alloy')
+            (meshName.includes('wheel') && matName.includes('metal_aluminum'))
           ) {
             mesh.material = detailsMaterial;
           } else if (
             meshName === 'glass' ||
-            combined.includes('glass') ||
-            combined.includes('windshield')
+            matName.includes('glass_tempered') ||
+            matName.includes('windshield')
           ) {
             mesh.material = glassMaterial;
           }
@@ -704,21 +719,34 @@ export function WashBay3DCanvas({
       setIsModelLoading(false);
     };
 
-    // Try vehicle-specific GLB first (e.g. /models/hyundai-ioniq-5.glb), fall back seamlessly to AAA showroom-car.glb
+    // Select matching real 3D GLB: vehicle-specific first -> Hyundai SUV (ev/suv/rv) or Sedan (sedan/luxury) -> showroom fallback
+    const segmentModelUrl =
+      segment === 'sedan' || segment === 'luxury'
+        ? '/models/sedan-car.glb'
+        : '/models/hyundai-suv.glb';
     const customModelUrl = `/models/${vehicleId}.glb`;
     const fallbackModelUrl = '/models/showroom-car.glb';
+
     gltfLoader.load(
       customModelUrl,
-      (gltf) => mountLoadedGlb(gltf.scene, true),
+      (gltf) => mountLoadedGlb(gltf.scene, false),
       undefined,
       () => {
         if (cancelled) return;
         gltfLoader.load(
-          fallbackModelUrl,
+          segmentModelUrl,
           (gltf) => mountLoadedGlb(gltf.scene, false),
           undefined,
           () => {
-            if (!cancelled) setIsModelLoading(false);
+            if (cancelled) return;
+            gltfLoader.load(
+              fallbackModelUrl,
+              (gltf) => mountLoadedGlb(gltf.scene, true),
+              undefined,
+              () => {
+                if (!cancelled) setIsModelLoading(false);
+              },
+            );
           },
         );
       },
@@ -933,7 +961,7 @@ export function WashBay3DCanvas({
       renderer.dispose();
       glbMaterialsRef.current = { body: null, details: null, glass: null };
     };
-  }, [vehicleId]);
+  }, [vehicleId, segment]);
 
   return (
     <div
