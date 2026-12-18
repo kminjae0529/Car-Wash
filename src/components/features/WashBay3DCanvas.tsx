@@ -10,7 +10,10 @@ import type {
 } from '@/types/wash';
 import type { CarColorPreset } from '@/lib/car-garage-storage';
 import { getVehicleTurntableData } from '@/data/vehicle-photos';
-import { renderProceduralDirtCanvas } from '@/lib/car-dirt-renderer';
+import {
+  getImageVehicleBounds,
+  renderProceduralDirtCanvas,
+} from '@/lib/car-dirt-renderer';
 import {
   needsBodyPaintRecolorForImage,
   primeCanonicalBaseProfile,
@@ -44,58 +47,58 @@ interface PartCameraTarget {
   label: string;
 }
 
-const WALK_RADIUS = 4.65;
-const WALK_PITCH = 0.2;
-const DEFAULT_LOOK_AT: [number, number, number] = [0, 0.78, 0];
+const WALK_RADIUS = 4.75;
+const WALK_PITCH = 0.13;
+const DEFAULT_LOOK_AT: [number, number, number] = [0, 0.72, 0];
 
 const PART_CAMERA_MAP: Readonly<Record<CarPartId, PartCameraTarget>> = {
   hood: {
     yaw: 0.32,
-    pitch: 0.34,
-    radius: 2.55,
-    lookAt: [0, 0.92, 0.9],
+    pitch: 0.24,
+    radius: 2.65,
+    lookAt: [0, 0.88, 0.8],
     label: '본넷 포커스',
   },
   bumper: {
     yaw: 0.14,
-    pitch: 0.14,
-    radius: 2.45,
-    lookAt: [0, 0.52, 1.2],
+    pitch: 0.1,
+    radius: 2.55,
+    lookAt: [0, 0.48, 1.15],
     label: '전면 범퍼 포커스',
   },
   wheel: {
     yaw: 1.32,
-    pitch: 0.12,
-    radius: 2.45,
-    lookAt: [0.45, 0.44, 0.75],
+    pitch: 0.09,
+    radius: 2.55,
+    lookAt: [0.35, 0.4, 0.65],
     label: '휠 포커스',
   },
   tire: {
     yaw: 1.44,
-    pitch: 0.1,
-    radius: 2.35,
-    lookAt: [0.5, 0.38, 0.75],
+    pitch: 0.08,
+    radius: 2.45,
+    lookAt: [0.4, 0.34, 0.65],
     label: '타이어 포커스',
   },
   door: {
     yaw: 1.56,
-    pitch: 0.18,
-    radius: 2.85,
-    lookAt: [0.35, 0.78, 0],
+    pitch: 0.13,
+    radius: 2.9,
+    lookAt: [0.25, 0.74, 0],
     label: '도어 포커스',
   },
   glass: {
     yaw: 0.48,
-    pitch: 0.32,
-    radius: 2.65,
-    lookAt: [0, 1.22, 0.35],
+    pitch: 0.22,
+    radius: 2.75,
+    lookAt: [0, 1.15, 0.3],
     label: '유리 포커스',
   },
   roof: {
     yaw: 0.76,
-    pitch: 0.44,
-    radius: 2.85,
-    lookAt: [0, 1.42, -0.15],
+    pitch: 0.3,
+    radius: 2.95,
+    lookAt: [0, 1.32, -0.15],
     label: '루프·트렁크 포커스',
   },
 };
@@ -246,24 +249,33 @@ function createHexCeilingTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function createWallSliceTexture(
+/** Seamless 360° cylindrical wall texture cropped cleanly from the full-width photorealistic wash bay panorama */
+function createCylinderBayWallTexture(
   sourceImg: HTMLImageElement,
-  uStart: number,
-  uWidth: number,
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 1024;
+  canvas.width = 2048;
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const sx = Math.round(sourceImg.naturalWidth * uStart);
-    const sw = Math.round(sourceImg.naturalWidth * uWidth);
-    const sy = Math.round(sourceImg.naturalHeight * 0.14);
-    const sh = Math.round(sourceImg.naturalHeight * 0.56);
-    ctx.drawImage(sourceImg, sx, sy, sw, sh, 0, 0, 1024, 512);
+    // Full 100% width of the seamless 360° Korean self-wash bay panorama, wall band only (no ceiling/floor seam distortion)
+    const sy = Math.round(sourceImg.naturalHeight * 0.12);
+    const sh = Math.round(sourceImg.naturalHeight * 0.52);
+    ctx.drawImage(sourceImg, 0, sy, sourceImg.naturalWidth, sh, 0, 0, 2048, 512);
+    // Subtle top/bottom ambient occlusion gradient so cylinder blends seamlessly into ceiling & wet epoxy floor
+    const ao = ctx.createLinearGradient(0, 0, 0, 512);
+    ao.addColorStop(0, 'rgba(12, 16, 24, 0.45)');
+    ao.addColorStop(0.14, 'rgba(12, 16, 24, 0)');
+    ao.addColorStop(0.84, 'rgba(12, 16, 24, 0)');
+    ao.addColorStop(1, 'rgba(12, 16, 24, 0.52)');
+    ctx.fillStyle = ao;
+    ctx.fillRect(0, 0, 2048, 512);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -322,6 +334,8 @@ interface LoadedStudioFrame {
   degree: number;
   src: string;
   img: HTMLImageElement;
+  /** Exact normalized bottom of the car's tires inside the PNG (e.g. 0.8485 = 15.15% bottom transparent padding) */
+  bottomRatio: number;
 }
 
 /** Renders an official studio PNG frame with live OEM paint recolor + 7-part procedural dirt onto a GPU texture */
@@ -521,24 +535,23 @@ export function WashBay3DCanvas({
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#10151d');
-    scene.fog = new THREE.Fog('#10151d', 11, 22);
+    scene.background = new THREE.Color('#141a22');
 
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 40);
+    const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 45);
 
     // Bright Self-Wash Bay Overhead Lighting
-    const hemiLight = new THREE.HemisphereLight(0xe2f2ff, 0x263140, 1.35);
+    const hemiLight = new THREE.HemisphereLight(0xe2f2ff, 0x2a3442, 1.45);
     scene.add(hemiLight);
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
     keyLight.position.set(2.5, 5.2, 3.2);
     scene.add(keyLight);
 
-    // 1. Real 3D Self-Wash Bay Room (12m x 12m x 4.6m)
-    const roomSize = 12;
-    const roomHeight = 4.6;
+    // 1. Seamless 360° Cylindrical Self-Wash Bay Room (ZERO corners, ZERO stretched wall seams!)
+    const bayRadius = 7.4;
+    const bayHeight = 4.7;
 
     const floorTex = createFloorTexture();
-    const floorGeo = new THREE.PlaneGeometry(roomSize, roomSize);
+    const floorGeo = new THREE.CircleGeometry(bayRadius + 0.15, 64);
     floorGeo.rotateX(-Math.PI / 2);
     const floorMat = new THREE.MeshStandardMaterial({
       map: floorTex,
@@ -550,78 +563,41 @@ export function WashBay3DCanvas({
     scene.add(floorMesh);
 
     const ceilingTex = createHexCeilingTexture();
-    const ceilingGeo = new THREE.PlaneGeometry(roomSize, roomSize);
+    const ceilingGeo = new THREE.CircleGeometry(bayRadius + 0.15, 64);
     ceilingGeo.rotateX(Math.PI / 2);
     const ceilingMat = new THREE.MeshBasicMaterial({ map: ceilingTex });
     const ceilingMesh = new THREE.Mesh(ceilingGeo, ceilingMat);
-    ceilingMesh.position.set(0, roomHeight, 0);
+    ceilingMesh.position.set(0, bayHeight, 0);
     scene.add(ceilingMesh);
 
-    // 4 Real 3D Photorealistic Bay Walls
-    const wallFallback = new THREE.Color('#47525e');
-    const wallMatBack = new THREE.MeshStandardMaterial({
-      color: wallFallback,
-      roughness: 0.72,
+    // Smooth 64-segment 360° Cylindrical Self-Wash Bay Wall rendered on BackSide
+    const cylinderWallGeo = new THREE.CylinderGeometry(
+      bayRadius,
+      bayRadius,
+      bayHeight,
+      64,
+      1,
+      true,
+    );
+    const cylinderWallMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#3a4452'),
+      side: THREE.BackSide,
     });
-    const wallMatLeft = new THREE.MeshStandardMaterial({
-      color: wallFallback,
-      roughness: 0.72,
-    });
-    const wallMatFront = new THREE.MeshStandardMaterial({
-      color: wallFallback,
-      roughness: 0.62,
-    });
-    const wallMatRight = new THREE.MeshStandardMaterial({
-      color: wallFallback,
-      roughness: 0.72,
-    });
-
-    const wallGeo = new THREE.PlaneGeometry(roomSize, roomHeight);
-    const backWall = new THREE.Mesh(wallGeo, wallMatBack);
-    backWall.position.set(0, roomHeight / 2, -roomSize / 2);
-    scene.add(backWall);
-
-    const frontWall = new THREE.Mesh(wallGeo, wallMatFront);
-    frontWall.position.set(0, roomHeight / 2, roomSize / 2);
-    frontWall.rotation.y = Math.PI;
-    scene.add(frontWall);
-
-    const leftWall = new THREE.Mesh(wallGeo, wallMatLeft);
-    leftWall.position.set(-roomSize / 2, roomHeight / 2, 0);
-    leftWall.rotation.y = Math.PI / 2;
-    scene.add(leftWall);
-
-    const rightWall = new THREE.Mesh(wallGeo, wallMatRight);
-    rightWall.position.set(roomSize / 2, roomHeight / 2, 0);
-    rightWall.rotation.y = -Math.PI / 2;
-    scene.add(rightWall);
+    const cylinderWall = new THREE.Mesh(cylinderWallGeo, cylinderWallMat);
+    cylinderWall.position.set(0, bayHeight / 2, 0);
+    // Align center of panorama (wash control box) behind the parked car (-Z)
+    cylinderWall.rotation.y = Math.PI;
+    scene.add(cylinderWall);
 
     let cancelled = false;
-    const loadedWallTextures: THREE.CanvasTexture[] = [];
+    let loadedWallTexture: THREE.CanvasTexture | null = null;
     const wallImg = new Image();
     wallImg.onload = () => {
       if (cancelled) return;
-      const backTex = createWallSliceTexture(wallImg, 0.34, 0.32);
-      const leftTex = createWallSliceTexture(wallImg, 0.0, 0.34);
-      const rightTex = createWallSliceTexture(wallImg, 0.56, 0.24);
-      const shutterTex = createWallSliceTexture(wallImg, 0.78, 0.22);
-      loadedWallTextures.push(backTex, leftTex, rightTex, shutterTex);
-
-      wallMatBack.map = backTex;
-      wallMatBack.color.setHex(0xffffff);
-      wallMatBack.needsUpdate = true;
-
-      wallMatLeft.map = leftTex;
-      wallMatLeft.color.setHex(0xffffff);
-      wallMatLeft.needsUpdate = true;
-
-      wallMatRight.map = rightTex;
-      wallMatRight.color.setHex(0xffffff);
-      wallMatRight.needsUpdate = true;
-
-      wallMatFront.map = shutterTex;
-      wallMatFront.color.setHex(0xffffff);
-      wallMatFront.needsUpdate = true;
+      loadedWallTexture = createCylinderBayWallTexture(wallImg);
+      cylinderWallMat.map = loadedWallTexture;
+      cylinderWallMat.color.setHex(0xffffff);
+      cylinderWallMat.needsUpdate = true;
     };
     wallImg.src = '/wash-bay-panorama.jpg';
 
@@ -675,18 +651,18 @@ export function WashBay3DCanvas({
     hoverRing.visible = false;
     scene.add(hoverRing);
 
-    // 3. Grounded Ambient Occlusion Contact Shadow fixed to the parked car's white parking box
+    // 3. Grounded Ambient Occlusion Contact Shadow tightly anchored under the parked car's tires
     const shadowTex = createContactShadowTexture();
-    const shadowGeo = new THREE.PlaneGeometry(2.65, 5.15);
+    const shadowGeo = new THREE.PlaneGeometry(2.3, 4.75);
     shadowGeo.rotateX(-Math.PI / 2);
     const shadowMat = new THREE.MeshBasicMaterial({
       map: shadowTex,
       transparent: true,
       depthWrite: false,
-      opacity: 0.9,
+      opacity: 0.95,
     });
     const shadowPlane = new THREE.Mesh(shadowGeo, shadowMat);
-    shadowPlane.position.set(0, 0.008, 0);
+    shadowPlane.position.set(0, 0.004, 0);
     scene.add(shadowPlane);
 
     // 4. Invisible 3D Part Hitboxes fixed at (0,0,0) for clicking real car parts
@@ -694,13 +670,13 @@ export function WashBay3DCanvas({
     scene.add(hitboxes.group);
 
     // 5. Real Photorealistic Multi-Angle Official Studio Vehicle Billboard inside 3D Bay!
-    // Yaw-only vertical plane grounded flush to floor (y = 0) with dual-layer smooth crossfade!
+    // Per-frame exact tire-bottom grounding keeps rubber tires 100% flush on the wet epoxy floor (y = 0)
     const carBillboardGroup = new THREE.Group();
     carBillboardGroup.position.set(0, 0, 0);
     scene.add(carBillboardGroup);
 
-    const planeW = 4.9;
-    const planeH = 2.75;
+    const planeW = 4.85;
+    const planeH = 2.66;
     const carPlaneGeo = new THREE.PlaneGeometry(planeW, planeH);
     const carMatA = new THREE.MeshBasicMaterial({
       transparent: true,
@@ -716,12 +692,11 @@ export function WashBay3DCanvas({
       side: THREE.FrontSide,
     });
     const carPlaneA = new THREE.Mesh(carPlaneGeo, carMatA);
-    // Offset slightly down (-0.18m) so bottom of tires sits dead-flush on wet epoxy floor (y = 0)
-    carPlaneA.position.set(0, planeH / 2 - 0.18, 0);
+    carPlaneA.position.set(0, planeH / 2 - 0.38, 0);
     carBillboardGroup.add(carPlaneA);
 
     const carPlaneB = new THREE.Mesh(carPlaneGeo, carMatB);
-    carPlaneB.position.set(0, planeH / 2 - 0.18, 0.015);
+    carPlaneB.position.set(0, planeH / 2 - 0.38, 0.012);
     carBillboardGroup.add(carPlaneB);
 
     // Preload ALL official 360° studio frames for this vehicle (e.g. 20 real Hyundai IONIQ 5 studio PNGs!)
@@ -758,11 +733,13 @@ export function WashBay3DCanvas({
         if (def.index === turntable.defaultFrameIndex || loadedFramesRef.current.length === 0) {
           primeCanonicalBaseProfile(img, `${vehicleId}::canonical`);
         }
+        const detectedBounds = getImageVehicleBounds(img);
         loadedFramesRef.current.push({
           index: def.index,
           degree: def.degree,
           src: def.src,
           img,
+          bottomRatio: detectedBounds.maxY,
         });
         loadedFramesRef.current.sort((a, b) => a.degree - b.degree);
         loadedCount += 1;
@@ -820,8 +797,8 @@ export function WashBay3DCanvas({
 
         cameraTargetRef.current.yaw -= dx * 0.0075;
         cameraTargetRef.current.pitch = Math.max(
-          0.08,
-          Math.min(0.62, cameraTargetRef.current.pitch + dy * 0.0045),
+          0.06,
+          Math.min(0.32, cameraTargetRef.current.pitch + dy * 0.0035),
         );
         hoverRing.visible = false;
         return;
@@ -968,7 +945,7 @@ export function WashBay3DCanvas({
       // Exact parked-car studio angle: walking left (-X) shows passenger-right (+90°), walking right (+X) shows driver-left (270°)
       const carViewDeg = (((-camWorldYaw * 180) / Math.PI) % 360 + 360) % 360;
 
-      // Select two adjacent official photorealistic studio frames & smoothly crossfade
+      // Select two adjacent official photorealistic studio frames & lock tires flush to y = 0 floor
       const frames = loadedFramesRef.current;
       const curVer = renderConfigRef.current.version;
       if (frames.length > 0) {
@@ -978,12 +955,13 @@ export function WashBay3DCanvas({
             carMatA.map = getTextureForFrame(only);
             carMatA.needsUpdate = true;
             carMatB.opacity = 0;
+            carPlaneA.position.y =
+              planeH / 2 - planeH * (1 - only.bottomRatio) - 0.05;
             lastFrameAIdx = only.index;
             lastFrameBIdx = -1;
             lastRenderVer = curVer;
           }
         } else {
-          // Find bracketing frames around carViewDeg
           let idxA = frames.length - 1;
           let idxB = 0;
           for (let i = 0; i < frames.length; i++) {
@@ -1003,7 +981,21 @@ export function WashBay3DCanvas({
             carViewDeg >= frameA.degree
               ? carViewDeg - frameA.degree
               : 360 - frameA.degree + carViewDeg;
-          const alpha = span > 0 ? Math.max(0, Math.min(1, offset / span)) : 0;
+          const rawAlpha = span > 0 ? Math.max(0, Math.min(1, offset / span)) : 0;
+
+          // Tighten crossfade to middle 34% band to avoid double-ghosting while keeping walks smooth
+          const blendAlpha =
+            rawAlpha < 0.33
+              ? 0
+              : rawAlpha > 0.67
+                ? 1
+                : (rawAlpha - 0.33) / 0.34;
+
+          // Compute exact tire-bottom grounding Y per frame so tires NEVER float above the wet epoxy floor
+          const yA = planeH / 2 - planeH * (1 - frameA.bottomRatio) - 0.05;
+          const yB = planeH / 2 - planeH * (1 - frameB.bottomRatio) - 0.05;
+          carPlaneA.position.y = yA;
+          carPlaneB.position.y = yB;
 
           if (
             lastFrameAIdx !== frameA.index ||
@@ -1019,8 +1011,7 @@ export function WashBay3DCanvas({
             lastRenderVer = curVer;
           }
 
-          // Smooth crossfade between adjacent studio angles for fluid walking transition
-          carMatB.opacity = alpha > 0.04 ? alpha : 0;
+          carMatB.opacity = blendAlpha;
         }
       }
 
@@ -1046,11 +1037,13 @@ export function WashBay3DCanvas({
       floorTex.dispose();
       ceilingTex.dispose();
       shadowTex.dispose();
+      cylinderWallGeo.dispose();
+      cylinderWallMat.dispose();
       carPlaneGeo.dispose();
       carMatA.dispose();
       carMatB.dispose();
-      for (const tex of loadedWallTextures) {
-        tex.dispose();
+      if (loadedWallTexture) {
+        loadedWallTexture.dispose();
       }
       for (const tex of textureCache.values()) {
         tex.dispose();
