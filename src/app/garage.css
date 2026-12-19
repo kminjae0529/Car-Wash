@@ -697,8 +697,7 @@
 .part-adjuster { padding-block:14px; border-block:var(--rule); }
 .part-adjuster input { accent-color: #de470c; }
 .part-adjuster button { min-height:34px; }
-.editor-grid { display:grid; grid-template-columns:1fr 1fr; align-items:start; gap:20px; margin-top:28px; }
-.editor-grid > div:nth-child(2) { grid-area:1/2/3; }
+.editor-grid { display:grid; grid-template-columns:1fr; align-items:start; gap:20px; margin-top:28px; }
 .editor-grid > div { background:#f8f8f7; border:0; padding:24px; }
 .editor-grid h3 { font-size:18px; }
 .quick-links { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-block:var(--rule); column-gap:40px; }

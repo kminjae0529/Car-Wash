@@ -5,27 +5,30 @@ import { useRef, useState, useSyncExternalStore } from 'react';
 import {
   Camera,
   Check,
-  CheckCircle2,
   Droplets,
   Eye,
   EyeOff,
-  ImagePlus,
   MapPin,
+  MousePointerClick,
   Palette,
   Pencil,
-  PictureInPicture2,
   RotateCcw,
   RotateCw,
   Shuffle,
   Sparkles,
-  Trash2,
 } from 'lucide-react';
 import {
-  ANGLE_LABELS_KO,
   ANGLE_ORDER,
   CarSilhouette360,
   type DirtMetricKey,
 } from '@/components/features/CarSilhouette360';
+import { CarWashEffectCanvas } from '@/components/features/CarWashEffectCanvas';
+import {
+  clearWashBayEditDraft,
+  loadWashBayEditDraft,
+  saveWashBayEditDraft,
+  type WashBayEditDraft,
+} from '@/lib/wash-bay-draft-storage';
 
 const WashBay3DCanvas = dynamic(
   () =>
@@ -41,7 +44,6 @@ const WashBay3DCanvas = dynamic(
     ),
   },
 );
-import { describeDirtSymptoms } from '@/lib/car-dirt-renderer';
 import {
   getClientGarageSnapshot,
   getClientGarageViewSnapshot,
@@ -106,14 +108,6 @@ const DIRT_PRESETS = [
   { label: '장거리 오염 (92%)', score: 92 },
 ] as const;
 
-const PART_QUICK_PRESETS = [
-  { label: '깨끗 0%', score: 0 },
-  { label: '가벼움 25%', score: 25 },
-  { label: '보통 50%', score: 50 },
-  { label: '심함 80%', score: 80 },
-  { label: '극심 95%', score: 95 },
-] as const;
-
 const UNIQUE_LEGACY_ZONE_PARTS: Partial<Record<CarPartId, DirtMetricKey>> = {
   hood: 'dustLevel',
   door: 'mudLevel',
@@ -127,9 +121,6 @@ export function MyCarGarageWidget({
   materialId,
   selectedYearLabel,
   overridePhotoSrc,
-  isFloatingWidgetOpen: controlledFloatingOpen,
-  onToggleFloatingWidget,
-  tools,
   isEditorOpen: controlledEditorOpen,
   onToggleEditor,
   onRecommendMaterial,
@@ -147,26 +138,16 @@ export function MyCarGarageWidget({
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
-  const [internalFloatingOpen, setInternalFloatingOpen] = useState(true);
   const [internalEditorOpen, setInternalEditorOpen] = useState(false);
   const [highlightedDirtKey, setHighlightedDirtKey] =
     useState<DirtMetricKey | null>(null);
   const [showDirtMarkers, setShowDirtMarkers] = useState(true);
+  const [dirtInputMode, setDirtInputMode] = useState<'photo' | 'manual'>(
+    'manual',
+  );
 
   const { activeAngle, frameIndex, studioTiltDeg, autoSpin, dirtSeed, selectedPart } =
     viewState;
-
-  const isFloatingWidgetOpen =
-    controlledFloatingOpen !== undefined
-      ? controlledFloatingOpen
-      : internalFloatingOpen;
-  const toggleFloatingWidget = () => {
-    if (onToggleFloatingWidget) {
-      onToggleFloatingWidget();
-    } else {
-      setInternalFloatingOpen((prev) => !prev);
-    }
-  };
 
   const isEditorOpen =
     controlledEditorOpen !== undefined
@@ -186,6 +167,9 @@ export function MyCarGarageWidget({
   const washTimerRef = useRef<number | null>(null);
   const [isWashing, setIsWashing] = useState(false);
   const [washSequenceId, setWashSequenceId] = useState(0);
+  const [isCompleteConfirmOpen, setIsCompleteConfirmOpen] = useState(false);
+  const [pendingResumeDraft, setPendingResumeDraft] =
+    useState<WashBayEditDraft | null>(null);
 
   const updateGarage = (
     updater: (prev: VehicleGarageState) => VehicleGarageState,
@@ -262,17 +246,6 @@ export function MyCarGarageWidget({
     } catch {
       setStatusNotice('사진 등록에 실패했습니다. 다른 이미지를 시도해 주세요.');
     }
-  };
-
-  const handleRemoveAnglePhoto = (angle: CarAngleId) => {
-    updateGarage((prev) => {
-      const nextPhotos = { ...prev.photos };
-      delete nextPhotos[angle];
-      return {
-        ...prev,
-        photos: nextPhotos,
-      };
-    });
   };
 
   const handleWashComplete = () => {
@@ -394,8 +367,6 @@ export function MyCarGarageWidget({
 
   const { dirt } = garageState;
   const partDirt = getPartDirtLevels(dirt);
-  const selectedPartMeta = CAR_PART_META_MAP[selectedPart];
-  const selectedPartValue = partDirt[selectedPart];
   const maxPartScore = Math.max(...Object.values(partDirt));
   const customCarName = garageState.customName?.trim() || '';
   const [isEditingIdentityName, setIsEditingIdentityName] = useState(false);
@@ -468,17 +439,73 @@ export function MyCarGarageWidget({
     };
     setCameraFocusPart(null);
     setStatusNotice(null);
+    setIsCompleteConfirmOpen(false);
     setBayCameraDeg(0);
     setBayViewCmd((prev) => ({ deg: 0, seq: prev.seq + 1 }));
     setEditorOpen(true);
+
+    const savedDraft = loadWashBayEditDraft(vehicle.id);
+    if (savedDraft) {
+      setPendingResumeDraft(savedDraft);
+    } else {
+      setPendingResumeDraft(null);
+    }
   };
 
-  const handleCompleteWashBay = () => {
+  const handleRequestCompleteWashBay = () => {
+    setIsCompleteConfirmOpen(true);
+  };
+
+  const handleConfirmCompleteWashBay = () => {
+    saveWashBayEditDraft({
+      vehicleId: vehicle.id,
+      colorId: garageState.colorId,
+      customName: garageState.customName,
+      dirt: garageState.dirt,
+      lastDirtPhotoPreview: garageState.lastDirtPhotoPreview,
+      dirtInputMode,
+      selectedPart,
+    });
     washBaySnapshotRef.current = null;
+    setIsCompleteConfirmOpen(false);
+    setPendingResumeDraft(null);
     setCameraFocusPart(null);
     setIsEditingIdentityName(false);
     setEditorOpen(false);
-    setStatusNotice('차량 상태 수정이 완료되어 홈 스튜디오로 돌아왔습니다.');
+    setStatusNotice(
+      '차량 상태 수정이 저장되어 홈 스튜디오로 돌아왔습니다. 다시 베이에 들어가면 이어서 수정할 수 있습니다.',
+    );
+  };
+
+  const handleResumeDraftContinue = () => {
+    if (!pendingResumeDraft) return;
+    updateGarage((prev) => ({
+      ...prev,
+      colorId: pendingResumeDraft.colorId,
+      customName: pendingResumeDraft.customName,
+      dirt: pendingResumeDraft.dirt,
+      lastDirtPhotoPreview: pendingResumeDraft.lastDirtPhotoPreview,
+    }));
+    setDirtInputMode(pendingResumeDraft.dirtInputMode);
+    handleSelectPart(pendingResumeDraft.selectedPart, {
+      rotateToPreferred: false,
+    });
+    setPendingResumeDraft(null);
+    setStatusNotice('이전 차량 수정 작업을 이어서 진행합니다.');
+  };
+
+  const handleResumeDraftRestart = () => {
+    clearWashBayEditDraft(vehicle.id);
+    updateGarage((prev) => ({
+      ...prev,
+      dirt: createCleanDirtResult(),
+      lastDirtPhotoPreview: undefined,
+    }));
+    setDirtInputMode('manual');
+    handleSelectPart('hood', { rotateToPreferred: false });
+    setCameraFocusPart(null);
+    setPendingResumeDraft(null);
+    setStatusNotice('이전 수정 기록을 초기화하고 처음부터 시작합니다.');
   };
 
   const handleCancelWashBay = () => {
@@ -494,6 +521,8 @@ export function MyCarGarageWidget({
       }));
       washBaySnapshotRef.current = null;
     }
+    setIsCompleteConfirmOpen(false);
+    setPendingResumeDraft(null);
     setCameraFocusPart(null);
     setIsEditingIdentityName(false);
     setEditorOpen(false);
@@ -634,7 +663,7 @@ export function MyCarGarageWidget({
                 <button
                   type="button"
                   data-testid="wash-bay-complete-btn"
-                  onClick={handleCompleteWashBay}
+                  onClick={handleRequestCompleteWashBay}
                   className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full bg-[#FF5A1F] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#e24710]"
                 >
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -664,6 +693,19 @@ export function MyCarGarageWidget({
               onClearCameraFocus={() => setCameraFocusPart(null)}
               onCameraAngleChange={(deg) => setBayCameraDeg(deg)}
             />
+            {isWashing ? (
+              <div
+                key={`bay-carwash-overlay-${washSequenceId}`}
+                data-testid="bay-carwash-animation-overlay"
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-2xl"
+              >
+                <CarWashEffectCanvas
+                  sequenceId={washSequenceId}
+                  durationMs={2500}
+                />
+              </div>
+            ) : null}
           </div>
         ) : (
           <>
@@ -901,6 +943,16 @@ export function MyCarGarageWidget({
             )}
             오염 위치 표시
           </button>
+          <button
+            type="button"
+            onClick={handleWashComplete}
+            disabled={isWashing}
+            data-testid="home-wash-complete-btn"
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-60"
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            {isWashing ? '세차 진행 중...' : '세차 완료'}
+          </button>
         </div>
       </div>
       {statusNotice ? (
@@ -910,6 +962,66 @@ export function MyCarGarageWidget({
           className="mt-3 rounded-xl bg-sky-50 px-3.5 py-2.5 text-sm font-medium text-sky-900"
         >
           {statusNotice}
+        </div>
+      ) : null}
+
+      {/* Main Screen: OEM Pure Color Selection */}
+      {!isEditorOpen ? (
+        <div
+          data-testid="home-oem-color-picker"
+          className="mx-auto mt-4 w-[min(90%,1240px)] rounded-2xl border border-slate-200 bg-slate-50/70 p-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900 sm:text-base">
+              <Palette
+                className="h-4 w-4 text-sky-700"
+                aria-hidden="true"
+              />
+              {vehicle.modelNameKo} 출시 순정 색상 ({vehicleColors.length}종)
+            </h3>
+            <span className="truncate text-xs font-semibold text-slate-600">
+              {selectedColor.nameKo}
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-7">
+            {vehicleColors.map((preset) => {
+              const isSelected = preset.id === selectedColor.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  data-testid={`color-swatch-${preset.id}`}
+                  aria-pressed={isSelected}
+                  onClick={() =>
+                    updateGarage((prev) => ({
+                      ...prev,
+                      colorId: preset.id,
+                      viewMode: 'model',
+                    }))
+                  }
+                  className={`flex min-w-0 flex-col items-center gap-1 rounded-xl border p-2 text-center transition ${
+                    isSelected
+                      ? 'border-sky-600 bg-white ring-2 ring-sky-200'
+                      : 'border-slate-200 bg-white/80 hover:bg-white'
+                  }`}
+                >
+                  <span
+                    className="h-5 w-5 rounded-full border border-slate-300 shadow-inner"
+                    style={{ backgroundColor: preset.hex }}
+                    aria-hidden="true"
+                  />
+                  <span className="line-clamp-1 text-[11px] font-bold text-slate-700">
+                    {preset.nameKo}
+                  </span>
+                  {preset.isMatteDefault ? (
+                    <span className="rounded bg-slate-200 px-1 text-[9px] font-bold text-slate-700">
+                      무광
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
         </div>
       ) : null}
 
@@ -926,78 +1038,54 @@ export function MyCarGarageWidget({
         className="sr-only"
       />
       {isEditorOpen ? (
+        <>
         <div
           data-testid="car-state-editor-panel"
           className="editor-grid"
         >
-          {/* 1. Vehicle Color Selection */}
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="flex items-center gap-1.5 text-base font-bold text-slate-900">
-                <Palette
-                  className="h-4 w-4 text-sky-700"
-                  aria-hidden="true"
-                />
-                {vehicle.modelNameKo} 출시 순정 색상 ({vehicleColors.length}종)
-              </h3>
-              <span className="truncate text-xs font-semibold text-slate-600">
-                {selectedColor.nameKo}
-              </span>
+          {/* Unified Dirtiness Input & Scanner Panel (Photo Scan + Direct Part Selection) */}
+          <div
+            data-testid="dirt-input-mode-selector"
+            className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="flex items-center gap-1.5 text-base font-bold text-slate-900">
+                  <Droplets
+                    className="h-4 w-4 text-[#FF5A1F]"
+                    aria-hidden="true"
+                  />
+                  내 차 오염도 표시 &amp; 부위별 설정
+                  <span className="ml-1 rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-extrabold text-[#d9460f]">
+                    전체 {dirt.overallDirtScore}%
+                  </span>
+                </h3>
+                <p className="mt-1 text-xs text-slate-600">
+                  사진으로 오염도를 자동 측정하거나, 베이에서 부위를 직접 선택해 오염도를 조절해 보세요.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleRandomizeDirtPattern}
+                  data-testid="dirt-randomize-btn"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 transition hover:bg-slate-100"
+                >
+                  <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
+                  임의 오염 적용
+                </button>
+                <button
+                  type="button"
+                  onClick={handleWashComplete}
+                  disabled={isWashing}
+                  data-testid="wash-complete-btn"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  {isWashing ? '세차 진행 중...' : '세차 완료 (깨끗하게)'}
+                </button>
+              </div>
             </div>
-            <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-              {vehicleColors.map((preset) => {
-                const isSelected = preset.id === selectedColor.id;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    data-testid={`color-swatch-${preset.id}`}
-                    aria-pressed={isSelected}
-                    onClick={() =>
-                      updateGarage((prev) => ({
-                        ...prev,
-                        colorId: preset.id,
-                        viewMode: 'model',
-                      }))
-                    }
-                    className={`flex min-w-0 flex-col items-center gap-1 rounded-xl border p-2 text-center transition ${
-                      isSelected
-                        ? 'border-sky-600 bg-white ring-2 ring-sky-200'
-                        : 'border-slate-200 bg-white/80 hover:bg-white'
-                    }`}
-                  >
-                    <span
-                      className="h-5 w-5 rounded-full border border-slate-300 shadow-inner"
-                      style={{ backgroundColor: preset.hex }}
-                      aria-hidden="true"
-                    />
-                    <span className="line-clamp-1 text-[11px] font-bold text-slate-700">
-                      {preset.nameKo}
-                    </span>
-                    {preset.isMatteDefault ? (
-                      <span className="rounded bg-slate-200 px-1 text-[9px] font-bold text-slate-700">
-                        무광
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 2. Car Photo Dirtiness Scanner + Per-Part Controls */}
-          <div className="rounded-2xl border border-transparent bg-amber-50/60 p-4">
-            <h3 className="flex items-center gap-1.5 text-xs font-bold text-amber-950">
-              <Droplets
-                className="h-4 w-4 text-amber-700"
-                aria-hidden="true"
-              />
-              내 차 오염도 스캔 &amp; 부위별 설정
-            </h3>
-            <p className="mt-1 text-xs text-amber-900/85">
-              차량 사진을 업로드하거나 본닛·휠·타이어·도어·유리 등 각
-              부위별 오염도를 따로 조절해 보세요.
-            </p>
 
             <input
               ref={dirtInputRef}
@@ -1009,510 +1097,456 @@ export function MyCarGarageWidget({
               className="sr-only"
             />
 
-            <div className="mt-3 flex flex-wrap gap-2">
+            {/* Mode Switcher */}
+            <div
+              role="radiogroup"
+              aria-label="오염도 표시 방식"
+              className="mt-4 grid grid-cols-2 gap-2.5"
+            >
               <button
                 type="button"
-                disabled={isAnalyzing}
-                onClick={() => dirtInputRef.current?.click()}
-                data-testid="dirt-photo-upload-btn"
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-700 px-3 py-2 text-xs font-bold text-white transition hover:bg-amber-800 disabled:opacity-60"
+                role="radio"
+                aria-checked={dirtInputMode === 'photo'}
+                data-testid="dirt-mode-photo-btn"
+                onClick={() => setDirtInputMode('photo')}
+                className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition ${
+                  dirtInputMode === 'photo'
+                    ? 'border-[#FF5A1F] bg-orange-50/70 ring-2 ring-orange-200'
+                    : 'border-slate-200 bg-white hover:border-slate-300'
+                }`}
               >
-                <Camera className="h-4 w-4" aria-hidden="true" />
-                {isAnalyzing
-                  ? '사진 오염도 분석 중...'
-                  : '차량 사진 촬영 / 업로드'}
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-800">
+                  <Camera className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-slate-900">
+                    사진으로 오염 표시
+                  </span>
+                  <span className="block text-[11px] leading-snug text-slate-600">
+                    차량 사진을 촬영·업로드해 오염도를 자동 분석합니다.
+                  </span>
+                </span>
               </button>
+
               <button
                 type="button"
-                onClick={handleRandomizeDirtPattern}
-                data-testid="dirt-randomize-btn"
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-950 transition hover:bg-amber-100"
+                role="radio"
+                aria-checked={dirtInputMode === 'manual'}
+                data-testid="dirt-mode-manual-btn"
+                onClick={() => setDirtInputMode('manual')}
+                className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition ${
+                  dirtInputMode === 'manual'
+                    ? 'border-[#FF5A1F] bg-orange-50/70 ring-2 ring-orange-200'
+                    : 'border-slate-200 bg-white hover:border-slate-300'
+                }`}
               >
-                <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
-                임의 오염 적용
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-800">
+                  <MousePointerClick className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-slate-900">
+                    직접 선택해서 표시
+                  </span>
+                  <span className="block text-[11px] leading-snug text-slate-600">
+                    3D 베이 차량 부위나 슬라이더로 오염도를 직접 지정합니다.
+                  </span>
+                </span>
               </button>
             </div>
 
-            {/* Direct overall dirtiness slider + numeric input */}
-            <div className="mt-3 rounded-xl border border-amber-200/90 bg-white/90 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="overall-dirt-slider"
-                  className="text-xs font-bold text-amber-950"
-                >
-                  전체 오염도 일괄 조절 (0~100%)
-                </label>
-                <div className="flex items-center gap-1">
+            {/* Active Mode Content */}
+            {dirtInputMode === 'photo' ? (
+              <div
+                data-testid="dirt-mode-photo-panel"
+                className="mt-4 rounded-xl border border-amber-200 bg-amber-50/60 p-4"
+              >
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-bold text-amber-950">
+                      차량 사진 자동 오염도 스캔
+                    </p>
+                    <p className="mt-1 text-xs text-amber-900/80">
+                      실제 차량 외관 사진을 올리면 먼지·진흙·물때·벌레·휠 분진을 자동 분석해 3D 차량에 바로 반영합니다.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isAnalyzing}
+                    onClick={() => dirtInputRef.current?.click()}
+                    data-testid="dirt-photo-upload-btn"
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-amber-800 disabled:opacity-60"
+                  >
+                    <Camera className="h-4 w-4" aria-hidden="true" />
+                    {isAnalyzing
+                      ? '사진 오염도 분석 중...'
+                      : '차량 사진 촬영 / 업로드'}
+                  </button>
+                </div>
+
+                {garageState.lastDirtPhotoPreview ? (
+                  <div className="mt-3 flex items-center gap-3 rounded-lg border border-amber-200/80 bg-white p-2.5">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={garageState.lastDirtPhotoPreview}
+                      alt="최근 오염도 분석 차량 사진"
+                      className="h-14 w-20 rounded-md object-cover"
+                    />
+                    <div className="min-w-0 flex-1 text-xs text-slate-700">
+                      <p className="font-bold text-slate-900">
+                        최근 분석 완료 · 오염도 {dirt.overallDirtScore}% ({dirt.statusLabel})
+                      </p>
+                      <p className="mt-0.5 truncate text-slate-500">
+                        {dirt.summary}
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <div
+                data-testid="dirt-mode-manual-panel"
+                className="mt-4 space-y-4 rounded-xl border border-amber-200/90 bg-white p-4"
+              >
+                {/* Quick 7-part camera focus buttons */}
+                <div>
+                  <p className="flex items-center gap-1 text-xs font-bold text-slate-800">
+                    <MapPin
+                      className="h-3.5 w-3.5 text-[#FF5A1F]"
+                      aria-hidden="true"
+                    />
+                    부위 바로 선택 (선택 시 3D 카메라 자동 포커스)
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {CAR_PART_META.map((part) => {
+                      const isFocused = selectedPart === part.id;
+                      const val = partDirt[part.id];
+                      return (
+                        <button
+                          key={part.id}
+                          type="button"
+                          data-testid={`dirt-part-chip-${part.id}`}
+                          aria-pressed={isFocused}
+                          onClick={() => {
+                            handleSelectPart(part.id, { rotateToPreferred: false });
+                            setCameraFocusPart(part.id);
+                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
+                            isFocused
+                              ? 'border-[#FF5A1F] bg-[#FF5A1F] text-white'
+                              : 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100'
+                          }`}
+                        >
+                          <span>{part.labelKo}</span>
+                          <span
+                            className={`text-[11px] ${
+                              isFocused ? 'text-orange-100' : 'text-slate-500'
+                            }`}
+                          >
+                            {val}%
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Overall dirtiness slider + numeric input */}
+                <div className="rounded-xl border border-amber-200/70 bg-amber-50/40 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="overall-dirt-slider"
+                      className="text-xs font-bold text-amber-950"
+                    >
+                      전체 오염도 일괄 조절 (0~100%)
+                    </label>
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={dirt.overallDirtScore}
+                        aria-label="전체 오염도 숫자 입력"
+                        data-testid="dirt-overall-number-input"
+                        onChange={(e) =>
+                          handleOverallDirtInput(Number(e.target.value))
+                        }
+                        className="w-14 rounded-lg border border-amber-300 bg-white px-2 py-0.5 text-right text-xs font-bold text-slate-950"
+                      />
+                      <span className="text-xs font-bold text-amber-900">%</span>
+                    </div>
+                  </div>
                   <input
-                    type="number"
+                    id="overall-dirt-slider"
+                    type="range"
                     min={0}
                     max={100}
                     value={dirt.overallDirtScore}
-                    aria-label="전체 오염도 숫자 입력"
-                    data-testid="dirt-overall-number-input"
+                    data-testid="dirt-overall-slider"
                     onChange={(e) =>
                       handleOverallDirtInput(Number(e.target.value))
                     }
-                    className="w-14 rounded-lg border border-amber-300 bg-white px-2 py-0.5 text-right text-xs font-bold text-slate-950"
+                    className="mt-2 h-2 w-full cursor-pointer accent-amber-700"
                   />
-                  <span className="text-xs font-bold text-amber-900">
-                    %
-                  </span>
+                </div>
+
+                {/* Per-part 7-zone independent dirt sliders */}
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {CAR_PART_META.map((part) => {
+                    const val = partDirt[part.id];
+                    const isFocused = selectedPart === part.id;
+                    const legacyKey = UNIQUE_LEGACY_ZONE_PARTS[part.id];
+                    return (
+                      <div
+                        key={part.id}
+                        onMouseEnter={() =>
+                          setHighlightedDirtKey(part.legacyMetricKey)
+                        }
+                        onMouseLeave={() =>
+                          setHighlightedDirtKey((prev) =>
+                            prev === part.legacyMetricKey ? null : prev,
+                          )
+                        }
+                        className={`rounded-lg border px-2.5 py-2 transition ${
+                          isFocused
+                            ? 'border-rose-400 bg-rose-50/70'
+                            : 'border-slate-200/80 bg-amber-50/25'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleSelectPart(part.id, { rotateToPreferred: false });
+                              setCameraFocusPart(part.id);
+                            }}
+                            className="inline-flex items-center gap-1.5 font-bold text-slate-800 hover:text-rose-700"
+                          >
+                            <span
+                              className={`inline-block h-2 w-2 rounded-full ${
+                                isFocused
+                                  ? 'bg-rose-600'
+                                  : val >= 40
+                                    ? 'bg-amber-600'
+                                    : 'bg-slate-300'
+                              }`}
+                            />
+                            <span>{part.labelKo}</span>
+                            <span className="font-semibold text-slate-500">
+                              ({part.dirtTypeKo})
+                            </span>
+                          </button>
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={val}
+                              aria-label={`${part.labelKo} 오염도 숫자 입력`}
+                              data-testid={`dirt-part-input-${part.id}`}
+                              onFocus={() =>
+                                handleSelectPart(part.id, {
+                                  rotateToPreferred: false,
+                                })
+                              }
+                              onChange={(e) =>
+                                handlePartDirtChange(
+                                  part.id,
+                                  Number(e.target.value),
+                                )
+                              }
+                              className="w-12 rounded-md border border-amber-200 bg-white px-1.5 py-0.5 text-right text-sm font-bold text-slate-900"
+                            />
+                            <span className="text-xs font-bold text-slate-600">
+                              %
+                            </span>
+                          </div>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={val}
+                          aria-label={`${part.labelKo} ${part.dirtTypeKo} 오염도`}
+                          data-testid={
+                            legacyKey
+                              ? `dirt-slider-${legacyKey}`
+                              : `dirt-part-slider-${part.id}`
+                          }
+                          onFocus={() =>
+                            handleSelectPart(part.id, {
+                              rotateToPreferred: false,
+                            })
+                          }
+                          onChange={(e) => {
+                            handleSelectPart(part.id, {
+                              rotateToPreferred: false,
+                            });
+                            handlePartDirtChange(
+                              part.id,
+                              Number(e.target.value),
+                            );
+                          }}
+                          className="mt-1.5 h-1.5 w-full cursor-pointer accent-amber-600"
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-              <input
-                id="overall-dirt-slider"
-                type="range"
-                min={0}
-                max={100}
-                value={dirt.overallDirtScore}
-                data-testid="dirt-overall-slider"
-                onChange={(e) =>
-                  handleOverallDirtInput(Number(e.target.value))
-                }
-                className="mt-2 h-2 w-full cursor-pointer accent-amber-700"
-              />
+            )}
 
-              {/* Per-part 7-zone independent dirt sliders */}
-              <div className="mt-2.5 space-y-2 border-t border-amber-100 pt-2.5">
-                <p className="flex items-center gap-1 text-xs font-bold text-amber-900">
-                  <MapPin
-                    className="h-3 w-3 text-amber-700"
-                    aria-hidden="true"
-                  />
-                  차량 부위별 개별 조절 (본닛·휠·타이어·도어·유리·범퍼·루프)
-                </p>
-                {CAR_PART_META.map((part) => {
-                  const val = partDirt[part.id];
-                  const isFocused = selectedPart === part.id;
-                  const legacyKey = UNIQUE_LEGACY_ZONE_PARTS[part.id];
-                  return (
-                    <div
-                      key={part.id}
-                      onMouseEnter={() =>
-                        setHighlightedDirtKey(part.legacyMetricKey)
-                      }
-                      onMouseLeave={() =>
-                        setHighlightedDirtKey((prev) =>
-                          prev === part.legacyMetricKey ? null : prev,
-                        )
-                      }
-                      className={`rounded-lg border px-2.5 py-2 transition ${
-                        isFocused
-                          ? 'border-rose-400 bg-rose-50/70'
-                          : 'border-transparent bg-amber-50/30'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <button
-                          type="button"
-                          onClick={() => handleSelectPart(part.id)}
-                          className="inline-flex items-center gap-1.5 font-bold text-slate-800 hover:text-rose-700"
-                        >
-                          <span
-                            className={`inline-block h-2 w-2 rounded-full ${
-                              isFocused
-                                ? 'bg-rose-600'
-                                : val >= 40
-                                  ? 'bg-amber-600'
-                                  : 'bg-slate-300'
-                            }`}
-                          />
-                          <span>{part.labelKo}</span>
-                          <span className="font-semibold text-slate-500">
-                            ({part.dirtTypeKo})
-                          </span>
-                        </button>
-                        <div className="flex items-center gap-1">
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            value={val}
-                            aria-label={`${part.labelKo} 오염도 숫자 입력`}
-                            data-testid={`dirt-part-input-${part.id}`}
-                            onFocus={() =>
-                              handleSelectPart(part.id, {
-                                rotateToPreferred: false,
-                              })
-                            }
-                            onChange={(e) =>
-                              handlePartDirtChange(
-                                part.id,
-                                Number(e.target.value),
-                              )
-                            }
-                            className="w-12 rounded-md border border-amber-200 bg-white px-1.5 py-0.5 text-right text-base font-bold text-slate-900"
-                          />
-                          <span className="text-xs font-bold text-slate-600">
-                            %
-                          </span>
-                        </div>
-                      </div>
-                      <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        value={val}
-                        aria-label={`${part.labelKo} ${part.dirtTypeKo} 오염도`}
-                        data-testid={
-                          legacyKey
-                            ? `dirt-slider-${legacyKey}`
-                            : `dirt-part-slider-${part.id}`
-                        }
-                        onFocus={() =>
-                          handleSelectPart(part.id, {
-                            rotateToPreferred: false,
-                          })
-                        }
-                        onChange={(e) => {
-                          handleSelectPart(part.id, {
-                            rotateToPreferred: false,
-                          });
-                          handlePartDirtChange(
-                            part.id,
-                            Number(e.target.value),
-                          );
-                        }}
-                        className="mt-1.5 h-1.5 w-full cursor-pointer accent-amber-600"
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Quick simulation presets */}
-            <div className="mt-2.5">
-              <p className="text-xs font-bold text-amber-900/80">
-                빠른 전체 상태 프리셋:
-              </p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {/* Quick simulation presets & recommendation shortcut */}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-xs font-bold text-slate-600">
+                  빠른 상태 프리셋:
+                </span>
                 {DIRT_PRESETS.map((preset) => (
                   <button
                     key={preset.score}
                     type="button"
                     data-testid={`dirt-preset-${preset.score}`}
                     onClick={() => handleApplyDirtPreset(preset.score)}
-                    className="rounded-lg border border-amber-300/80 bg-white px-2 py-1 text-xs font-semibold text-amber-950 transition hover:bg-amber-100"
+                    className="rounded-lg border border-amber-300/80 bg-white px-2.5 py-1 text-xs font-semibold text-amber-950 transition hover:bg-amber-100"
                   >
                     {preset.label}
                   </button>
                 ))}
               </div>
+              {onRecommendMaterial &&
+              (dirt.overallDirtScore > 20 || maxPartScore >= 25) ? (
+                <button
+                  type="button"
+                  data-testid="recommend-from-dirt-btn"
+                  onClick={() =>
+                    onRecommendMaterial(
+                      dirt.recommendedMaterialHint,
+                      dirt.recommendedCategoryHint,
+                    )
+                  }
+                  className="text-xs font-bold text-sky-700 underline underline-offset-2 hover:text-sky-900"
+                >
+                  맞춤 세차용품 바로 보기
+                </button>
+              ) : null}
             </div>
           </div>
+        </div>
+        <div className="wash-bay-action-footer" data-testid="wash-bay-action-footer">
+          <p className="text-xs font-semibold text-slate-600">
+            부위별 오염도·색상·이름 변경을 마쳤으면 <strong className="text-slate-900">차량상태 수정완료</strong>를, 되돌리려면 <strong className="text-slate-900">취소</strong>를 눌러주세요.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="wash-bay-footer-cancel-btn"
+              onClick={handleCancelWashBay}
+              className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-slate-300 bg-white px-5 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
+            >
+              취소
+            </button>
+            <button
+              type="button"
+              data-testid="wash-bay-footer-complete-btn"
+              onClick={handleRequestCompleteWashBay}
+              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#FF5A1F] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#e24710]"
+            >
+              <Check className="h-4 w-4" aria-hidden="true" />
+              차량상태 수정완료
+            </button>
+          </div>
+        </div>
+        </>
+      ) : null}
 
-          {/* 3. 4-Angle 360° Photo Capture Slots */}
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-            <div className="flex items-center justify-between">
-              <h3 className="flex items-center gap-1.5 text-base font-bold text-slate-900">
-                <ImagePlus
-                  className="h-4 w-4 text-sky-700"
-                  aria-hidden="true"
-                />
-                내 차 4방면 360° 사진 등록
-              </h3>
-              <span className="text-xs font-semibold text-slate-600">
-                {uploadedPhotoCount} / 4 등록됨
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-slate-600">
-              전·우·후·좌 4방면을 촬영하면 360° 위젯에서 본인 차량을 직접
-              돌려볼 수 있습니다. (브라우저 로컬 저장)
+      {/* Modal 1: Confirm Wash Bay Completion */}
+      {isCompleteConfirmOpen ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="wash-bay-complete-confirm-title"
+          data-testid="wash-bay-complete-confirm-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <h3
+              id="wash-bay-complete-confirm-title"
+              className="text-lg font-extrabold text-slate-900"
+            >
+              차량 상태 수정을 정말 모두 완료하셨나요?
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">
+              현재까지 수정한 내용(색상: <strong className="text-slate-900">{selectedColor.nameKo}</strong> · 전체 오염도 <strong className="text-slate-900">{dirt.overallDirtScore}%</strong>)이 모두 저장됩니다.
             </p>
-
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {ANGLE_ORDER.map((angle) => {
-                const photoUrl = garageState.photos[angle];
-                return (
-                  <div
-                    key={angle}
-                    className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-2.5 py-2"
-                  >
-                    <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-xs font-bold text-slate-800">
-                      {photoUrl ? (
-                        <CheckCircle2
-                          className="h-4 w-4 shrink-0 text-emerald-600"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Camera
-                          className="h-4 w-4 shrink-0 text-slate-400"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span className="truncate">
-                        {SHORT_ANGLE_LABELS[angle]}{' '}
-                        {photoUrl ? '등록됨' : '촬영/선택'}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        data-testid={`angle-photo-input-${angle}`}
-                        onChange={(e) =>
-                          void handleUploadAnglePhoto(angle, e)
-                        }
-                        className="sr-only"
-                      />
-                    </label>
-                    {photoUrl ? (
-                      <button
-                        type="button"
-                        aria-label={`${ANGLE_LABELS_KO[angle]} 사진 삭제`}
-                        onClick={() => handleRemoveAnglePhoto(angle)}
-                        className="ml-1 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
-                      >
-                        <Trash2
-                          className="h-3.5 w-3.5"
-                          aria-hidden="true"
-                        />
-                      </button>
-                    ) : null}
-                  </div>
-                );
-              })}
+            <p className="mt-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+              실수로 완료를 누르더라도 이전 작업은 전부 저장되어 있으며, 다시 차량수정(베이)에 들어가면 이어서 재진행할 수 있습니다.
+            </p>
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                data-testid="confirm-keep-editing-btn"
+                onClick={() => setIsCompleteConfirmOpen(false)}
+                className="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
+              >
+                아니요, 계속 수정
+              </button>
+              <button
+                type="button"
+                data-testid="confirm-complete-btn"
+                onClick={handleConfirmCompleteWashBay}
+                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#FF5A1F] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#e24710]"
+              >
+                <Check className="h-4 w-4" aria-hidden="true" />
+                네, 수정 완료
+              </button>
             </div>
           </div>
         </div>
       ) : null}
-      {isEditorOpen ? (
-      <>
-      <div className="garage-management">
-        <div className="dirt-panel">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="panel-heading">부위별 오염도 <span>{dirt.overallDirtScore}%</span></h3>
-              <p className="mt-1 text-sm text-slate-600">
-                {dirt.summary}
-              </p>
-            </div>
-            {dirt.overallDirtScore > 0 || maxPartScore > 0 ? (
-              <button
-                type="button"
-                onClick={handleWashComplete}
-                data-testid="wash-complete-btn"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-700"
-              >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                세차 완료 (깨끗하게)
-              </button>
-            ) : null}
-          </div>
 
-          <progress
-            value={dirt.overallDirtScore}
-            max={100}
-            aria-label="차량 오염도 진행률"
-            className="mt-4 h-1 w-full overflow-hidden accent-orange-600"
-          />
-
-          {/* R2: Per-Part Interactive Selector Chips */}
-          <div className="mt-3">
-            <div className="part-options" role="group" aria-label="오염도 조절 부위">
-              {CAR_PART_META.map((part) => {
-                const val = partDirt[part.id];
-                const isSelected = selectedPart === part.id;
-                const legacyZoneKey = UNIQUE_LEGACY_ZONE_PARTS[part.id];
-                return (
-                  <button
-                    key={part.id}
-                    type="button"
-                    data-testid={`dirt-part-chip-${part.id}`}
-                    aria-pressed={isSelected}
-                    onClick={() => {
-                      handleSelectPart(part.id, { rotateToPreferred: false });
-                      setCameraFocusPart(part.id);
-                    }}
-                    className="part-option"
-                  >
-                    <div
-                      data-testid={
-                        legacyZoneKey
-                          ? `dirt-summary-zone-${legacyZoneKey}`
-                          : undefined
-                      }
-                      className="flex items-center justify-between gap-1"
-                    >
-                      <span className="truncate text-xs font-bold text-slate-900">
-                        {part.shortLabelKo}
-                      </span>
-                      <span
-                        className={`text-xs font-bold ${
-                          isSelected
-                            ? 'text-orange-700'
-                            : val >= 50
-                              ? 'text-amber-800'
-                              : 'text-slate-800'
-                        }`}
-                      >
-                        {val}%
-                      </span>
-                    </div>
-                    <p className="font-medium text-slate-600">
-                      {part.dirtTypeKo}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Quick inline adjuster for the currently selected part */}
-            <div
-              data-testid="selected-part-adjuster"
-              className="part-adjuster"
+      {/* Modal 2: Resume Previous Wash Bay Edit Draft */}
+      {isEditorOpen && pendingResumeDraft ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="wash-bay-resume-title"
+          data-testid="wash-bay-resume-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <h3
+              id="wash-bay-resume-title"
+              className="text-lg font-extrabold text-slate-900"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="inline-block h-2.5 w-2.5 rounded-full bg-orange-600" />
-                  <span className="text-xs font-bold text-slate-950">
-                    선택 부위: {selectedPartMeta.labelKo}
-                  </span>
-                  <span className="text-xs font-semibold text-slate-500">
-                    ({selectedPartMeta.dirtTypeKo})
-                  </span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={selectedPartValue}
-                    aria-label={`${selectedPartMeta.labelKo} 오염도 숫자 입력`}
-                    data-testid="selected-part-dirt-input"
-                    onChange={(e) =>
-                      handlePartDirtChange(
-                        selectedPart,
-                        Number(e.target.value),
-                      )
-                    }
-                    className="w-14 rounded-lg border border-slate-300 bg-white px-2 py-0.5 text-right text-xs font-bold text-slate-950"
-                  />
-                  <span className="text-xs font-bold text-slate-700">
-                    %
-                  </span>
-                </div>
-              </div>
-
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={selectedPartValue}
-                aria-label={`${selectedPartMeta.labelKo} 오염도 슬라이더`}
-                data-testid="selected-part-dirt-slider"
-                onChange={(e) =>
-                  handlePartDirtChange(
-                    selectedPart,
-                    Number(e.target.value),
-                  )
-                }
-                className="mt-2 h-2 w-full cursor-pointer accent-orange-600"
-              />
-
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {PART_QUICK_PRESETS.map((preset) => (
-                  <button
-                    key={preset.score}
-                    type="button"
-                    data-testid={`part-preset-${preset.score}`}
-                    onClick={() =>
-                      handlePartDirtChange(selectedPart, preset.score)
-                    }
-                    className={`rounded-lg border px-2 py-1 text-xs font-bold transition ${
-                      selectedPartValue === preset.score
-                        ? 'border-orange-500 bg-orange-600 text-white'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Detailed visual symptom list showing HOW the car is dirty */}
-          {dirt.overallDirtScore > 0 || maxPartScore >= 15 ? (
-            <ul className="mt-3 space-y-1 rounded-xl border border-transparent bg-amber-50/70 p-2.5 text-xs text-amber-950">
-              {describeDirtSymptoms(dirt).map((symptom) => (
-                <li
-                  key={symptom.zone}
-                  className="flex items-start gap-1.5"
-                >
-                  <span className="mt-1 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-amber-700" />
-                  <span>
-                    <strong>{symptom.zone}:</strong> {symptom.description}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5">
-            <p className="text-xs font-medium text-slate-700">
-              <strong className="text-slate-900">추천 조치:</strong>{' '}
-              {dirt.recommendedAction}
+              이전 차량 수정작업을 재진행하시겠습니까?
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">
+              이전에 저장된 수정 기록(전체 오염도{' '}
+              <strong className="text-slate-900">
+                {pendingResumeDraft.dirt.overallDirtScore}%
+              </strong>
+              )이 있습니다. 이어서 작업하거나 처음부터 새로 시작할 수 있습니다.
             </p>
-            {onRecommendMaterial &&
-            (dirt.overallDirtScore > 20 || maxPartScore >= 25) ? (
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
               <button
                 type="button"
-                data-testid="recommend-from-dirt-btn"
-                onClick={() =>
-                  onRecommendMaterial(
-                    dirt.recommendedMaterialHint,
-                    dirt.recommendedCategoryHint,
-                  )
-                }
-                className="text-xs font-bold text-sky-700 underline underline-offset-2 hover:text-sky-900"
+                data-testid="wash-bay-resume-restart-btn"
+                onClick={handleResumeDraftRestart}
+                className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
               >
-                맞춤 세차용품 바로 보기
+                처음부터
               </button>
-            ) : null}
+              <button
+                type="button"
+                data-testid="wash-bay-resume-continue-btn"
+                onClick={handleResumeDraftContinue}
+                className="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-[#FF5A1F] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#e24710]"
+              >
+                이어하기
+              </button>
+            </div>
           </div>
         </div>
-        <aside className="garage-tools" aria-label="차량 및 위젯 관리">
-          <h3 className="panel-heading">내 차 관리</h3>
-          {tools}
-          <button
-            type="button"
-            onClick={toggleFloatingWidget}
-            aria-pressed={isFloatingWidgetOpen}
-            data-testid="toggle-floating-widget-btn"
-            className="view-action"
-          >
-            <PictureInPicture2 className="h-3.5 w-3.5" aria-hidden="true" />
-            {isFloatingWidgetOpen ? '미니 위젯 숨기기' : '미니 위젯 띄우기'}
-          </button>
-        </aside>
-      </div>
-      <div className="wash-bay-action-footer" data-testid="wash-bay-action-footer">
-        <p className="text-xs font-semibold text-slate-600">
-          부위별 오염도·색상·이름 변경을 마쳤으면 <strong className="text-slate-900">차량상태 수정완료</strong>를, 되돌리려면 <strong className="text-slate-900">취소</strong>를 눌러주세요.
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            data-testid="wash-bay-footer-cancel-btn"
-            onClick={handleCancelWashBay}
-            className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-slate-300 bg-white px-5 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
-          >
-            취소
-          </button>
-          <button
-            type="button"
-            data-testid="wash-bay-footer-complete-btn"
-            onClick={handleCompleteWashBay}
-            className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#FF5A1F] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#e24710]"
-          >
-            <Check className="h-4 w-4" aria-hidden="true" />
-            차량상태 수정완료
-          </button>
-        </div>
-      </div>
-      </>
       ) : null}
     </section>
   );

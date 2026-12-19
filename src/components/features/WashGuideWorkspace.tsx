@@ -15,6 +15,7 @@ import { NearbyCarWashFinder } from '@/components/features/NearbyCarWashFinder';
 import { PopularityRankingSection } from '@/components/features/PopularityRankingSection';
 import { RecommendationSection } from '@/components/features/RecommendationSection';
 import { ScreenWidgetLauncher } from '@/components/features/ScreenWidgetLauncher';
+import { SettingsPanel } from '@/components/features/SettingsPanel';
 import { UsageGuidePanel } from '@/components/features/UsageGuidePanel';
 import { VehicleMaterialSelector } from '@/components/features/VehicleMaterialSelector';
 import { CarCarePlannerCard } from '@/components/features/CarCarePlannerCard';
@@ -63,6 +64,7 @@ export type WorkspaceTabId =
   | 'products'
   | 'rankings'
   | 'carwashes'
+  | 'settings'
   | 'all';
 
 export interface WashGuideWorkspaceProps {
@@ -676,12 +678,19 @@ export function WashGuideWorkspace({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleReturnToMain = () => {
+    setActiveTab('home');
+    setIsCarEditorOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const navItems = [
     { id: 'home', label: '내 차' },
     { id: 'washlog', label: '날씨 · 세차일지' },
     { id: 'products', label: '세차용품' },
     { id: 'rankings', label: '인기 순위' },
     { id: 'carwashes', label: '주변 세차장' },
+    { id: 'settings', label: '설정' },
   ] as const;
 
   return (
@@ -690,8 +699,9 @@ export function WashGuideWorkspace({
         <div className="site-bar">
           <button
             type="button"
-            onClick={() => setActiveTab('home')}
-            className="flex shrink-0 items-center gap-2 rounded-lg py-1"
+            data-testid="wordmark-home-btn"
+            onClick={handleReturnToMain}
+            className="flex shrink-0 cursor-pointer items-center gap-2 rounded-lg py-1"
             aria-label="세차 가이드 홈"
           >
             <h1 className="wordmark">
@@ -735,7 +745,13 @@ export function WashGuideWorkspace({
                   data-testid={`nav-tab-${item.id}`}
                   disabled={!interactive}
                   aria-current={isSelected ? 'page' : undefined}
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => {
+                    if (item.id === 'home') {
+                      handleReturnToMain();
+                    } else {
+                      setActiveTab(item.id);
+                    }
+                  }}
                   className="nav-link"
                 >
                   {item.label}
@@ -896,26 +912,18 @@ export function WashGuideWorkspace({
                   onClick={() => setActiveTab('products')}
                   className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
                 >
-                  <div className="relative flex h-44 items-center justify-center gap-4 overflow-hidden bg-gradient-to-br from-[#f6f4f0] via-[#efece6] to-[#e4dfd6] px-6 sm:h-48">
+                  <div className="relative h-48 w-full overflow-hidden bg-slate-900 sm:h-52">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="/products/bilt-hamber-touch-less.webp"
-                      alt="프리워시 세차용품"
-                      className="h-28 w-auto object-contain drop-shadow-md transition duration-300 group-hover:scale-105 sm:h-32"
+                      src="/category-wash-products.jpg"
+                      alt="프리미엄 세차용품 스튜디오 연출 이미지"
+                      className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
                     />
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/products/gyeon-q2m-wetcoat.webp"
-                      alt="코팅 세차용품"
-                      className="h-32 w-auto object-contain drop-shadow-lg transition duration-300 group-hover:scale-110 sm:h-36"
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent"
                     />
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/products/carpro-reset.png"
-                      alt="카샴푸 세차용품"
-                      className="h-28 w-auto object-contain drop-shadow-md transition duration-300 group-hover:scale-105 sm:h-32"
-                    />
-                    <span className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-[#111111] shadow-xs backdrop-blur-xs">
+                    <span className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-white/92 px-2.5 py-1 text-[11px] font-bold text-[#111111] shadow-xs backdrop-blur-xs">
                       <Sparkles className="h-3 w-3 text-[#FF5A1F]" aria-hidden="true" />
                       34종 재질별 추천
                     </span>
@@ -940,12 +948,16 @@ export function WashGuideWorkspace({
                   onClick={() => setActiveTab('carwashes')}
                   className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
                 >
-                  <div className="relative h-44 w-full overflow-hidden bg-slate-100 sm:h-48">
+                  <div className="relative h-48 w-full overflow-hidden bg-slate-900 sm:h-52">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="/category-carwash-map.png"
-                      alt="내 위치 주변 세차장 지도 미리보기"
-                      className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-105"
+                      src="/category-nearby-carwash.jpg"
+                      alt="셀프 세차장 베이 연출 이미지"
+                      className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent"
                     />
                     <span className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-white/92 px-2.5 py-1 text-[11px] font-bold text-[#111111] shadow-xs backdrop-blur-xs">
                       <MapPin className="h-3 w-3 text-[#FF5A1F]" aria-hidden="true" />
@@ -1090,6 +1102,37 @@ export function WashGuideWorkspace({
             initialResult={initialCarWashes}
             selectedMaterialId={materialId}
             autoLocateOnMount={activeTab === 'carwashes'}
+          />
+        </div>
+      ) : null}
+
+      {activeTab === 'settings' || activeTab === 'all' ? (
+        <div className="tab-page" data-testid="tab-panel-settings">
+          <SettingsPanel
+            vehicle={selectedVehicle}
+            materialId={materialId}
+            materialNameKo={selectedMaterial.nameKo}
+            selectedYearLabel={
+              (
+                selectedYearByVehicle[selectedVehicle.id] ??
+                getVehicleYearVariants(
+                  selectedVehicle.id,
+                  selectedVehicle.brand,
+                  selectedVehicle.modelNameKo,
+                  selectedVehicle.generationOrCode,
+                )[0]
+              )?.yearLabel
+            }
+            isFloatingWidgetOpen={isFloatingWidgetOpen}
+            onToggleFloatingWidget={() =>
+              setIsFloatingWidgetOpen((prev) => !prev)
+            }
+            onOpenVehicleSelector={() => {
+              setActiveTab('home');
+              setIsCarEditorOpen(false);
+              setIsHomeVehiclePickerOpen(true);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         </div>
       ) : null}
