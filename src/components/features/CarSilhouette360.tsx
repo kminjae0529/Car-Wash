@@ -7,8 +7,6 @@ import {
   angleIdToFrameIndex,
   findFrameIndexForAngle,
   getVehicleTurntableData,
-  type TurntableFrame,
-  type VehicleTurntableData,
 } from '@/data/vehicle-photos';
 import {
   getImageVehicleBounds,
@@ -16,6 +14,18 @@ import {
   renderProceduralDirtCanvas,
   type NormalizedBounds,
 } from '@/lib/car-dirt-renderer';
+import {
+  buildRenderStateKey,
+  drawSourceToCanvas,
+  getLoadedSharedCarImage,
+  loadSharedCarImage,
+  paintVehicleFrame,
+  resolveCanonicalProfileKey,
+  resolveDirtPhotoFilter,
+  resolveEffectiveVr360,
+  selectCanonicalReferenceFrame,
+  toCssFilter,
+} from '@/lib/car-frame-renderer';
 import type { CarColorPreset, CarPhotoMap } from '@/lib/car-garage-storage';
 import {
   getCachedRecoloredCanvas,
@@ -33,6 +43,13 @@ import type {
   SurfaceMaterialId,
   VehicleSegment,
 } from '@/types/wash';
+
+export {
+  buildRenderStateKey,
+  resolveCanonicalProfileKey,
+  resolveEffectiveVr360,
+  selectCanonicalReferenceFrame,
+};
 
 export const ANGLE_ORDER: readonly CarAngleId[] = [
   'front',
@@ -69,142 +86,6 @@ const DEFAULT_STAGE_BOUNDS: NormalizedBounds = {
   minY: 0.2,
   maxY: 0.82,
 };
-
-const MAX_SHARED_IMAGE_CACHE = 96;
-const loadedImageCache = new Map<string, HTMLImageElement>();
-const inflightImageLoads = new Map<string, Promise<HTMLImageElement>>();
-
-function getLoadedSharedCarImage(src: string): HTMLImageElement | undefined {
-  const cached = loadedImageCache.get(src);
-  if (cached && cached.complete && cached.naturalWidth > 0) {
-    loadedImageCache.delete(src);
-    loadedImageCache.set(src, cached);
-    return cached;
-  }
-  return undefined;
-}
-
-function loadSharedCarImage(
-  src: string,
-  priority: 'high' | 'low' | 'auto' = 'auto',
-): Promise<HTMLImageElement> {
-  const ready = getLoadedSharedCarImage(src);
-  if (ready) {
-    return Promise.resolve(ready);
-  }
-  const existingPromise = inflightImageLoads.get(src);
-  if (existingPromise) {
-    return existingPromise;
-  }
-  const promise = new Promise<HTMLImageElement>((resolve, reject) => {
-    const img = new window.Image();
-    img.crossOrigin = 'anonymous';
-    img.decoding = 'async';
-    if ('fetchPriority' in img) {
-      img.fetchPriority = priority;
-    }
-    img.onload = () => {
-      inflightImageLoads.delete(src);
-      if (loadedImageCache.size >= MAX_SHARED_IMAGE_CACHE) {
-        const oldestKey = loadedImageCache.keys().next().value;
-        if (oldestKey !== undefined) {
-          loadedImageCache.delete(oldestKey);
-        }
-      }
-      loadedImageCache.set(src, img);
-      resolve(img);
-    };
-    img.onerror = () => {
-      inflightImageLoads.delete(src);
-      reject(new Error(`Failed to load vehicle image: ${src}`));
-    };
-    img.src = src;
-  });
-  inflightImageLoads.set(src, promise);
-  return promise;
-}
-
-export function resolveEffectiveVr360(
-  turntable: VehicleTurntableData,
-  overridePhotoSrc?: string,
-): boolean {
-  return (
-    !overridePhotoSrc &&
-    turntable.mode === 'vr360' &&
-    turntable.frames.length > 1
-  );
-}
-
-export function resolveCanonicalProfileKey(
-  vehicleId: string,
-  overridePhotoSrc?: string,
-): string {
-  return overridePhotoSrc
-    ? `${vehicleId}:override:${overridePhotoSrc}`
-    : vehicleId;
-}
-
-export function selectCanonicalReferenceFrame(
-  turntable: VehicleTurntableData,
-): TurntableFrame | null {
-  if (turntable.frames.length === 0) {
-    return null;
-  }
-  let bestSideFrame: TurntableFrame | null = null;
-  let bestSideScore = Number.POSITIVE_INFINITY;
-  for (const frame of turntable.frames) {
-    const norm = ((frame.degree % 360) + 360) % 360;
-    const inRightBand = norm >= 60 && norm <= 110;
-    const inLeftBand = norm >= 250 && norm <= 300;
-    if (inRightBand || inLeftBand) {
-      const score = Math.min(Math.abs(norm - 75), Math.abs(norm - 285));
-      if (score < bestSideScore) {
-        bestSideScore = score;
-        bestSideFrame = frame;
-      }
-    }
-  }
-  if (bestSideFrame) {
-    return bestSideFrame;
-  }
-  const defaultFrame =
-    turntable.frames[turntable.defaultFrameIndex] ?? turntable.frames[0] ?? null;
-  if (defaultFrame && turntable.frames.length > 1) {
-    const deg = ((defaultFrame.degree % 360) + 360) % 360;
-    const nearFrontOrRear =
-      deg <= 20 || deg >= 340 || Math.abs(deg - 180) <= 20;
-    if (nearFrontOrRear) {
-      const nonEndFrame = turntable.frames.find((frame) => {
-        const d = ((frame.degree % 360) + 360) % 360;
-        return d > 20 && d < 340 && Math.abs(d - 180) > 20;
-      });
-      if (nonEndFrame) {
-        return nonEndFrame;
-      }
-    }
-  }
-  return defaultFrame;
-}
-
-export function buildRenderStateKey(params: {
-  vehicleId: string;
-  rawImageSrc: string;
-  colorId: string;
-  targetHex: string;
-  accentHex?: string;
-  isMatte: boolean;
-  maxDimension?: number;
-}): string {
-  return [
-    params.vehicleId,
-    params.rawImageSrc,
-    params.colorId,
-    params.targetHex.toLowerCase(),
-    (params.accentHex ?? '').toLowerCase(),
-    params.isMatte ? 'm' : 'g',
-    String(params.maxDimension ?? 0),
-  ].join('|');
-}
 
 export function canReuseRenderedBuffer(
   renderedMeta: { vehicleId: string; rawImageSrc: string } | null | undefined,
@@ -250,42 +131,10 @@ export function resolveStageContainerClass(options: {
   );
 }
 
-function drawSourceToCanvas(
-  canvas: HTMLCanvasElement,
-  source: HTMLCanvasElement | HTMLImageElement,
-  targetW: number,
-  targetH: number,
-): void {
-  if (canvas.width !== targetW || canvas.height !== targetH) {
-    canvas.width = targetW;
-    canvas.height = targetH;
-  }
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  ctx.clearRect(0, 0, targetW, targetH);
-  ctx.drawImage(source, 0, 0, targetW, targetH);
-}
-
 function clearCanvas(canvas: HTMLCanvasElement | null): void {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   ctx?.clearRect(0, 0, canvas.width, canvas.height);
-}
-
-function computeBoundedSize(
-  natW: number,
-  natH: number,
-  maxDimension: number,
-): { width: number; height: number } {
-  const longest = Math.max(natW, natH);
-  if (longest <= maxDimension || maxDimension <= 0) {
-    return { width: natW, height: natH };
-  }
-  const scale = maxDimension / longest;
-  return {
-    width: Math.max(1, Math.round(natW * scale)),
-    height: Math.max(1, Math.round(natH * scale)),
-  };
 }
 
 export interface CarSilhouette360Props {
@@ -755,49 +604,13 @@ export function CarSilhouette360({
     const paintFromImage = (img: HTMLImageElement) => {
       const canvas = paintCanvasRef.current;
       if (!canvas) return;
-      if (!getCanonicalBaseProfile(canonicalProfileKey)) {
-        primeCanonicalBaseProfile(img, canonicalProfileKey);
-      }
-      const needsRecolor = needsBodyPaintRecolorForImage(
-        img,
-        color.id,
-        color.hex,
-        {
-          isMatte,
-          canonicalProfileKey,
-          accentHex: color.accentHex,
-        },
-      );
-      if (needsRecolor) {
-        const resultCanvas = recolorCarImageToCanvas(
-          img,
-          color.hex,
-          renderStateKey,
-          {
-            isMatte,
-            accentHex: color.accentHex,
-            canonicalProfileKey,
-            maxDimension,
-          },
-        );
-        if (resultCanvas.width > 0 && resultCanvas.height > 0) {
-          drawSourceToCanvas(
-            canvas,
-            resultCanvas,
-            resultCanvas.width,
-            resultCanvas.height,
-          );
-        }
-      } else {
-        const natW = img.naturalWidth || img.width || 940;
-        const natH = img.naturalHeight || img.height || 515;
-        const { width: tw, height: th } = computeBoundedSize(
-          natW,
-          natH,
-          maxDimension,
-        );
-        drawSourceToCanvas(canvas, img, tw, th);
-      }
+      const needsRecolor = paintVehicleFrame(canvas, img, {
+        color,
+        isMatte,
+        renderStateKey,
+        canonicalProfileKey,
+        maxDimension,
+      });
       renderedMetaRef.current = {
         vehicleId,
         rawImageSrc,
@@ -924,9 +737,7 @@ export function CarSilhouette360({
     rawImageSrc,
     renderStateKey,
     vehicleId,
-    color.id,
-    color.hex,
-    color.accentHex,
+    color,
     isMatte,
     canonicalProfileKey,
     canonicalRefFrame,
@@ -1144,16 +955,7 @@ export function CarSilhouette360({
         : (activeFrame?.labelKo ?? ANGLE_LABELS_KO[activeAngle]);
 
   // Real-time dirtiness filter only (matte is handled genuinely on body paint pixels!)
-  const photoFilters: string[] = [];
-  if (dirt.overallDirtScore > 5) {
-    const sat = Math.max(0.45, 1 - (dirt.dustLevel / 100) * 0.5);
-    const con = Math.max(0.8, 1 - (dirt.dustLevel / 100) * 0.2);
-    const sep = ((dirt.mudLevel / 100) * 0.3).toFixed(2);
-    const bri = Math.max(0.8, 1 - (dirt.overallDirtScore / 100) * 0.16);
-    photoFilters.push(
-      `saturate(${sat.toFixed(2)}) contrast(${con.toFixed(2)}) sepia(${sep}) brightness(${bri.toFixed(2)})`,
-    );
-  }
+  const photoFilter = toCssFilter(resolveDirtPhotoFilter(dirt));
 
   const studio3dTransform: React.CSSProperties | undefined =
     isCutoutMode && !isVr360
@@ -1400,12 +1202,7 @@ export function CarSilhouette360({
                         ? 'cursor-grab active:cursor-grabbing drop-shadow-[0_18px_24px_rgba(2,6,18,0.45)]'
                         : 'cursor-pointer drop-shadow-[0_12px_18px_rgba(15,23,42,0.20)] hover:scale-[1.02] active:scale-[0.985]'
                   }`}
-                  style={{
-                    filter:
-                      photoFilters.length > 0
-                        ? photoFilters.join(' ')
-                        : undefined,
-                  }}
+                  style={{ filter: photoFilter }}
                 />
               </>
             ) : (
@@ -1418,12 +1215,7 @@ export function CarSilhouette360({
                 decoding="async"
                 fetchPriority={compact ? 'auto' : 'high'}
                 className="h-full w-full object-cover object-center"
-                style={{
-                  filter:
-                    photoFilters.length > 0
-                      ? photoFilters.join(' ')
-                      : undefined,
-                }}
+                style={{ filter: photoFilter }}
               />
             )}
 

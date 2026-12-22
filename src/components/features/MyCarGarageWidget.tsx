@@ -23,6 +23,7 @@ import {
   type DirtMetricKey,
 } from '@/components/features/CarSilhouette360';
 import { CarWashEffectCanvas } from '@/components/features/CarWashEffectCanvas';
+import { WashBayDirtDock } from '@/components/features/WashBayDirtDock';
 import {
   clearWashBayEditDraft,
   loadWashBayEditDraft,
@@ -59,6 +60,8 @@ import {
   getVehicleColorPresets,
   resolveVehicleColorPreset,
 } from '@/data/vehicle-colors';
+import { getVehicleTurntableData } from '@/data/vehicle-photos';
+import { resolveEffectiveVr360 } from '@/lib/car-frame-renderer';
 import { addWashLogEntry } from '@/lib/wash-log-storage';
 import {
   CAR_PART_META,
@@ -99,6 +102,13 @@ const SHORT_ANGLE_LABELS: Record<CarAngleId, string> = {
   right: '우측',
   rear: '후면',
   left: '좌측',
+};
+
+const ANGLE_DEGREES: Record<CarAngleId, number> = {
+  front: 0,
+  right: 90,
+  rear: 180,
+  left: 270,
 };
 
 const DIRT_PRESETS = [
@@ -396,6 +406,13 @@ export function MyCarGarageWidget({
     { id: 'front-left', label: '전측방(좌)', degree: 315 },
   ];
 
+  const turntable = getVehicleTurntableData(vehicle.id);
+  const hasFullTurntable = resolveEffectiveVr360(turntable, overridePhotoSrc);
+  const studioDegree = overridePhotoSrc
+    ? 320
+    : (turntable.frames[frameIndex]?.degree ??
+      turntable.frames[0]?.degree ??
+      0);
   const [bayCameraDeg, setBayCameraDeg] = useState<number>(0);
   const [bayViewCmd, setBayViewCmd] = useState<{ deg: number; seq: number }>({
     deg: 0,
@@ -440,8 +457,9 @@ export function MyCarGarageWidget({
     setCameraFocusPart(null);
     setStatusNotice(null);
     setIsCompleteConfirmOpen(false);
-    setBayCameraDeg(0);
-    setBayViewCmd((prev) => ({ deg: 0, seq: prev.seq + 1 }));
+    // Walk in at the angle the car is already shown from on the home studio
+    setBayCameraDeg(studioDegree);
+    setBayViewCmd((prev) => ({ deg: studioDegree, seq: prev.seq + 1 }));
     setEditorOpen(true);
 
     const savedDraft = loadWashBayEditDraft(vehicle.id);
@@ -674,15 +692,18 @@ export function MyCarGarageWidget({
         ) : null}
 
         {isEditorOpen ? (
+          <>
           <div className="relative z-10 mt-3 w-full">
             <WashBay3DCanvas
+              key={`${vehicle.id}:${overridePhotoSrc ?? ''}`}
               vehicleId={vehicle.id}
               vehicleName={`${vehicle.brand} ${customCarName || vehicle.modelNameKo}`}
               segment={vehicle.segment}
               color={selectedColor}
               materialId={materialId}
               dirt={dirt}
-              selectedPart={selectedPart}
+              dirtSeed={dirtSeed}
+              overridePhotoSrc={overridePhotoSrc}
               cameraFocusPart={cameraFocusPart}
               targetViewpointDeg={bayViewCmd.deg}
               targetViewpointSeq={bayViewCmd.seq}
@@ -707,6 +728,24 @@ export function MyCarGarageWidget({
               </div>
             ) : null}
           </div>
+          <div className="relative z-10">
+            <WashBayDirtDock
+              dirt={dirt}
+              targetPart={cameraFocusPart}
+              onSelectTarget={(partId) => {
+                if (partId) {
+                  handleSelectPart(partId, { rotateToPreferred: false });
+                }
+                setCameraFocusPart(partId);
+              }}
+              onChangeLevel={(partId, score) =>
+                partId
+                  ? handlePartDirtChange(partId, score)
+                  : handleOverallDirtInput(score)
+              }
+            />
+          </div>
+          </>
         ) : (
           <>
             {/* LITHIC-inspired subtle analog film grain & oversized parallax watermark */}
@@ -813,8 +852,9 @@ export function MyCarGarageWidget({
                     type="button"
                     data-testid={`bay-viewpoint-${vp.id}`}
                     aria-pressed={isSelected}
+                    disabled={!hasFullTurntable}
                     onClick={() => handleSelectBayViewpoint(vp.degree)}
-                    className={`min-h-[32px] rounded-full px-3 text-xs font-bold transition ${
+                    className={`min-h-[32px] rounded-full px-3 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
                       isSelected
                         ? 'bg-[#FF5A1F] text-white shadow-sm'
                         : 'border border-white/20 bg-white/10 text-slate-200 backdrop-blur-md hover:bg-white/20'
@@ -824,6 +864,14 @@ export function MyCarGarageWidget({
                   </button>
                 );
               })}
+              {!hasFullTurntable ? (
+                <p
+                  data-testid="bay-single-photo-notice"
+                  className="basis-full text-xs font-medium text-slate-300"
+                >
+                  이 차종은 사진이 한 각도만 있어 좌우 20° 안에서만 둘러볼 수 있습니다.
+                </p>
+              ) : null}
             </div>
             {vehicleColors.length > 1 ? (
               <div
@@ -900,7 +948,12 @@ export function MyCarGarageWidget({
                 key={angle}
                 type="button"
                 data-testid={`angle-btn-${angle}`}
-                onClick={() => setGarageViewAngle(vehicle.id, angle)}
+                onClick={() => {
+                  setGarageViewAngle(vehicle.id, angle);
+                  if (isEditorOpen && hasFullTurntable) {
+                    handleSelectBayViewpoint(ANGLE_DEGREES[angle]);
+                  }
+                }}
                 aria-pressed={isActive}
               >
                 <span>{SHORT_ANGLE_LABELS[angle]}</span>

@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type {
   CarPartId,
@@ -11,8 +9,34 @@ import type {
   SurfaceMaterialId,
   VehicleSegment,
 } from '@/types/wash';
+import {
+  findNearestFrameIndexForDegree,
+  getVehicleTurntableData,
+} from '@/data/vehicle-photos';
+import {
+  getImageVehicleBounds,
+  projectVehiclePartToScreen,
+  type NormalizedBounds,
+} from '@/lib/car-dirt-renderer';
+import {
+  buildRenderStateKey,
+  composeVehicleFrame,
+  loadSharedCarImage,
+  resolveCanonicalProfileKey,
+  resolveEffectiveVr360,
+  selectCanonicalReferenceFrame,
+} from '@/lib/car-frame-renderer';
 import type { CarColorPreset } from '@/lib/car-garage-storage';
-import { getPartDirtLevels } from '@/lib/dirt-analyzer';
+import { primeCanonicalBaseProfile } from '@/lib/car-paint-recolor';
+import {
+  cameraYawToTurntableDegree,
+  computeCarPhotoPlacement,
+  nearestEquivalentYaw,
+  resolveBayFov,
+  resolvePartFromPhotoPoint,
+  resolvePhotoWorldWidth,
+  turntableDegreeToCameraYaw,
+} from '@/lib/wash-bay-car-layout';
 
 export interface WashBay3DCanvasProps {
   vehicleId: string;
@@ -21,9 +45,11 @@ export interface WashBay3DCanvasProps {
   color: CarColorPreset;
   materialId: SurfaceMaterialId;
   dirt: DirtAnalysisResult;
-  selectedPart: CarPartId;
+  dirtSeed: number;
+  /** Model-year photo chosen on the home studio; replaces the turntable frames */
+  overridePhotoSrc?: string;
   cameraFocusPart: CarPartId | null;
-  /** External viewpoint command (angle in degrees: 0=front, 90=right, 180=rear, 270=left) */
+  /** Viewpoint command in turntable degrees (0=front, 90=right, 180=rear, 270=left) */
   targetViewpointDeg: number;
   targetViewpointSeq: number;
   onSelectPart: (partId: CarPartId) => void;
@@ -35,12 +61,17 @@ interface PartCameraTarget {
   yaw: number;
   pitch: number;
   radius: number;
-  lookAt: [number, number, number];
   label: string;
 }
 
 const WALK_RADIUS = 4.65;
-const WALK_PITCH = 0.22;
+const WALK_PITCH = 0.2;
+// The photos were shot near eye level, so steeper views would look like a tilted cutout
+const MIN_PITCH = 0.08;
+const MAX_PITCH = 0.32;
+/** Same +-20 degree limit the home studio applies to single-photo vehicles */
+const SINGLE_PHOTO_YAW_LIMIT = (20 * Math.PI) / 180;
+const PHOTO_MAX_DIMENSION = 1280;
 const DEFAULT_LOOK_AT: [number, number, number] = [0, 0.65, 0];
 
 const PART_CAMERA_MAP: Readonly<Record<CarPartId, PartCameraTarget>> = {
@@ -48,49 +79,42 @@ const PART_CAMERA_MAP: Readonly<Record<CarPartId, PartCameraTarget>> = {
     yaw: 0.36,
     pitch: 0.42,
     radius: 2.35,
-    lookAt: [0, 0.72, 1.25],
     label: '본넷 포커스',
   },
   bumper: {
     yaw: 0.14,
     pitch: 0.14,
     radius: 2.25,
-    lookAt: [0, 0.38, 1.95],
     label: '전면 범퍼 포커스',
   },
   wheel: {
     yaw: 1.38,
     pitch: 0.12,
     radius: 2.0,
-    lookAt: [0.85, 0.34, 1.25],
     label: '휠 포커스',
   },
   tire: {
     yaw: 1.48,
     pitch: 0.09,
     radius: 1.9,
-    lookAt: [0.9, 0.28, 1.25],
     label: '타이어 포커스',
   },
   door: {
     yaw: 1.56,
     pitch: 0.18,
     radius: 2.65,
-    lookAt: [0.8, 0.62, -0.05],
     label: '도어 포커스',
   },
   glass: {
     yaw: 0.56,
     pitch: 0.36,
     radius: 2.45,
-    lookAt: [0, 1.02, 0.35],
     label: '유리 포커스',
   },
   roof: {
     yaw: 0.82,
     pitch: 0.62,
     radius: 2.7,
-    lookAt: [0, 1.18, -0.25],
     label: '루프·트렁크 포커스',
   },
 };
@@ -179,7 +203,7 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const grad = ctx.createRadialGradient(128, 256, 26, 128, 256, 124);
+    const grad = ctx.createRadialGradient(128, 128, 26, 128, 128, 124);
     grad.addColorStop(0, 'rgba(0, 0, 0, 0.92)');
     grad.addColorStop(0.58, 'rgba(0, 0, 0, 0.62)');
     grad.addColorStop(0.86, 'rgba(0, 0, 0, 0.18)');
@@ -265,26 +289,53 @@ function createCylinderBayWallTexture(
   return tex;
 }
 
-/** Map any 3D click point on the real GLB car mesh to the closest logical wash part */
-function resolvePartIdFrom3DPoint(
-  point: THREE.Vector3,
-  meshName: string,
-): CarPartId {
-  const lower = meshName.toLowerCase();
-  if (lower.includes('glass') || lower.includes('windshield')) return 'glass';
-  if (lower.includes('rim') || lower.includes('brake') || lower.includes('wheel')) {
-    return point.y < 0.25 ? 'tire' : 'wheel';
+interface BayFrame {
+  src: string;
+  label: string;
+  /** Where the photo was taken from, for the camera position */
+  poseDegree: number;
+  /** Angle the home studio uses to place dirt on this photo */
+  dirtDegree: number;
+}
+
+interface RenderedBayFrame {
+  canvas: HTMLCanvasElement;
+  texture: THREE.CanvasTexture;
+  bounds: NormalizedBounds;
+}
+
+/** Lets the camera loop and sliders run between frame redraws */
+function waitForIdle(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(() => resolve(), { timeout: 120 });
+    } else {
+      window.setTimeout(resolve, 30);
+    }
+  });
+}
+
+function resolveBayFrames(
+  vehicleId: string,
+  overridePhotoSrc: string | undefined,
+): BayFrame[] {
+  const turntable = getVehicleTurntableData(vehicleId);
+  if (overridePhotoSrc) {
+    return [
+      {
+        src: overridePhotoSrc,
+        label: '연식 스튜디오 뷰',
+        poseDegree: 320,
+        dirtDegree: 0,
+      },
+    ];
   }
-  if (lower.includes('tire') || lower.includes('tyre')) return 'tire';
-  if (point.y > 1.05) return 'roof';
-  if (point.y < 0.52 && Math.abs(point.x) > 0.65 && Math.abs(point.z) > 0.75) {
-    return point.y < 0.28 ? 'tire' : 'wheel';
-  }
-  if (point.z > 1.65) return 'bumper';
-  if (point.z > 0.75 && point.y > 0.52) return 'hood';
-  if (point.z < -1.65) return 'bumper';
-  if (point.y > 0.82 && Math.abs(point.x) < 0.72) return 'glass';
-  return 'door';
+  return turntable.frames.map((frame) => ({
+    src: frame.src,
+    label: frame.labelKo,
+    poseDegree: frame.degree,
+    dirtDegree: frame.degree,
+  }));
 }
 
 export function WashBay3DCanvas({
@@ -294,6 +345,8 @@ export function WashBay3DCanvas({
   color,
   materialId,
   dirt,
+  dirtSeed,
+  overridePhotoSrc,
   cameraFocusPart,
   targetViewpointDeg,
   targetViewpointSeq,
@@ -303,125 +356,74 @@ export function WashBay3DCanvas({
 }: WashBay3DCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [hoveredPartLabel, setHoveredPartLabel] = useState<string | null>(null);
-  const [isModelLoading, setIsModelLoading] = useState(true);
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>(
+    'loading',
+  );
+  const [frameLabel, setFrameLabel] = useState('');
+  const [frameDegree, setFrameDegree] = useState<number | null>(null);
 
   const onSelectPartRef = useRef(onSelectPart);
+  const onClearCameraFocusRef = useRef(onClearCameraFocus);
   const onCameraAngleChangeRef = useRef(onCameraAngleChange);
   useEffect(() => {
     onSelectPartRef.current = onSelectPart;
+    onClearCameraFocusRef.current = onClearCameraFocus;
     onCameraAngleChangeRef.current = onCameraAngleChange;
-  }, [onSelectPart, onCameraAngleChange]);
+  }, [onSelectPart, onClearCameraFocus, onCameraAngleChange]);
 
   const cameraTargetRef = useRef<{
     yaw: number;
     pitch: number;
     radius: number;
-    lookAt: THREE.Vector3;
+    focusPart: CarPartId | null;
   }>({
-    yaw: 0.42,
+    yaw: turntableDegreeToCameraYaw(targetViewpointDeg),
     pitch: WALK_PITCH,
     radius: WALK_RADIUS,
-    lookAt: new THREE.Vector3(...DEFAULT_LOOK_AT),
+    focusPart: null,
   });
 
-  // Live references to PBR materials inside the loaded GLB car for instant OEM paint & dirt updates
-  const glbMaterialsRef = useRef<{
-    body: THREE.MeshPhysicalMaterial | null;
-    details: THREE.MeshStandardMaterial | null;
-    glass: THREE.MeshPhysicalMaterial | null;
-  }>({ body: null, details: null, glass: null });
+  const paintStateRef = useRef({ color, materialId, dirt, dirtSeed });
+  const refreshCarRef = useRef<() => void>(() => {});
+  const isPartVisibleRef = useRef<(partId: CarPartId) => boolean>(() => true);
 
-  const paintStateRef = useRef({
-    hex: color.hex,
-    isMatte: materialId === 'matte-paint',
-    dirt,
-  });
-
-  const applyPaintAndDirtToGlb = () => {
-    const mats = glbMaterialsRef.current;
-    const { hex, isMatte, dirt: curDirt } = paintStateRef.current;
-    const partDirt = getPartDirtLevels(curDirt);
-    const bodyDirtRatio =
-      Math.max(
-        curDirt.overallDirtScore,
-        partDirt.hood,
-        partDirt.door,
-        partDirt.bumper,
-      ) / 100;
-    const wheelDirtRatio = Math.max(partDirt.wheel, partDirt.tire) / 100;
-    const glassDirtRatio = partDirt.glass / 100;
-
-    const baseColor = new THREE.Color(hex);
-    const mudDustTint = new THREE.Color('#665442');
-
-    if (mats.body) {
-      mats.body.color.copy(baseColor).lerp(mudDustTint, bodyDirtRatio * 0.42);
-      mats.body.metalness = isMatte ? 0.22 : 0.65;
-      mats.body.roughness = isMatte
-        ? Math.min(0.95, 0.62 + bodyDirtRatio * 0.28)
-        : Math.min(0.85, 0.16 + bodyDirtRatio * 0.58);
-      mats.body.clearcoat = isMatte
-        ? 0.06
-        : Math.max(0.14, 1.0 - bodyDirtRatio * 0.78);
-      mats.body.clearcoatRoughness = isMatte ? 0.55 : 0.04 + bodyDirtRatio * 0.45;
-      mats.body.needsUpdate = true;
-    }
-
-    if (mats.details) {
-      mats.details.color
-        .set('#e2e8f0')
-        .lerp(new THREE.Color('#2c241d'), wheelDirtRatio * 0.7);
-      mats.details.roughness = Math.min(0.9, 0.25 + wheelDirtRatio * 0.6);
-      mats.details.needsUpdate = true;
-    }
-
-    if (mats.glass) {
-      mats.glass.roughness = Math.min(0.55, 0.04 + glassDirtRatio * 0.45);
-      mats.glass.needsUpdate = true;
-    }
-  };
-
+  // Redraw the parked car whenever paint or dirt changes in the editor
   useEffect(() => {
-    paintStateRef.current = {
-      hex: color.hex,
-      isMatte: materialId === 'matte-paint',
-      dirt,
-    };
-    applyPaintAndDirtToGlb();
-  }, [color.hex, materialId, dirt]);
+    paintStateRef.current = { color, materialId, dirt, dirtSeed };
+    refreshCarRef.current();
+  }, [color, materialId, dirt, dirtSeed]);
 
-  // Respond to external 8-direction button clicks by walking camera smoothly on circular path
+  // Walk the camera to the requested viewpoint
   useEffect(() => {
     if (targetViewpointSeq === 0) return;
-    const rad = (targetViewpointDeg * Math.PI) / 180;
-    const cur = cameraTargetRef.current.yaw;
-    let delta = ((rad - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-    if (Math.abs(delta + Math.PI) < 0.001) delta = Math.PI;
-    cameraTargetRef.current.yaw = cur + delta;
-    cameraTargetRef.current.pitch = WALK_PITCH;
-    cameraTargetRef.current.radius = WALK_RADIUS;
-    cameraTargetRef.current.lookAt.set(...DEFAULT_LOOK_AT);
+    const target = cameraTargetRef.current;
+    target.yaw = nearestEquivalentYaw(
+      target.yaw,
+      turntableDegreeToCameraYaw(targetViewpointDeg),
+    );
+    target.pitch = WALK_PITCH;
+    target.radius = WALK_RADIUS;
+    target.focusPart = null;
   }, [targetViewpointDeg, targetViewpointSeq]);
 
-  // Respond to cameraFocusPart (GTA Los Santos Customs smooth camera zoom onto clicked part)
+  // Zoom onto a part, walking around the car only when it is hidden from here
   useEffect(() => {
+    const target = cameraTargetRef.current;
+    target.focusPart = cameraFocusPart;
     if (!cameraFocusPart) {
-      cameraTargetRef.current.pitch = WALK_PITCH;
-      cameraTargetRef.current.radius = WALK_RADIUS;
-      cameraTargetRef.current.lookAt.set(...DEFAULT_LOOK_AT);
+      target.pitch = WALK_PITCH;
+      target.radius = WALK_RADIUS;
       return;
     }
-    const target = PART_CAMERA_MAP[cameraFocusPart];
-    const cur = cameraTargetRef.current.yaw;
-    let delta = ((target.yaw - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-    if (Math.abs(delta + Math.PI) < 0.001) delta = Math.PI;
-    cameraTargetRef.current.yaw = cur + delta;
-    cameraTargetRef.current.pitch = target.pitch;
-    cameraTargetRef.current.radius = target.radius;
-    cameraTargetRef.current.lookAt.set(...target.lookAt);
+    const preset = PART_CAMERA_MAP[cameraFocusPart];
+    if (!isPartVisibleRef.current(cameraFocusPart)) {
+      target.yaw = nearestEquivalentYaw(target.yaw, preset.yaw);
+    }
+    target.pitch = Math.min(MAX_PITCH, preset.pitch);
+    target.radius = preset.radius;
   }, [cameraFocusPart]);
 
-  // Main Three.js GTA-Style 3D Self-Wash Garage + Real High-Poly GLB 3D Car
+  // Three.js self-wash bay with the home studio's vehicle photo parked inside
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -444,9 +446,7 @@ export function WashBay3DCanvas({
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    container.innerHTML = '';
+        container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -460,23 +460,19 @@ export function WashBay3DCanvas({
     roomEnv.dispose();
     pmremGenerator.dispose();
 
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 45);
+    const camera = new THREE.PerspectiveCamera(
+      resolveBayFov(width / height, WALK_RADIUS),
+      width / height,
+      0.1,
+      45,
+    );
 
-    // Overhead Detailing Garage Lighting + Real Cast Shadow
+    // Overhead detailing garage lighting
     const hemiLight = new THREE.HemisphereLight(0xe2f2ff, 0x222c38, 1.15);
     scene.add(hemiLight);
 
     const overheadSpot = new THREE.DirectionalLight(0xffffff, 1.85);
     overheadSpot.position.set(1.8, 5.4, 2.4);
-    overheadSpot.castShadow = true;
-    overheadSpot.shadow.mapSize.set(1024, 1024);
-    overheadSpot.shadow.camera.near = 0.5;
-    overheadSpot.shadow.camera.far = 14;
-    overheadSpot.shadow.camera.left = -3.8;
-    overheadSpot.shadow.camera.right = 3.8;
-    overheadSpot.shadow.camera.top = 3.8;
-    overheadSpot.shadow.camera.bottom = -3.8;
-    overheadSpot.shadow.bias = -0.0005;
     scene.add(overheadSpot);
 
     // 1. Seamless 360° Cylindrical Self-Wash Bay Room (ZERO corners, ZERO wall seams!)
@@ -492,7 +488,6 @@ export function WashBay3DCanvas({
       metalness: 0.3,
     });
     const floorMesh = new THREE.Mesh(floorGeo, floorMat);
-    floorMesh.receiveShadow = true;
     floorMesh.userData.isFloor = true;
     scene.add(floorMesh);
 
@@ -541,7 +536,7 @@ export function WashBay3DCanvas({
     waypointDotGeo.rotateX(-Math.PI / 2);
 
     for (const wp of FLOOR_WAYPOINT_DEFS) {
-      const rad = (wp.deg * Math.PI) / 180;
+      const rad = turntableDegreeToCameraYaw(wp.deg);
       const wx = Math.sin(rad) * 3.85;
       const wz = Math.cos(rad) * 3.85;
 
@@ -583,8 +578,7 @@ export function WashBay3DCanvas({
     hoverRing.visible = false;
     scene.add(hoverRing);
 
-    // 3. Load Real AAA High-Poly 3D Car GLB (auto-grounded 0.000mm on epoxy floor!)
-    const carInteractMeshes: THREE.Mesh[] = [];
+    // 3. The home studio's car, standing on the floor and drawn by the same renderer
     const shadowTex = createContactShadowTexture();
     const shadowGeo = new THREE.PlaneGeometry(2.35, 4.75);
     shadowGeo.rotateX(-Math.PI / 2);
@@ -592,167 +586,250 @@ export function WashBay3DCanvas({
       map: shadowTex,
       transparent: true,
       depthWrite: false,
-      opacity: 0.92,
+      opacity: 0.6,
     });
     const shadowPlane = new THREE.Mesh(shadowGeo, shadowMat);
     shadowPlane.position.set(0, 0.004, 0);
     scene.add(shadowPlane);
 
-    const dracoLoader = new DRACOLoader();
-    dracoLoader.setDecoderPath('/draco/');
-    const gltfLoader = new GLTFLoader();
-    gltfLoader.setDRACOLoader(dracoLoader);
+    const frames = resolveBayFrames(vehicleId, overridePhotoSrc);
+    const turntable = getVehicleTurntableData(vehicleId);
+    const isVr360 = resolveEffectiveVr360(turntable, overridePhotoSrc);
+    const canonicalProfileKey = resolveCanonicalProfileKey(
+      vehicleId,
+      overridePhotoSrc,
+    );
+    const canonicalFrame = isVr360
+      ? selectCanonicalReferenceFrame(turntable)
+      : null;
+    const singlePhotoYaw = turntableDegreeToCameraYaw(
+      frames[0]?.poseDegree ?? 0,
+    );
 
-    const bodyMaterial = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(paintStateRef.current.hex),
-      metalness: 0.65,
-      roughness: 0.18,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
-    });
-    const detailsMaterial = new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#e2e8f0'),
-      metalness: 0.9,
-      roughness: 0.25,
-    });
-    const glassMaterial = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color('#111827'),
-      metalness: 0.15,
-      roughness: 0.05,
-      transmission: 0.65,
+    // The canvas already holds premultiplied sRGB pixels: blending them as-is matches
+    // how the browser composites the same canvas on the home screen.
+    const carMaterial = new THREE.MeshBasicMaterial({
       transparent: true,
-      opacity: 0.88,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
     });
+    const carGeometry = new THREE.PlaneGeometry(1, 1);
+    const carMesh = new THREE.Mesh(carGeometry, carMaterial);
+    carMesh.renderOrder = 10;
+    carMesh.visible = false;
+    scene.add(carMesh);
 
-    glbMaterialsRef.current = {
-      body: bodyMaterial,
-      details: detailsMaterial,
-      glass: glassMaterial,
+    const renderedFrames = new Map<number, RenderedBayFrame>();
+    const frameVersions = frames.map(() => 0);
+    let version = 1;
+    let isPumping = false;
+    let shownFrameIndex = -1;
+    let photoWorldWidth = 0;
+
+    const frameIndexForYaw = (yaw: number) =>
+      frames.length > 1
+        ? findNearestFrameIndexForDegree(
+            turntable.frames,
+            cameraYawToTurntableDegree(yaw),
+          )
+        : 0;
+
+    const composeFrame = async (index: number) => {
+      const frame = frames[index];
+      if (!frame) return;
+      const targetVersion = version;
+      try {
+        const [img, refImg] = await Promise.all([
+          loadSharedCarImage(frame.src, 'high'),
+          canonicalFrame ? loadSharedCarImage(canonicalFrame.src) : null,
+        ]);
+        if (cancelled) return;
+        const bounds = getImageVehicleBounds(img);
+        if (refImg && canonicalFrame) {
+          primeCanonicalBaseProfile(refImg, canonicalProfileKey);
+        }
+        if (photoWorldWidth === 0) {
+          photoWorldWidth =
+            refImg && canonicalFrame
+              ? resolvePhotoWorldWidth(
+                  segment,
+                  getImageVehicleBounds(refImg),
+                  canonicalFrame.degree,
+                )
+              : resolvePhotoWorldWidth(segment, bounds, frame.poseDegree);
+        }
+
+        const paint = paintStateRef.current;
+        const isMatte =
+          paint.materialId === 'matte-paint' ||
+          Boolean(paint.color.isMatteDefault);
+        const canvas =
+          renderedFrames.get(index)?.canvas ?? document.createElement('canvas');
+        composeVehicleFrame(canvas, img, {
+          color: paint.color,
+          isMatte,
+          renderStateKey: buildRenderStateKey({
+            vehicleId,
+            rawImageSrc: frame.src,
+            colorId: paint.color.id,
+            targetHex: paint.color.hex,
+            accentHex: paint.color.accentHex,
+            isMatte,
+            maxDimension: PHOTO_MAX_DIMENSION,
+          }),
+          canonicalProfileKey,
+          maxDimension: PHOTO_MAX_DIMENSION,
+          dirt: paint.dirt,
+          dirtSeed: paint.dirtSeed,
+          degree: frame.dirtDegree,
+        });
+
+        let rendered = renderedFrames.get(index);
+        if (!rendered) {
+          const texture = new THREE.CanvasTexture(canvas);
+          texture.colorSpace = THREE.SRGBColorSpace;
+          texture.premultiplyAlpha = true;
+          texture.anisotropy = 8;
+          rendered = { canvas, texture, bounds };
+          renderedFrames.set(index, rendered);
+        }
+        rendered.texture.needsUpdate = true;
+        setLoadState('ready');
+      } catch {
+        if (!cancelled && renderedFrames.size === 0) setLoadState('error');
+      }
+      frameVersions[index] = targetVersion;
     };
 
-    let loadedCarGroup: THREE.Object3D | null = null;
-
-    const mountLoadedGlb = (rootObj: THREE.Object3D, isFallbackFerrari: boolean) => {
-      if (cancelled) return;
-      rootObj.rotation.set(0, isFallbackFerrari ? Math.PI : 0, 0);
-      rootObj.updateMatrixWorld(true);
-
-      // Auto-normalize any external GLB (ASAM OpenX / Sketchfab / Blender) to real 4.63m car length facing +Z
-      const rawBox = new THREE.Box3().setFromObject(rootObj);
-      const rawSize = rawBox.getSize(new THREE.Vector3());
-      if (rawSize.x > rawSize.z * 1.15) {
-        rootObj.rotation.y += Math.PI / 2;
-        rootObj.updateMatrixWorld(true);
-      }
-
-      // Ensure front bumper / front license plate faces +Z (toward the entrance camera at 0°)
-      const frontPlate = rootObj.getObjectByName('NumberPlateFront');
-      if (frontPlate) {
-        const platePos = new THREE.Vector3();
-        frontPlate.getWorldPosition(platePos);
-        const curCenter = new THREE.Box3()
-          .setFromObject(rootObj)
-          .getCenter(new THREE.Vector3());
-        if (platePos.z < curCenter.z) {
-          rootObj.rotation.y += Math.PI;
-          rootObj.updateMatrixWorld(true);
-        }
-      }
-
-      const orientedBox = new THREE.Box3().setFromObject(rootObj);
-      const orientedSize = orientedBox.getSize(new THREE.Vector3());
-      const longestHorizontal = Math.max(orientedSize.x, orientedSize.z);
-      if (longestHorizontal > 0.001 && (longestHorizontal < 3.8 || longestHorizontal > 5.2)) {
-        const scaleFactor = 4.63 / longestHorizontal;
-        rootObj.scale.multiplyScalar(scaleFactor);
-        rootObj.updateMatrixWorld(true);
-      }
-
-      // Compute exact 3D bounding box to seat all 4 tires at EXACT y = 0.000m on the wet epoxy floor
-      const box = new THREE.Box3().setFromObject(rootObj);
-      const center = box.getCenter(new THREE.Vector3());
-      rootObj.position.set(-center.x, -box.min.y, -center.z);
-
-      rootObj.traverse((child) => {
-        if ((child as THREE.Mesh).isMesh) {
-          const mesh = child as THREE.Mesh;
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
-          carInteractMeshes.push(mesh);
-
-          const meshName = mesh.name.toLowerCase();
-          const matName = Array.isArray(mesh.material)
-            ? mesh.material.map((m) => m.name.toLowerCase()).join(' ')
-            : (mesh.material?.name?.toLowerCase() ?? '');
-          const isPlate = meshName.includes('plate');
-
-          if (
-            !isPlate &&
-            (matName.includes('cover_paint_white') ||
-              meshName === 'body' ||
-              matName.includes('carpaint') ||
-              matName.includes('body_paint'))
-          ) {
-            mesh.material = bodyMaterial;
-          } else if (
-            meshName === 'rim_fl' ||
-            meshName === 'rim_fr' ||
-            meshName === 'rim_rr' ||
-            meshName === 'rim_rl' ||
-            meshName === 'trim' ||
-            (meshName.includes('wheel') && matName.includes('metal_aluminum'))
-          ) {
-            mesh.material = detailsMaterial;
-          } else if (
-            meshName === 'glass' ||
-            matName.includes('glass_tempered') ||
-            matName.includes('windshield')
-          ) {
-            mesh.material = glassMaterial;
+    // Draw the visible angle first, then the remaining angles from nearest to farthest
+    const pumpFrames = async () => {
+      if (isPumping) return;
+      isPumping = true;
+      while (!cancelled) {
+        const center = frameIndexForYaw(cameraTargetRef.current.yaw);
+        let next = -1;
+        let nextDistance = Number.POSITIVE_INFINITY;
+        for (let i = 0; i < frames.length; i += 1) {
+          if (frameVersions[i] === version) continue;
+          const gap = Math.abs(i - center);
+          const distance = Math.min(gap, frames.length - gap);
+          if (distance < nextDistance) {
+            next = i;
+            nextDistance = distance;
           }
         }
-      });
+        if (next < 0) break;
+        await composeFrame(next);
+        await waitForIdle();
+      }
+      isPumping = false;
+    };
+    refreshCarRef.current = () => {
+      version += 1;
+      void pumpFrames();
+    };
+    void pumpFrames();
 
-      loadedCarGroup = rootObj;
-      scene.add(rootObj);
-      applyPaintAndDirtToGlb();
-      setIsModelLoading(false);
+    const layoutCar = (yaw: number) => {
+      const wantedIndex = frameIndexForYaw(yaw);
+      const index = renderedFrames.has(wantedIndex)
+        ? wantedIndex
+        : shownFrameIndex;
+      const frame = frames[index];
+      const rendered = renderedFrames.get(index);
+      if (!frame || !rendered) return;
+
+      if (index !== shownFrameIndex) {
+        shownFrameIndex = index;
+        carMaterial.map = rendered.texture;
+        carMaterial.needsUpdate = true;
+        carMesh.visible = true;
+        setFrameLabel(frame.label);
+        setFrameDegree(frame.poseDegree);
+      }
+      const placement = computeCarPhotoPlacement({
+        photoWorldWidth,
+        photoAspect: rendered.canvas.width / rendered.canvas.height,
+        bounds: rendered.bounds,
+        degree: frame.poseDegree,
+        cameraDistance: WALK_RADIUS,
+      });
+      // A single photo keeps its own pose; turntable frames always face the camera
+      const facingYaw = frames.length > 1 ? yaw : singlePhotoYaw;
+      const shiftX =
+        frames.length > 1
+          ? 0
+          : (0.5 - (rendered.bounds.minX + rendered.bounds.maxX) / 2) *
+            placement.width;
+      carMesh.scale.set(placement.width, placement.height, 1);
+      carMesh.rotation.y = facingYaw;
+      carMesh.position.set(
+        Math.sin(facingYaw) * placement.forward + Math.cos(facingYaw) * shiftX,
+        placement.centerY,
+        Math.cos(facingYaw) * placement.forward - Math.sin(facingYaw) * shiftX,
+      );
+      carMesh.updateMatrixWorld();
     };
 
-    // Select matching real 3D GLB: vehicle-specific first -> segment GLB (rv / sedan-luxury / hyundai-suv) -> showroom fallback
-    const segmentModelUrl =
-      segment === 'rv'
-        ? '/models/rv-car.glb'
-        : segment === 'sedan' || segment === 'luxury'
-          ? '/models/sedan-car.glb'
-          : '/models/hyundai-suv.glb';
-    const customModelUrl = `/models/${vehicleId}.glb`;
-    const fallbackModelUrl = '/models/showroom-car.glb';
+    isPartVisibleRef.current = (partId) => {
+      const frame = frames[shownFrameIndex];
+      return (
+        frames.length <= 1 ||
+        !frame ||
+        projectVehiclePartToScreen(partId, frame.dirtDegree).opacity >= 0.6
+      );
+    };
 
-    gltfLoader.load(
-      customModelUrl,
-      (gltf) => mountLoadedGlb(gltf.scene, false),
-      undefined,
-      () => {
-        if (cancelled) return;
-        gltfLoader.load(
-          segmentModelUrl,
-          (gltf) => mountLoadedGlb(gltf.scene, false),
-          undefined,
-          () => {
-            if (cancelled) return;
-            gltfLoader.load(
-              fallbackModelUrl,
-              (gltf) => mountLoadedGlb(gltf.scene, true),
-              undefined,
-              () => {
-                if (!cancelled) setIsModelLoading(false);
-              },
-            );
-          },
-        );
-      },
-    );
+    const partAnchor = new THREE.Vector3();
+    const resolveLookAt = (partId: CarPartId | null): THREE.Vector3 => {
+      const frame = frames[shownFrameIndex];
+      const rendered = renderedFrames.get(shownFrameIndex);
+      if (!partId || !frame || !rendered) {
+        return partAnchor.set(...DEFAULT_LOOK_AT);
+      }
+      const anchor = projectVehiclePartToScreen(
+        partId,
+        frame.dirtDegree,
+        rendered.bounds,
+      );
+      return carMesh.localToWorld(
+        partAnchor.set(
+          anchor.xPercent / 100 - 0.5,
+          0.5 - anchor.yPercent / 100,
+          0,
+        ),
+      );
+    };
+
+    /** Part under the pointer, ignoring the transparent area around the car */
+    const pickPart = (): CarPartId | null => {
+      const frame = frames[shownFrameIndex];
+      const rendered = renderedFrames.get(shownFrameIndex);
+      const uv = raycaster.intersectObject(carMesh, false)[0]?.uv;
+      if (!frame || !rendered || !uv) return null;
+      const { canvas, bounds } = rendered;
+      const alpha =
+        canvas
+          .getContext('2d')
+          ?.getImageData(
+            Math.min(canvas.width - 1, Math.floor(uv.x * canvas.width)),
+            Math.min(canvas.height - 1, Math.floor((1 - uv.y) * canvas.height)),
+            1,
+            1,
+          ).data[3] ?? 0;
+      if (alpha < 150) return null;
+      return resolvePartFromPhotoPoint(
+        uv.x,
+        1 - uv.y,
+        frame.dirtDegree,
+        bounds,
+        canvas.width / canvas.height,
+      );
+    };
 
     // Pointer / Raycaster Interaction (GTA Los Santos Customs Orbit + Floor Walk + Part Zoom)
     const raycaster = new THREE.Raycaster();
@@ -786,21 +863,19 @@ export function WashBay3DCanvas({
         dragStartX = e.clientX;
         dragStartY = e.clientY;
 
-        // Orbit ONLY the camera around the 100% parked 3D car!
+        // Orbit only the camera; the car stays parked
         cameraTargetRef.current.yaw -= dx * 0.0075;
         cameraTargetRef.current.pitch = Math.max(
-          0.07,
-          Math.min(0.88, cameraTargetRef.current.pitch + dy * 0.005),
+          MIN_PITCH,
+          Math.min(MAX_PITCH, cameraTargetRef.current.pitch + dy * 0.005),
         );
         hoverRing.visible = false;
         return;
       }
 
       raycaster.setFromCamera(pointerNdc, camera);
-      const carHits = raycaster.intersectObjects(carInteractMeshes, false);
-      if (carHits.length > 0) {
-        const hit = carHits[0]!;
-        const partId = resolvePartIdFrom3DPoint(hit.point, hit.object.name);
+      const partId = pickPart();
+      if (partId) {
         hoverRing.visible = false;
         renderer.domElement.style.cursor = 'pointer';
         setHoveredPartLabel(`${PART_CAMERA_MAP[partId].label} (클릭하여 확대)`);
@@ -835,10 +910,8 @@ export function WashBay3DCanvas({
       updateNdc(e.clientX, e.clientY);
       raycaster.setFromCamera(pointerNdc, camera);
 
-      const carHits = raycaster.intersectObjects(carInteractMeshes, false);
-      if (carHits.length > 0) {
-        const hit = carHits[0]!;
-        const partId = resolvePartIdFrom3DPoint(hit.point, hit.object.name);
+      const partId = pickPart();
+      if (partId) {
         onSelectPartRef.current(partId);
         return;
       }
@@ -847,14 +920,14 @@ export function WashBay3DCanvas({
       if (wpHits.length > 0) {
         const deg = wpHits[0]?.object.userData.waypointDeg as number | undefined;
         if (deg !== undefined) {
-          const targetRad = (deg * Math.PI) / 180;
-          const cur = cameraTargetRef.current.yaw;
-          let delta = ((targetRad - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-          if (Math.abs(delta + Math.PI) < 0.001) delta = Math.PI;
-          cameraTargetRef.current.yaw = cur + delta;
+          cameraTargetRef.current.yaw = nearestEquivalentYaw(
+            cameraTargetRef.current.yaw,
+            turntableDegreeToCameraYaw(deg),
+          );
           cameraTargetRef.current.pitch = WALK_PITCH;
           cameraTargetRef.current.radius = WALK_RADIUS;
-          cameraTargetRef.current.lookAt.set(...DEFAULT_LOOK_AT);
+          cameraTargetRef.current.focusPart = null;
+          onClearCameraFocusRef.current();
           return;
         }
       }
@@ -863,14 +936,14 @@ export function WashBay3DCanvas({
       if (floorHits.length > 0) {
         const pt = floorHits[0]?.point;
         if (pt && Math.hypot(pt.x, pt.z) > 1.5) {
-          const targetRad = Math.atan2(pt.x, pt.z);
-          const cur = cameraTargetRef.current.yaw;
-          let delta = ((targetRad - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-          if (Math.abs(delta + Math.PI) < 0.001) delta = Math.PI;
-          cameraTargetRef.current.yaw = cur + delta;
+          cameraTargetRef.current.yaw = nearestEquivalentYaw(
+            cameraTargetRef.current.yaw,
+            Math.atan2(pt.x, pt.z),
+          );
           cameraTargetRef.current.pitch = WALK_PITCH;
           cameraTargetRef.current.radius = WALK_RADIUS;
-          cameraTargetRef.current.lookAt.set(...DEFAULT_LOOK_AT);
+          cameraTargetRef.current.focusPart = null;
+          onClearCameraFocusRef.current();
         }
       }
     };
@@ -891,28 +964,37 @@ export function WashBay3DCanvas({
       const w = Math.max(320, container.clientWidth);
       const h = Math.max(320, container.clientHeight);
       camera.aspect = w / h;
+      camera.fov = resolveBayFov(w / h, WALK_RADIUS);
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     });
     resizeObserver.observe(container);
 
-    // 60fps GTA-Style Smooth Camera Walk Loop (Car stays 100% locked inside the bay!)
+    // Smooth camera walk loop
     let currentYaw = cameraTargetRef.current.yaw;
     let currentPitch = cameraTargetRef.current.pitch;
     let currentRadius = cameraTargetRef.current.radius;
-    const currentLookAt = cameraTargetRef.current.lookAt.clone();
+    const currentLookAt = new THREE.Vector3(...DEFAULT_LOOK_AT);
     let lastReportedDeg = -999;
     let rafId = 0;
 
     const animate = () => {
       rafId = window.requestAnimationFrame(animate);
       const tgt = cameraTargetRef.current;
+      if (frames.length <= 1) {
+        const near = nearestEquivalentYaw(tgt.yaw, singlePhotoYaw);
+        tgt.yaw = Math.max(
+          near - SINGLE_PHOTO_YAW_LIMIT,
+          Math.min(near + SINGLE_PHOTO_YAW_LIMIT, tgt.yaw),
+        );
+      }
 
       const lerpFactor = 0.1;
       currentYaw += (tgt.yaw - currentYaw) * lerpFactor;
       currentPitch += (tgt.pitch - currentPitch) * lerpFactor;
       currentRadius += (tgt.radius - currentRadius) * lerpFactor;
-      currentLookAt.lerp(tgt.lookAt, lerpFactor);
+      layoutCar(currentYaw);
+      currentLookAt.lerp(resolveLookAt(tgt.focusPart), lerpFactor);
 
       const horizR = Math.cos(currentPitch) * currentRadius;
       const camX = currentLookAt.x + Math.sin(currentYaw) * horizR;
@@ -925,7 +1007,7 @@ export function WashBay3DCanvas({
       camera.position.set(camX, camY, camZ);
       camera.lookAt(currentLookAt);
 
-      const normDeg = Math.round((((currentYaw * 180) / Math.PI) % 360 + 360) % 360);
+      const normDeg = Math.round(cameraYawToTurntableDegree(currentYaw));
       if (Math.abs(normDeg - lastReportedDeg) >= 3) {
         lastReportedDeg = normDeg;
         onCameraAngleChangeRef.current?.(normDeg);
@@ -944,42 +1026,45 @@ export function WashBay3DCanvas({
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('pointercancel', handlePointerUp);
       renderer.domElement.removeEventListener('pointerleave', handlePointerLeave);
-      dracoLoader.dispose();
       floorTex.dispose();
       ceilingTex.dispose();
       shadowTex.dispose();
       cylinderWallGeo.dispose();
       cylinderWallMat.dispose();
-      bodyMaterial.dispose();
-      detailsMaterial.dispose();
-      glassMaterial.dispose();
+      carGeometry.dispose();
+      carMaterial.dispose();
+      for (const rendered of renderedFrames.values()) {
+        rendered.texture.dispose();
+      }
       envRT.dispose();
       if (loadedWallTexture) {
         loadedWallTexture.dispose();
       }
-      if (loadedCarGroup) {
-        scene.remove(loadedCarGroup);
-      }
       renderer.dispose();
-      glbMaterialsRef.current = { body: null, details: null, glass: null };
+      refreshCarRef.current = () => {};
     };
-  }, [vehicleId, segment]);
+  }, [vehicleId, segment, overridePhotoSrc]);
 
   return (
     <div
       className="relative h-[clamp(420px,58vh,600px)] w-full overflow-hidden"
       data-testid="wash-bay-3d-canvas-wrapper"
+      data-load-state={loadState}
+      data-frame-degree={frameDegree ?? undefined}
+      data-dirt-score={dirt.overallDirtScore}
     >
       <div
         ref={containerRef}
         role="img"
-        aria-label={`${vehicleName} GTA급 3D 셀프 세차장 게러지`}
+        aria-label={`${vehicleName} ${frameLabel} 360도 차량 이미지, 3D 셀프 세차장 · 오염도 ${dirt.overallDirtScore}%`}
         className="h-full w-full touch-none"
       />
 
-      {isModelLoading ? (
+      {loadState !== 'ready' ? (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#131921]/70 text-sm font-bold text-slate-200 backdrop-blur-xs">
-          고정밀 3D 차량 모델을 세차장 베이에 입고하는 중...
+          {loadState === 'loading'
+            ? '내 차를 세차장 베이에 입고하는 중...'
+            : '차량 이미지를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'}
         </div>
       ) : null}
 
@@ -1004,7 +1089,7 @@ export function WashBay3DCanvas({
       <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-4">
         <span className="rounded-full border border-white/15 bg-black/65 px-3.5 py-1.5 text-xs font-semibold text-slate-100 backdrop-blur-md">
           {hoveredPartLabel ??
-            '3D 실물 차량 주차 고정 · 바닥 클릭으로 걸어 이동 · 드래그로 상하좌우 360° 탐색 · 부위 클릭 시 확대'}
+            '바닥 클릭으로 걸어 이동 · 드래그로 둘러보기 · 부위 클릭 시 확대'}
         </span>
       </div>
     </div>
