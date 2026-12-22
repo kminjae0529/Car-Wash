@@ -62,8 +62,8 @@ describe('wash bay photo placement', () => {
   });
 
   it('widens the lens only on narrow canvases', () => {
-    expect(resolveBayFov(1411 / 600, 4.65)).toBe(42);
-    expect(resolveBayFov(390 / 420, 4.65)).toBeGreaterThan(60);
+    expect(resolveBayFov(1411 / 600, 5.9)).toBe(34);
+    expect(resolveBayFov(390 / 420, 5.9)).toBeGreaterThan(50);
   });
 });
 

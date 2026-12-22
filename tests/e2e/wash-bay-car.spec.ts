@@ -13,6 +13,7 @@ test('메인 화면의 차량이 같은 각도로 세차장 베이에 들어가�
   await expect(bay).toHaveAttribute('data-load-state', 'ready', {
     timeout: 20_000,
   });
+  await expect(bay).toHaveAttribute('data-car-kind', 'mesh');
   await expect(bay).toHaveAttribute('data-frame-degree', '324');
   await expect(
     bay.getByRole('img', { name: /싼타페 MX5 전측면 좌 \(324°\) 360도 차량 이미지/ }),
@@ -41,6 +42,10 @@ test('사진이 한 장인 차종은 회전 범위를 안내하고 시점 버튼
     'data-load-state',
     'ready',
     { timeout: 20_000 },
+  );
+  await expect(page.getByTestId('wash-bay-3d-canvas-wrapper')).toHaveAttribute(
+    'data-car-kind',
+    'photo',
   );
   await expect(page.getByTestId('bay-single-photo-notice')).toBeVisible();
   await expect(page.getByTestId('bay-viewpoint-rear')).toBeDisabled();

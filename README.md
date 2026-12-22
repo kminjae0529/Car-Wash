@@ -8,7 +8,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Zod](https://img.shields.io/badge/Zod_Validation-3E67B1?style=flat-square&logo=zod&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-139%2F139_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-144%2F144_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright_E2E-90%2F90_PASS-2EAD33?style=flat-square&logo=playwright&logoColor=white)
 
 ---
@@ -20,7 +20,7 @@
 | **프로젝트명** | 카워시 가이드 (Car Wash Guide) |
 | **플랫폼** | Next.js 16 풀스택 웹 · macOS 상단바 동반 앱 · 모바일 PWA |
 | **등록 데이터** | 12개 제조사 · 246개 차종 (100% 실사 PNG) · 세차용품 34종 · 8대 재질 |
-| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 139/139 · `E2E` 90/90 |
+| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 144/144 · `E2E` 90/90 |
 
 ### 화면별 사용 방법
 
@@ -107,7 +107,7 @@
 
 ### 1) 내 차 · 스튜디오 전시 & 세차 게러지 베이(시선 추적 카메라 줌)
 - **홈 스튜디오(첫 화면)**: 360° 차량과 모델명·연식·청결도, 그리고 **출시 순정 색상 선택**을 첫 화면에 깔끔하게 배치해 메인에서 바로 도장 색상을 바꿀 수 있으며, 배경 필름 그레인·대형 패럴랙스 워터마크·마우스 3D 틸트·스플릿 텍스트 리빌·에디토리얼 마키 등 프리미엄 모션(`prefers-reduced-motion` 준수)을 적용했습니다.
-- **Three.js 3D 셀프 세차장 베이(`BAY 01 · 3D 셀프 세차장`)**: 차량을 클릭하면 위젯 전체 영역이 360° 무이음 원통형 실사 벽면·천장 헥사곤 LED·습식 에폭시 바닥(주차선·황색 스토퍼·배수 그레이팅)·`RoomEnvironment` 반사광·바닥 그림자·8방향 바닥 이동 링으로 구성된 **3D 세차장 게러지(`WashBay3DCanvas`)**로 전환됩니다. 베이 안의 차량은 **메인 화면과 같은 실사 이미지**입니다. 두 화면이 공용 렌더러(`src/lib/car-frame-renderer.ts`)로 순정 도장과 7부위 오염을 그리므로 모습이 같고, 메인에서 보던 각도 그대로 입장합니다. 카메라가 돌면 18~20방향 프레임이 시점에 맞춰 바뀌며, 타이어 접지점은 바닥 높이에 맞춥니다(`src/lib/wash-bay-car-layout.ts`). 사진이 한 각도뿐인 200종은 좌우 20° 안에서만 둘러볼 수 있습니다. 베이 바로 아래 **`차량 수정 · 오염도`** 패널(`WashBayDirtDock`)에서 전체 또는 부위를 고르고 `깨끗함`·`약간`·`보통`·`심함`·`매우 심함` 단계나 슬라이더로 오염을 바로 표현할 수 있습니다. 베이 하단 통합 패널에서 **사진으로 오염 표시 / 직접 선택해서 표시** 방식을 골라 오염도를 입력하고, 메인·베이 양쪽의 **`세차 완료`** 버튼으로 동일한 60fps 고압수·거품·헹굼·광택 애니메이션을 재생할 수 있습니다. **`차량상태 수정완료`** 클릭 시 확인 알림창으로 오클릭을 방지하고 이전 작업을 로컬 저장하며, 베이 재진입 시 **`처음부터` / `이어하기`** 선택창을 띄웁니다. 상단 **`Washguide` 로고** 클릭으로도 메인 화면에 즉시 복귀합니다.
+- **Three.js 3D 셀프 세차장 베이(`BAY 01 · 3D 셀프 세차장`)**: 차량을 클릭하면 위젯 전체 영역이 360° 무이음 원통형 실사 벽면·천장 헥사곤 LED·습식 에폭시 바닥(주차선·황색 스토퍼·배수 그레이팅)·`RoomEnvironment` 반사광·바닥 그림자·8방향 바닥 이동 링으로 구성된 **3D 세차장 게러지(`WashBay3DCanvas`)**로 전환됩니다. 360° 사진이 있는 44종은 **사진에서 복원한 3D 메시**로 입고됩니다. 메인 화면과 공용 렌더러(`src/lib/car-frame-renderer.ts`)로 그린 순정 도장·7부위 오염을 메시에 투영하므로 모습이 같고, 메인에서 보던 각도 그대로 입장해 끊김 없이 360° 회전하며 젖은 바닥에 반사됩니다(`src/lib/photo-car-rig.ts`). 메시는 `scripts/build-photo-meshes.py`가 사진의 윤곽선으로 만듭니다. 나머지 차종은 사진을 바닥에 세워 보여 주며(`src/lib/wash-bay-car-layout.ts`), 사진이 한 각도뿐인 200종은 좌우 20° 안에서만 둘러볼 수 있습니다. 베이 바로 아래 **`차량 수정 · 오염도`** 패널(`WashBayDirtDock`)에서 전체 또는 부위를 고르고 `깨끗함`·`약간`·`보통`·`심함`·`매우 심함` 단계나 슬라이더로 오염을 바로 표현할 수 있습니다. 베이 하단 통합 패널에서 **사진으로 오염 표시 / 직접 선택해서 표시** 방식을 골라 오염도를 입력하고, 메인·베이 양쪽의 **`세차 완료`** 버튼으로 동일한 60fps 고압수·거품·헹굼·광택 애니메이션을 재생할 수 있습니다. **`차량상태 수정완료`** 클릭 시 확인 알림창으로 오클릭을 방지하고 이전 작업을 로컬 저장하며, 베이 재진입 시 **`처음부터` / `이어하기`** 선택창을 띄웁니다. 상단 **`Washguide` 로고** 클릭으로도 메인 화면에 즉시 복귀합니다.
 - **독립 `설정` 카테고리**: 내 차 4방면 360° 실차 사진 등록, 내 차 별명·뷰어 표시 옵션(오염 위치 마커·자동회전·모바일 플로팅 위젯), 가까운 세차장 기준 시간(10/15/20분)·권장 세차 주기(7~30일)·기상 유의 알림, 로컬 데이터 초기화 기능을 한곳에서 관리합니다.
 - **부위별 시선 추적 카메라 포커싱**: 세차장 베이에서 차량 위 부위 핀(본넷·전면 범퍼·휠·타이어·도어·유리·루프)이나 하단 부위 칩을 터치하면 해당 부위로 3D 공간 카메라가 부드럽게 확대·이동하며, 확대된 상태에서도 자유롭게 드래그해 주변 부위를 살펴보고 `전체 보기`로 즉시 원복할 수 있습니다.
 - 기존 홈 하단의 날씨·세차 일지는 상단 **`날씨 · 세차일지`** 독립 카테고리로 분리하고, 홈 하단에는 Nano Banana로 생성한 스튜디오 연출 이미지 기반 **세차용품**·**주변 세차장** 카테고리 카드 2종을 배치했습니다.
@@ -165,9 +165,9 @@
 
 ## 🗺 5. 추후 개발 예정 및 해결할 점 (Roadmap & Known Issues)
 
-- **🔧 3D 세차장 베이 차량의 실제 3D 메쉬화**
-  - 메인 화면 차량과 베이 차량의 불일치는 메인의 실사 프레임을 베이에 그대로 세우는 방식으로 해결했습니다. 다만 차량이 3D 메쉬가 아닌 사진이라 회전할 때 18~20° 단위로 바뀌고, 위에서 내려다보는 시점은 제한됩니다.
-  - 차종별 `.glb` 에셋([TOP 22 차종 3D 모델 카탈로그](docs/VEHICLE_3D_MODELS_CATALOG.md), `node scripts/inspect-glb-models.mjs`)을 확보하면 메쉬 방식으로 확장할 예정입니다. `public/models/`의 차급별 `.glb`는 현재 화면에서 사용하지 않습니다.
+- **🔧 3D 세차장 베이 차량의 3D 메시 품질 확장**
+  - 360° 사진이 있는 46종 중 44종은 사진에서 복원한 3D 메시로 표시합니다. 원본이 눈높이 사진이라 지붕 정보가 없어, 위에서 내려다보는 시점은 약 15°로 제한됩니다. 아우디 A4·A7은 복원 오차가 커서 사진 방식을 유지합니다.
+  - 차종별 `.glb` 에셋([TOP 22 차종 3D 모델 카탈로그](docs/VEHICLE_3D_MODELS_CATALOG.md), `node scripts/inspect-glb-models.mjs`)을 확보하면 지붕·실내까지 있는 모델로 교체할 수 있습니다. `public/models/`의 차급별 `.glb`는 현재 화면에서 사용하지 않습니다.
 - **🔔 지역 날씨 기반 운전 유의점 사전 알림 (Push / 잠금화면 알람)**
   - 사용자 지역의 실시간 기상 예보(**폭우 · 결빙/블랙아이스 · 짙은 안개 · 강풍 · 황사/초미세먼지 · 폭설**)를 분석해 출근·운행 전 운전 유의점과 차량 관리 팁을 미리 알람으로 띄워주는 기능 개발 예정
   - 예: *“오전 7시 -3°C · 교량 블랙아이스 주의 — 감속 운행 및 타이어 공기압 점검 권장”*
@@ -182,7 +182,7 @@
 - **Design System**: Pretendard 가변 폰트(로컬 번들) · 흰색과 짙은 회색 중심의 화면 · 주황색 선택 표시 (`src/app/globals.css`, `src/app/garage.css`)
 - **Graphics & Widget**: Three.js (WebGL 3D) · HTML5 Canvas 2D · macOS Swift (`NSStatusBar` + `NSTrackingArea`) · PWA Service Worker (`public/sw.js`)
 - **Open APIs**: Open-Meteo (기상·대기질) · NHTSA vPIC · OpenStreetMap Overpass & Nominatim · OSRM (도로 경로) · (선택) Kakao Local
-- **Verification**: Vitest (**139/139 PASS**) · Playwright E2E (**90/90 PASS**)
+- **Verification**: Vitest (**144/144 PASS**) · Playwright E2E (**90/90 PASS**)
 
 ```bash
 # 의존성 설치 및 로컬 실행
@@ -192,7 +192,7 @@ npm run dev         # http://localhost:3000
 # 5-Gate 하네스 전체 검증
 npm run typecheck   # tsc --noEmit (0 errors)
 npm run lint        # eslint src tests --max-warnings=0 (0 warnings)
-npm run test:run    # vitest run (139/139 PASS)
+npm run test:run    # vitest run (144/144 PASS)
 npm run build       # next build
 npm run test:e2e    # playwright test (90/90 PASS)
 ```

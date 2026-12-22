@@ -26,9 +26,16 @@ import {
   resolveEffectiveVr360,
   selectCanonicalReferenceFrame,
 } from '@/lib/car-frame-renderer';
+import {
+  getPhotoMeshCamera,
+  getPhotoMeshUrl,
+} from '@/data/vehicle-photo-meshes';
+import { getPartDirtLevels } from '@/lib/dirt-analyzer';
+import { loadPhotoCarRig, type PhotoCarRig } from '@/lib/photo-car-rig';
 import type { CarColorPreset } from '@/lib/car-garage-storage';
 import { primeCanonicalBaseProfile } from '@/lib/car-paint-recolor';
 import {
+  CAR_LENGTH_M,
   cameraYawToTurntableDegree,
   computeCarPhotoPlacement,
   nearestEquivalentYaw,
@@ -64,11 +71,16 @@ interface PartCameraTarget {
   label: string;
 }
 
-const WALK_RADIUS = 4.65;
-const WALK_PITCH = 0.2;
-// The photos were shot near eye level, so steeper views would look like a tilted cutout
-const MIN_PITCH = 0.08;
-const MAX_PITCH = 0.32;
+// A longer lens from further back matches the perspective of the studio photos
+const WALK_RADIUS = 5.9;
+const WALK_PITCH = 0.15;
+// Vehicles with a single flat photo would look like a tilted cutout from above
+const MIN_PITCH = 0.06;
+const FLAT_PHOTO_MAX_PITCH = 0.28;
+// The photos carry no detail of the roof, so stop before it fills the view
+const MESH_MAX_PITCH = 0.26;
+/** Part close-ups were framed for a 42 degree lens */
+const FOCUS_RADIUS_SCALE = 1.3;
 /** Same +-20 degree limit the home studio applies to single-photo vehicles */
 const SINGLE_PHOTO_YAW_LIMIT = (20 * Math.PI) / 180;
 const PHOTO_MAX_DIMENSION = 1280;
@@ -359,6 +371,7 @@ export function WashBay3DCanvas({
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>(
     'loading',
   );
+  const [carKind, setCarKind] = useState<'mesh' | 'photo'>('photo');
   const [frameLabel, setFrameLabel] = useState('');
   const [frameDegree, setFrameDegree] = useState<number | null>(null);
 
@@ -385,6 +398,7 @@ export function WashBay3DCanvas({
 
   const paintStateRef = useRef({ color, materialId, dirt, dirtSeed });
   const refreshCarRef = useRef<() => void>(() => {});
+  const maxPitchRef = useRef(FLAT_PHOTO_MAX_PITCH);
   const isPartVisibleRef = useRef<(partId: CarPartId) => boolean>(() => true);
 
   // Redraw the parked car whenever paint or dirt changes in the editor
@@ -419,8 +433,8 @@ export function WashBay3DCanvas({
     if (!isPartVisibleRef.current(cameraFocusPart)) {
       target.yaw = nearestEquivalentYaw(target.yaw, preset.yaw);
     }
-    target.pitch = Math.min(MAX_PITCH, preset.pitch);
-    target.radius = preset.radius;
+    target.pitch = Math.min(maxPitchRef.current, preset.pitch);
+    target.radius = preset.radius * FOCUS_RADIUS_SCALE;
   }, [cameraFocusPart]);
 
   // Three.js self-wash bay with the home studio's vehicle photo parked inside
@@ -484,10 +498,12 @@ export function WashBay3DCanvas({
     floorGeo.rotateX(-Math.PI / 2);
     const floorMat = new THREE.MeshStandardMaterial({
       map: floorTex,
-      roughness: 0.24,
+      roughness: 0.5, // a glossier floor blows out white against the overhead light
       metalness: 0.3,
     });
+    floorMat.depthWrite = false; // lets the car's reflection show below the floor
     const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    floorMesh.renderOrder = -10;
     floorMesh.userData.isFloor = true;
     scene.add(floorMesh);
 
@@ -627,8 +643,10 @@ export function WashBay3DCanvas({
     const frameVersions = frames.map(() => 0);
     let version = 1;
     let isPumping = false;
+    let isCarReady = false;
     let shownFrameIndex = -1;
     let photoWorldWidth = 0;
+    let rig: PhotoCarRig | null = null;
 
     const frameIndexForYaw = (yaw: number) =>
       frames.length > 1
@@ -691,13 +709,20 @@ export function WashBay3DCanvas({
         let rendered = renderedFrames.get(index);
         if (!rendered) {
           const texture = new THREE.CanvasTexture(canvas);
-          texture.colorSpace = THREE.SRGBColorSpace;
+          // The mesh shader writes photo pixels as-is, so they must not be decoded
+          texture.colorSpace = rig ? THREE.NoColorSpace : THREE.SRGBColorSpace;
           texture.premultiplyAlpha = true;
           texture.anisotropy = 8;
           rendered = { canvas, texture, bounds };
           renderedFrames.set(index, rendered);
+          rig?.setPhoto(index, texture);
         }
         rendered.texture.needsUpdate = true;
+        rig?.setPaint(
+          paint.color.hex,
+          getPartDirtLevels(paint.dirt).roof / 100,
+          isMatte,
+        );
         setLoadState('ready');
       } catch {
         if (!cancelled && renderedFrames.size === 0) setLoadState('error');
@@ -730,11 +755,54 @@ export function WashBay3DCanvas({
     };
     refreshCarRef.current = () => {
       version += 1;
+      if (isCarReady) void pumpFrames();
+    };
+
+    // Vehicles with 360 photos get the reconstructed 3D mesh; others stand as a photo
+    const prepareCar = async () => {
+      const meshCamera = isVr360 ? getPhotoMeshCamera(vehicleId) : null;
+      if (meshCamera) {
+        const loaded = await loadPhotoCarRig({
+          url: getPhotoMeshUrl(vehicleId),
+          camera: meshCamera,
+          degrees: frames.map((frame) => frame.poseDegree),
+          lengthMeters: CAR_LENGTH_M[segment],
+        }).catch(() => null);
+        if (cancelled) {
+          loaded?.dispose();
+          return;
+        }
+        if (loaded) {
+          rig = loaded;
+          maxPitchRef.current = MESH_MAX_PITCH;
+          scene.add(loaded.group);
+          shadowPlane.scale.set(
+            (loaded.size.width * 1.3) / 2.35,
+            1,
+            (loaded.size.length * 1.12) / 4.75,
+          );
+          shadowMat.opacity = 0.9;
+          setCarKind('mesh');
+        }
+      }
+      isCarReady = true;
       void pumpFrames();
     };
-    void pumpFrames();
+    void prepareCar();
+
+    const showFrame = (index: number) => {
+      const frame = frames[index];
+      if (!frame || index === shownFrameIndex) return;
+      shownFrameIndex = index;
+      setFrameLabel(frame.label);
+      setFrameDegree(frame.poseDegree);
+    };
 
     const layoutCar = (yaw: number) => {
+      if (rig) {
+        showFrame(rig.update(yaw, camera.position));
+        return;
+      }
       const wantedIndex = frameIndexForYaw(yaw);
       const index = renderedFrames.has(wantedIndex)
         ? wantedIndex
@@ -744,12 +812,10 @@ export function WashBay3DCanvas({
       if (!frame || !rendered) return;
 
       if (index !== shownFrameIndex) {
-        shownFrameIndex = index;
         carMaterial.map = rendered.texture;
         carMaterial.needsUpdate = true;
         carMesh.visible = true;
-        setFrameLabel(frame.label);
-        setFrameDegree(frame.poseDegree);
+        showFrame(index);
       }
       const placement = computeCarPhotoPlacement({
         photoWorldWidth,
@@ -786,6 +852,9 @@ export function WashBay3DCanvas({
 
     const partAnchor = new THREE.Vector3();
     const resolveLookAt = (partId: CarPartId | null): THREE.Vector3 => {
+      if (partId && rig) {
+        return rig.getPartAnchor(partId, cameraTargetRef.current.yaw, partAnchor);
+      }
       const frame = frames[shownFrameIndex];
       const rendered = renderedFrames.get(shownFrameIndex);
       if (!partId || !frame || !rendered) {
@@ -809,9 +878,23 @@ export function WashBay3DCanvas({
     const pickPart = (): CarPartId | null => {
       const frame = frames[shownFrameIndex];
       const rendered = renderedFrames.get(shownFrameIndex);
-      const uv = raycaster.intersectObject(carMesh, false)[0]?.uv;
-      if (!frame || !rendered || !uv) return null;
+      if (!frame || !rendered) return null;
       const { canvas, bounds } = rendered;
+      if (rig) {
+        const point = rig.pick(raycaster, shownFrameIndex);
+        return (
+          point &&
+          resolvePartFromPhotoPoint(
+            point.x,
+            point.y,
+            frame.dirtDegree,
+            bounds,
+            canvas.width / canvas.height,
+          )
+        );
+      }
+      const uv = raycaster.intersectObject(carMesh, false)[0]?.uv;
+      if (!uv) return null;
       const alpha =
         canvas
           .getContext('2d')
@@ -867,7 +950,7 @@ export function WashBay3DCanvas({
         cameraTargetRef.current.yaw -= dx * 0.0075;
         cameraTargetRef.current.pitch = Math.max(
           MIN_PITCH,
-          Math.min(MAX_PITCH, cameraTargetRef.current.pitch + dy * 0.005),
+          Math.min(maxPitchRef.current, cameraTargetRef.current.pitch + dy * 0.005),
         );
         hoverRing.visible = false;
         return;
@@ -1031,6 +1114,7 @@ export function WashBay3DCanvas({
       shadowTex.dispose();
       cylinderWallGeo.dispose();
       cylinderWallMat.dispose();
+      rig?.dispose();
       carGeometry.dispose();
       carMaterial.dispose();
       for (const rendered of renderedFrames.values()) {
@@ -1050,6 +1134,7 @@ export function WashBay3DCanvas({
       className="relative h-[clamp(420px,58vh,600px)] w-full overflow-hidden"
       data-testid="wash-bay-3d-canvas-wrapper"
       data-load-state={loadState}
+      data-car-kind={carKind}
       data-frame-degree={frameDegree ?? undefined}
       data-dirt-score={dirt.overallDirtScore}
     >

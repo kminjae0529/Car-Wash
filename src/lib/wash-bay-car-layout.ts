@@ -10,7 +10,7 @@ import { CAR_PART_META } from '@/lib/dirt-analyzer';
 import type { CarPartId, VehicleSegment } from '@/types/wash';
 
 const CAR_WIDTH_M = 1.88;
-const CAR_LENGTH_M: Readonly<Record<VehicleSegment, number>> = {
+export const CAR_LENGTH_M: Readonly<Record<VehicleSegment, number>> = {
   sedan: 4.75,
   suv: 4.65,
   ev: 4.65,
@@ -21,7 +21,7 @@ const CAR_LENGTH_M: Readonly<Record<VehicleSegment, number>> = {
 const CONTACT_FRONT_M = 1.35;
 const CONTACT_SIDE_M = 0.8;
 const MIN_VISIBLE_WIDTH_M = 5.6;
-const BASE_FOV_DEG = 42;
+const BASE_FOV_DEG = 34;
 
 const toRad = (deg: number) => (deg * Math.PI) / 180;
 

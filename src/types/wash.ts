@@ -550,3 +550,17 @@ export const DirtAnalysisResultSchema = z.object({
   analyzedAt: z.string().trim().min(1),
 });
 export type DirtAnalysisResult = z.infer<typeof DirtAnalysisResultSchema>;
+
+/** 360° 사진에서 복원한 차량 메시(`public/models/photo3d`)를 촬영한 카메라 값 */
+export const PhotoMeshCameraSchema = z.object({
+  distance: z.number().positive(),
+  pitch: z.number(),
+  yawOffset: z.number(),
+  /** 턴테이블 축의 화면 위치 (이미지 폭·높이 기준 0..1) */
+  centerX: z.number().min(0).max(1),
+  centerY: z.number().min(0).max(1),
+  /** 축 깊이에서 1m가 차지하는 폭 (이미지 폭 기준) */
+  pixelsPerMeter: z.number().positive(),
+  aspect: z.number().positive(),
+});
+export type PhotoMeshCamera = z.infer<typeof PhotoMeshCameraSchema>;
