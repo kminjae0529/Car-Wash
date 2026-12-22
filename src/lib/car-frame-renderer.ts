@@ -8,6 +8,7 @@ import {
   type VehicleTurntableData,
 } from '@/data/vehicle-photos';
 import { renderProceduralDirtCanvas } from '@/lib/car-dirt-renderer';
+import type { CarMesh } from '@/lib/car-surface';
 import type { CarColorPreset } from '@/lib/car-garage-storage';
 import {
   getCanonicalBaseProfile,
@@ -250,10 +251,10 @@ export function resolveDirtPhotoFilter(
   if (dirt.overallDirtScore <= 5) return null;
   const round2 = (value: number) => Number(value.toFixed(2));
   return {
-    saturate: round2(Math.max(0.45, 1 - (dirt.dustLevel / 100) * 0.5)),
-    contrast: round2(Math.max(0.8, 1 - (dirt.dustLevel / 100) * 0.2)),
-    sepia: round2((dirt.mudLevel / 100) * 0.3),
-    brightness: round2(Math.max(0.8, 1 - (dirt.overallDirtScore / 100) * 0.16)),
+    saturate: round2(Math.max(0.75, 1 - (dirt.dustLevel / 100) * 0.25)),
+    contrast: round2(Math.max(0.88, 1 - (dirt.dustLevel / 100) * 0.12)),
+    sepia: round2((dirt.mudLevel / 100) * 0.08),
+    brightness: round2(Math.max(0.9, 1 - (dirt.overallDirtScore / 100) * 0.08)),
   };
 }
 
@@ -294,6 +295,7 @@ export interface ComposeVehicleFrameOptions extends PaintVehicleFrameOptions {
   dirt: DirtAnalysisResult;
   dirtSeed: number;
   degree: number;
+  mesh?: CarMesh | null;
 }
 
 /** Paint + dirt filter + dirt particles flattened into one canvas (used as a WebGL texture) */
@@ -328,7 +330,7 @@ export function composeVehicleFrame(
       options.dirt,
       options.degree,
       options.dirtSeed,
-      { partDirt },
+      { partDirt, mesh: options.mesh },
     );
     ctx.drawImage(dirtCanvas, 0, 0, canvas.width, canvas.height);
   }

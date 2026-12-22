@@ -14,6 +14,7 @@ import {
   renderProceduralDirtCanvas,
   type NormalizedBounds,
 } from '@/lib/car-dirt-renderer';
+import { loadCarMesh } from '@/lib/car-surface';
 import {
   buildRenderStateKey,
   drawSourceToCanvas,
@@ -760,7 +761,8 @@ export function CarSilhouette360({
     }
 
     let cancelled = false;
-    const renderDirtWithImg = (maskImg: HTMLImageElement) => {
+    const renderDirtWithImg = async (maskImg: HTMLImageElement) => {
+      const dirtMesh = isVr360 ? await loadCarMesh(vehicleId) : null;
       if (cancelled) return;
       const targetW = maskImg.naturalWidth || 940;
       const targetH = maskImg.naturalHeight || 515;
@@ -792,13 +794,14 @@ export function CarSilhouette360({
         {
           partDirt,
           tiltDeg: effectiveTiltDeg,
+          mesh: dirtMesh,
         },
       );
     };
 
     const cachedImg = getLoadedSharedCarImage(rawImageSrc);
     if (cachedImg) {
-      renderDirtWithImg(cachedImg);
+      void renderDirtWithImg(cachedImg);
       return () => {
         cancelled = true;
       };
@@ -806,9 +809,7 @@ export function CarSilhouette360({
 
     clearCanvas(canvas);
     void loadSharedCarImage(rawImageSrc, 'high')
-      .then((maskImg) => {
-        renderDirtWithImg(maskImg);
-      })
+      .then(renderDirtWithImg)
       .catch(() => {});
 
     return () => {
@@ -824,6 +825,64 @@ export function CarSilhouette360({
     activeDegree,
     frameIndex,
     effectiveTiltDeg,
+    dirtSeed,
+    isVr360,
+    vehicleId,
+  ]);
+
+  const frameIndexRef = useRef(frameIndex);
+  useEffect(() => {
+    frameIndexRef.current = frameIndex;
+  }, [frameIndex]);
+
+  // Paint the dirt of the other angles while idle so rotating the car stays smooth
+  useEffect(() => {
+    if (!isCutoutMode || !isVr360 || !hasAnyDirt || isWashing) return;
+    let cancelled = false;
+    let timerId = 0;
+    const total = turntable.frames.length;
+    const start = frameIndexRef.current;
+    const scratch = document.createElement('canvas');
+    const paintNext = async (step: number) => {
+      if (step >= total) return;
+      // Nearest angles first: +1, -1, +2, -2, ...
+      const offset = (step % 2 === 1 ? 1 : -1) * Math.ceil(step / 2);
+      const frame =
+        turntable.frames[(((start + offset) % total) + total) % total];
+      if (frame) {
+        const [img, mesh] = await Promise.all([
+          loadSharedCarImage(frame.src),
+          loadCarMesh(vehicleId),
+        ]);
+        if (cancelled) return;
+        scratch.width = img.naturalWidth || 940;
+        scratch.height = img.naturalHeight || 515;
+        renderProceduralDirtCanvas(scratch, img, dirt, frame.degree, dirtSeed, {
+          partDirt,
+          mesh,
+        });
+      }
+      schedule(step + 1, 60);
+    };
+    const schedule = (step: number, delay: number) => {
+      timerId = window.setTimeout(() => {
+        void paintNext(step).catch(() => {});
+      }, delay);
+    };
+    schedule(1, 700);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
+  }, [
+    isCutoutMode,
+    isVr360,
+    hasAnyDirt,
+    isWashing,
+    turntable.frames,
+    vehicleId,
+    dirt,
+    partDirt,
     dirtSeed,
   ]);
 

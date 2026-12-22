@@ -147,6 +147,42 @@ def build_mesh(masks, yaws, cam, scale, step=0.022):
         mesh.vertices.astype("f4"), mesh.faces, target_count=FACES))
 
 
+def find_wheels(frames, degrees, cam, scale, height, bounds):
+    """측면 사진에서 휠 림의 원형 경계를 찾아 앞·뒤 휠 중심(z)과 타이어 반지름을 구합니다."""
+    angles = np.radians(np.arange(0, 360, 6))
+    ground = bounds[0][1]
+    found = {1: [], -1: []}
+    for target in (90, 270):
+        index = int(np.argmin(np.abs((degrees - target + 180) % 360 - 180)))
+        img = Image.open(ROOT / "public" / frames[index][0].lstrip("/")).convert("RGBA")
+        backdrop = Image.new("RGBA", img.size, (128, 128, 128, 255))
+        backdrop.alpha_composite(img)
+        luma = nd.gaussian_filter(np.array(backdrop.convert("L").resize((WIDTH, height)), float), 1)
+        yaw = -np.radians(degrees[index])
+        side_x = (1 if target == 270 else -1) * 0.9 * bounds[1][0]
+
+        def ring(z, y, radius):
+            points = np.stack([np.full(len(angles), side_x), y + radius * np.sin(angles),
+                               z + radius * np.cos(angles)], -1)
+            px, py = project(points, yaw + cam[4], cam, scale)
+            return nd.map_coordinates(luma, [py, px], order=1, mode="nearest")
+
+        for nose in (1, -1):
+            best = (-1.0, 0.0, 0.0)
+            for z in np.arange(1.1, 1.75, 0.025) * nose:
+                for tire in np.arange(0.30, 0.42, 0.02):
+                    for rim in np.arange(0.60, 0.80, 0.04) * tire:
+                        step = ring(z, ground + tire, rim * 0.93) - ring(z, ground + tire, rim * 1.07)
+                        # 밝은 림 -> 어두운 타이어 경계가 모든 방향에서 고르게 나타나야 휠입니다
+                        score = np.clip(step, -10, 40).mean()
+                        if score > best[0]:
+                            best = (score, z, tire)
+            found[nose].append(best)
+    front, rear = (max(found[nose]) for nose in (1, -1))
+    return {"frontZ": round(float(front[1]), 3), "rearZ": round(float(rear[1]), 3),
+            "radius": round(float(front[2] + rear[2]) / 2, 3)}
+
+
 def process(job):
     vehicle_id, frames = job
     try:
@@ -166,6 +202,7 @@ def process(job):
             "distance": round(cam[0], 4), "pitch": round(cam[1], 5), "yawOffset": round(cam[4], 5),
             "centerX": round(cam[2] / WIDTH, 5), "centerY": round(cam[3] / height, 5),
             "pixelsPerMeter": round(scale / WIDTH, 6), "aspect": round(WIDTH / height, 5),
+            "wheels": find_wheels(frames, degrees, cam, scale, height, mesh.bounds),
         }
     except Exception as error:  # 한 차종 실패가 나머지를 막지 않도록 보고만 합니다
         return vehicle_id, repr(error), None

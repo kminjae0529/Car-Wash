@@ -6,7 +6,12 @@
     "centerX": 0.49967,
     "centerY": 0.52722,
     "pixelsPerMeter": 0.157537,
-    "aspect": 1.77694
+    "aspect": 1.77694,
+    "wheels": {
+      "frontZ": 1.475,
+      "rearZ": -1.125,
+      "radius": 0.39
+    }
   },
   "genesis-g70": {
     "distance": 13.0558,
@@ -15,7 +20,12 @@
     "centerX": 0.50951,
     "centerY": 0.4718,
     "pixelsPerMeter": 0.165007,
-    "aspect": 2.13152
+    "aspect": 2.13152,
+    "wheels": {
+      "frontZ": 1.6,
+      "rearZ": -1.325,
+      "radius": 0.38
+    }
   },
   "genesis-g80": {
     "distance": 13.2046,
@@ -24,7 +34,12 @@
     "centerX": 0.50409,
     "centerY": 0.47861,
     "pixelsPerMeter": 0.165007,
-    "aspect": 2.13152
+    "aspect": 2.13152,
+    "wheels": {
+      "frontZ": 1.525,
+      "rearZ": -1.225,
+      "radius": 0.35
+    }
   },
   "genesis-g90": {
     "distance": 15.3656,
@@ -33,7 +48,12 @@
     "centerX": 0.50612,
     "centerY": 0.5191,
     "pixelsPerMeter": 0.169081,
-    "aspect": 2.13152
+    "aspect": 2.13152,
+    "wheels": {
+      "frontZ": 1.575,
+      "rearZ": -1.225,
+      "radius": 0.32
+    }
   },
   "genesis-gv60": {
     "distance": 13.2592,
@@ -42,7 +62,12 @@
     "centerX": 0.49648,
     "centerY": 0.48086,
     "pixelsPerMeter": 0.153237,
-    "aspect": 2.13152
+    "aspect": 2.13152,
+    "wheels": {
+      "frontZ": 1.425,
+      "rearZ": -1.55,
+      "radius": 0.38
+    }
   },
   "genesis-gv70": {
     "distance": 13.2862,
@@ -51,7 +76,12 @@
     "centerX": 0.49745,
     "centerY": 0.46325,
     "pixelsPerMeter": 0.165007,
-    "aspect": 2.13152
+    "aspect": 2.13152,
+    "wheels": {
+      "frontZ": 1.475,
+      "rearZ": -1.325,
+      "radius": 0.39
+    }
   },
   "genesis-gv80": {
     "distance": 12.4851,
@@ -60,7 +90,12 @@
     "centerX": 0.50493,
     "centerY": 0.47336,
     "pixelsPerMeter": 0.165459,
-    "aspect": 2.13152
+    "aspect": 2.13152,
+    "wheels": {
+      "frontZ": 1.475,
+      "rearZ": -1.275,
+      "radius": 0.39
+    }
   },
   "hyundai-avante-cn7": {
     "distance": 11.6723,
@@ -69,7 +104,12 @@
     "centerX": 0.49874,
     "centerY": 0.54878,
     "pixelsPerMeter": 0.184925,
-    "aspect": 1.82524
+    "aspect": 1.82524,
+    "wheels": {
+      "frontZ": 1.35,
+      "rearZ": -1.25,
+      "radius": 0.4
+    }
   },
   "hyundai-casper": {
     "distance": 18.0173,
@@ -78,7 +118,12 @@
     "centerX": 0.49807,
     "centerY": 0.53299,
     "pixelsPerMeter": 0.14373,
-    "aspect": 1.82524
+    "aspect": 1.82524,
+    "wheels": {
+      "frontZ": 1.65,
+      "rearZ": -1.45,
+      "radius": 0.39
+    }
   },
   "hyundai-grandeur-gn7": {
     "distance": 16.2146,
@@ -87,7 +132,12 @@
     "centerX": 0.50288,
     "centerY": 0.55229,
     "pixelsPerMeter": 0.191942,
-    "aspect": 1.82524
+    "aspect": 1.82524,
+    "wheels": {
+      "frontZ": 1.35,
+      "rearZ": -1.3,
+      "radius": 0.4
+    }
   },
   "hyundai-ioniq-5": {
     "distance": 11.6057,
@@ -96,7 +146,12 @@
     "centerX": 0.50016,
     "centerY": 0.51256,
     "pixelsPerMeter": 0.187189,
-    "aspect": 1.82524
+    "aspect": 1.82524,
+    "wheels": {
+      "frontZ": 1.55,
+      "rearZ": -1.525,
+      "radius": 0.35
+    }
   },
   "hyundai-ioniq-5-n": {
     "distance": 10.3809,
@@ -105,7 +160,12 @@
     "centerX": 0.50674,
     "centerY": 0.46485,
     "pixelsPerMeter": 0.165459,
-    "aspect": 2.13152
+    "aspect": 2.13152,
+    "wheels": {
+      "frontZ": 1.45,
+      "rearZ": -1.3,
+      "radius": 0.4
+    }
   },
   "hyundai-ioniq-6": {
     "distance": 19.549,
@@ -114,7 +174,12 @@
     "centerX": 0.49961,
     "centerY": 0.59109,
     "pixelsPerMeter": 0.166365,
-    "aspect": 1.82524
+    "aspect": 1.82524,
+    "wheels": {
+      "frontZ": 1.5,
+      "rearZ": -1.3,
+      "radius": 0.39
+    }
   },
   "hyundai-ioniq-9": {
     "distance": 18.7782,
@@ -123,7 +188,12 @@
     "centerX": 0.49941,
     "centerY": 0.5594,
     "pixelsPerMeter": 0.174061,
-    "aspect": 1.82524
+    "aspect": 1.82524,
+    "wheels": {
+      "frontZ": 1.6,
+      "rearZ": -1.45,
+      "radius": 0.38
+    }
   },
   "hyundai-kona": {
     "distance": 15.4878,
@@ -132,7 +202,12 @@
     "centerX": 0.49974,
     "centerY": 0.55409,
     "pixelsPerMeter": 0.171118,
-    "aspect": 1.82524
+    "aspect": 1.82524,
+    "wheels": {
+      "frontZ": 1.275,
+      "rearZ": -1.325,
+      "radius": 0.4
+    }
   },
   "hyundai-palisade": {
     "distance": 17.5778,
@@ -141,7 +216,12 @@
     "centerX": 0.50199,
     "centerY": 0.51747,
     "pixelsPerMeter": 0.187868,
-    "aspect": 1.82524
+    "aspect": 1.82524,
+    "wheels": {
+      "frontZ": 1.375,
+      "rearZ": -1.15,
+      "radius": 0.4
+    }
   },
   "hyundai-santafe-mx5": {
     "distance": 10.4433,
@@ -150,7 +230,12 @@
     "centerX": 0.49949,
     "centerY": 0.48479,
     "pixelsPerMeter": 0.174061,
-    "aspect": 1.82524
+    "aspect": 1.82524,
+    "wheels": {
+      "frontZ": 1.375,
+      "rearZ": -1.175,
+      "radius": 0.4
+    }
   },
   "hyundai-sonata": {
     "distance": 11.4916,
@@ -159,7 +244,12 @@
     "centerX": 0.499,
     "centerY": 0.54188,
     "pixelsPerMeter": 0.187415,
-    "aspect": 1.82524
+    "aspect": 1.82524,
+    "wheels": {
+      "frontZ": 1.4,
+      "rearZ": -1.2,
+      "radius": 0.4
+    }
   },
   "hyundai-staria": {
     "distance": 20.6492,
@@ -168,7 +258,12 @@
     "centerX": 0.49957,
     "centerY": 0.55592,
     "pixelsPerMeter": 0.158443,
-    "aspect": 1.82524
+    "aspect": 1.82524,
+    "wheels": {
+      "frontZ": 1.55,
+      "rearZ": -1.4,
+      "radius": 0.36
+    }
   },
   "hyundai-tucson": {
     "distance": 20.2906,
@@ -177,7 +272,12 @@
     "centerX": 0.49959,
     "centerY": 0.53406,
     "pixelsPerMeter": 0.171118,
-    "aspect": 1.82524
+    "aspect": 1.82524,
+    "wheels": {
+      "frontZ": 1.425,
+      "rearZ": -1.275,
+      "radius": 0.4
+    }
   },
   "hyundai-venue": {
     "distance": 12.2905,
@@ -186,7 +286,12 @@
     "centerX": 0.49991,
     "centerY": 0.51555,
     "pixelsPerMeter": 0.135582,
-    "aspect": 1.82524
+    "aspect": 1.82524,
+    "wheels": {
+      "frontZ": 1.275,
+      "rearZ": -1.45,
+      "radius": 0.4
+    }
   },
   "kgm-actyon": {
     "distance": 9.8058,
@@ -195,7 +300,12 @@
     "centerX": 0.49958,
     "centerY": 0.54882,
     "pixelsPerMeter": 0.189,
-    "aspect": 1.77694
+    "aspect": 1.77694,
+    "wheels": {
+      "frontZ": 1.4,
+      "rearZ": -1.225,
+      "radius": 0.34
+    }
   },
   "kgm-musso": {
     "distance": 14.8753,
@@ -204,7 +314,12 @@
     "centerX": 0.50269,
     "centerY": 0.57973,
     "pixelsPerMeter": 0.164554,
-    "aspect": 1.77694
+    "aspect": 1.77694,
+    "wheels": {
+      "frontZ": 1.525,
+      "rearZ": -1.225,
+      "radius": 0.4
+    }
   },
   "kgm-musso-ev": {
     "distance": 8.9439,
@@ -213,7 +328,12 @@
     "centerX": 0.50013,
     "centerY": 0.49691,
     "pixelsPerMeter": 0.188547,
-    "aspect": 1.77694
+    "aspect": 1.77694,
+    "wheels": {
+      "frontZ": 1.375,
+      "rearZ": -1.25,
+      "radius": 0.4
+    }
   },
   "kgm-rexton": {
     "distance": 10.1466,
@@ -222,7 +342,12 @@
     "centerX": 0.50167,
     "centerY": 0.41943,
     "pixelsPerMeter": 0.165459,
-    "aspect": 2.13152
+    "aspect": 2.13152,
+    "wheels": {
+      "frontZ": 1.425,
+      "rearZ": -1.225,
+      "radius": 0.4
+    }
   },
   "kgm-tivoli": {
     "distance": 10.0537,
@@ -231,7 +356,12 @@
     "centerX": 0.50081,
     "centerY": 0.54772,
     "pixelsPerMeter": 0.166818,
-    "aspect": 1.97479
+    "aspect": 1.97479,
+    "wheels": {
+      "frontZ": 1.3,
+      "rearZ": -1.375,
+      "radius": 0.4
+    }
   },
   "kgm-torres": {
     "distance": 8.5645,
@@ -240,7 +370,12 @@
     "centerX": 0.49969,
     "centerY": 0.50972,
     "pixelsPerMeter": 0.193979,
-    "aspect": 1.97479
+    "aspect": 1.97479,
+    "wheels": {
+      "frontZ": 1.3,
+      "rearZ": -1.15,
+      "radius": 0.38
+    }
   },
   "kgm-torres-evx": {
     "distance": 8.8074,
@@ -249,7 +384,12 @@
     "centerX": 0.49898,
     "centerY": 0.52069,
     "pixelsPerMeter": 0.191263,
-    "aspect": 1.97479
+    "aspect": 1.97479,
+    "wheels": {
+      "frontZ": 1.35,
+      "rearZ": -1.15,
+      "radius": 0.37
+    }
   },
   "kia-carnival-ka4": {
     "distance": 8.2437,
@@ -258,7 +398,12 @@
     "centerX": 0.49712,
     "centerY": 0.53088,
     "pixelsPerMeter": 0.174061,
-    "aspect": 2.26506
+    "aspect": 2.26506,
+    "wheels": {
+      "frontZ": 1.525,
+      "rearZ": -1.3,
+      "radius": 0.38
+    }
   },
   "kia-ev3": {
     "distance": 11.0673,
@@ -267,7 +412,12 @@
     "centerX": 0.50759,
     "centerY": 0.53091,
     "pixelsPerMeter": 0.149163,
-    "aspect": 2.26506
+    "aspect": 2.26506,
+    "wheels": {
+      "frontZ": 1.45,
+      "rearZ": -1.35,
+      "radius": 0.38
+    }
   },
   "kia-ev4": {
     "distance": 9.4014,
@@ -276,7 +426,12 @@
     "centerX": 0.49935,
     "centerY": 0.51225,
     "pixelsPerMeter": 0.15301,
-    "aspect": 2.13152
+    "aspect": 2.13152,
+    "wheels": {
+      "frontZ": 1.35,
+      "rearZ": -1.15,
+      "radius": 0.39
+    }
   },
   "kia-ev6": {
     "distance": 10.4193,
@@ -285,7 +440,12 @@
     "centerX": 0.51884,
     "centerY": 0.52963,
     "pixelsPerMeter": 0.163875,
-    "aspect": 2.26506
+    "aspect": 2.26506,
+    "wheels": {
+      "frontZ": 1.575,
+      "rearZ": -1.275,
+      "radius": 0.4
+    }
   },
   "kia-ev9": {
     "distance": 7.2039,
@@ -294,7 +454,12 @@
     "centerX": 0.50909,
     "centerY": 0.53325,
     "pixelsPerMeter": 0.168855,
-    "aspect": 2.26506
+    "aspect": 2.26506,
+    "wheels": {
+      "frontZ": 1.55,
+      "rearZ": -1.35,
+      "radius": 0.4
+    }
   },
   "kia-k5": {
     "distance": 7.2489,
@@ -303,7 +468,12 @@
     "centerX": 0.50695,
     "centerY": 0.54248,
     "pixelsPerMeter": 0.168628,
-    "aspect": 2.26506
+    "aspect": 2.26506,
+    "wheels": {
+      "frontZ": 1.35,
+      "rearZ": -1.15,
+      "radius": 0.39
+    }
   },
   "kia-k8": {
     "distance": 8.789,
@@ -312,7 +482,12 @@
     "centerX": 0.49682,
     "centerY": 0.57159,
     "pixelsPerMeter": 0.166591,
-    "aspect": 2.26506
+    "aspect": 2.26506,
+    "wheels": {
+      "frontZ": 1.35,
+      "rearZ": -1.125,
+      "radius": 0.4
+    }
   },
   "kia-k9": {
     "distance": 8.228,
@@ -321,7 +496,12 @@
     "centerX": 0.49377,
     "centerY": 0.52275,
     "pixelsPerMeter": 0.168855,
-    "aspect": 2.13152
+    "aspect": 2.13152,
+    "wheels": {
+      "frontZ": 1.45,
+      "rearZ": -1.175,
+      "radius": 0.4
+    }
   },
   "kia-mohave": {
     "distance": 9.2401,
@@ -330,7 +510,12 @@
     "centerX": 0.50346,
     "centerY": 0.43365,
     "pixelsPerMeter": 0.165459,
-    "aspect": 2.13152
+    "aspect": 2.13152,
+    "wheels": {
+      "frontZ": 1.375,
+      "rearZ": -1.175,
+      "radius": 0.4
+    }
   },
   "kia-morning": {
     "distance": 12.9068,
@@ -339,7 +524,12 @@
     "centerX": 0.48826,
     "centerY": 0.55717,
     "pixelsPerMeter": 0.141014,
-    "aspect": 2.26506
+    "aspect": 2.26506,
+    "wheels": {
+      "frontZ": 1.325,
+      "rearZ": -1.55,
+      "radius": 0.37
+    }
   },
   "kia-ray": {
     "distance": 14.6784,
@@ -348,7 +538,12 @@
     "centerX": 0.50046,
     "centerY": 0.51434,
     "pixelsPerMeter": 0.134903,
-    "aspect": 2.26506
+    "aspect": 2.26506,
+    "wheels": {
+      "frontZ": 1.525,
+      "rearZ": -1.375,
+      "radius": 0.4
+    }
   },
   "kia-seltos": {
     "distance": 9.0499,
@@ -357,7 +552,12 @@
     "centerX": 0.50367,
     "centerY": 0.53594,
     "pixelsPerMeter": 0.13943,
-    "aspect": 2.26506
+    "aspect": 2.26506,
+    "wheels": {
+      "frontZ": 1.325,
+      "rearZ": -1.175,
+      "radius": 0.35
+    }
   },
   "kia-sorento-mq4": {
     "distance": 7.4446,
@@ -366,7 +566,12 @@
     "centerX": 0.50962,
     "centerY": 0.54952,
     "pixelsPerMeter": 0.166365,
-    "aspect": 2.26506
+    "aspect": 2.26506,
+    "wheels": {
+      "frontZ": 1.4,
+      "rearZ": -1.125,
+      "radius": 0.36
+    }
   },
   "kia-sportage": {
     "distance": 8.5445,
@@ -375,7 +580,12 @@
     "centerX": 0.50742,
     "centerY": 0.52785,
     "pixelsPerMeter": 0.144636,
-    "aspect": 2.26506
+    "aspect": 2.26506,
+    "wheels": {
+      "frontZ": 1.35,
+      "rearZ": -1.25,
+      "radius": 0.37
+    }
   },
   "kia-stinger": {
     "distance": 9.0254,
@@ -384,7 +594,12 @@
     "centerX": 0.50876,
     "centerY": 0.50172,
     "pixelsPerMeter": 0.165459,
-    "aspect": 2.13152
+    "aspect": 2.13152,
+    "wheels": {
+      "frontZ": 1.45,
+      "rearZ": -1.25,
+      "radius": 0.4
+    }
   },
   "renault-qm6": {
     "distance": 8.5448,
@@ -393,6 +608,11 @@
     "centerX": 0.49928,
     "centerY": 0.42213,
     "pixelsPerMeter": 0.165007,
-    "aspect": 2.13152
+    "aspect": 2.13152,
+    "wheels": {
+      "frontZ": 1.35,
+      "rearZ": -1.25,
+      "radius": 0.38
+    }
   }
 }

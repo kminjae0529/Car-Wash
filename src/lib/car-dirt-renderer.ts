@@ -1,13 +1,19 @@
 /**
- * Procedural photorealistic 3D vehicle-local dirt & grime Canvas renderer.
- * Models deterministic seeded dirt particles/patches in 3D car-local space
- * (u = left/right [-1..1], v = top/bottom [0..1], w = rear/front [-1..1])
- * and projects them continuously by true vehicle yaw (degree + tiltDeg) with
- * back-face occlusion, silhouette bounding-box fitting, and `destination-in`
- * alpha clipping so dirt rotates in exact sync with the 360° vehicle model.
+ * Vehicle dirt overlay and part markers. Both are placed in car space and projected with
+ * the photo's angle, so they rotate in sync with the 360° vehicle photos.
  */
 
-import type { CarAngleId, DirtAnalysisResult } from '@/types/wash';
+import {
+  approximateCarSurface,
+  rasterizeCarMesh,
+  type CarMesh,
+} from '@/lib/car-surface';
+import { paintCarDirt } from '@/lib/dirt-painter';
+import {
+  CAR_PART_IDS,
+  type CarAngleId,
+  type DirtAnalysisResult,
+} from '@/types/wash';
 
 export type CarPartDirtId =
   | 'hood'
@@ -23,6 +29,8 @@ export type PartDirtInput = Partial<Record<CarPartDirtId, number>>;
 export interface RenderProceduralDirtOptions {
   partDirt?: PartDirtInput;
   tiltDeg?: number;
+  /** Reconstructed body of this vehicle, when it has one */
+  mesh?: CarMesh | null;
 }
 
 export interface NormalizedBounds {
@@ -61,17 +69,6 @@ const HALF_CAR_LENGTH = 1.0;
 const boundsWeakCache = new WeakMap<HTMLImageElement, NormalizedBounds>();
 const boundsUrlCache = new Map<string, NormalizedBounds>();
 const MAX_BOUNDS_URL_CACHE = 240;
-
-/** Deterministic PRNG (Mulberry32) so a given seed produces a stable 3D pattern */
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
@@ -427,10 +424,16 @@ export function describeDirtSymptoms(
   return symptoms;
 }
 
+/** Dirt is soft enough to be painted at this width and scaled to the photo */
+const MAX_DIRT_WIDTH = 800;
+
+/** Finished layers of the last few turntable angles, so rotating back is instant */
+const layerCache = new Map<string, HTMLCanvasElement>();
+const MAX_CACHED_LAYERS = 24;
+
 /**
- * Renders procedural 3D vehicle-local dirt onto a transparent canvas matching
- * `(width x height)`, clipped strictly to the car image's opaque silhouette
- * using `destination-in`.
+ * Renders dirt onto a transparent canvas matching the photo. With `mesh` the stains
+ * follow the real body shape; without it they follow a box fitted to the silhouette.
  */
 export function renderProceduralDirtCanvas(
   canvas: HTMLCanvasElement,
@@ -442,538 +445,52 @@ export function renderProceduralDirtCanvas(
 ): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const w = canvas.width;
-  const h = canvas.height;
-  ctx.clearRect(0, 0, w, h);
+  const levels = resolveEffectivePartDirt(dirt, options?.partDirt);
+  if (Object.values(levels).every((level) => level <= 0)) return;
 
-  const effective = resolveEffectivePartDirt(dirt, options?.partDirt);
-  const maxPartLevel = Math.max(
-    effective.hood,
-    effective.roof,
-    effective.door,
-    effective.bumper,
-    effective.glass,
-    effective.wheel,
-    effective.tire,
-  );
-  if (dirt.overallDirtScore <= 0 && maxPartLevel <= 0) {
+  const scale = Math.min(1, MAX_DIRT_WIDTH / canvas.width);
+  const width = Math.max(1, Math.round(canvas.width * scale));
+  const height = Math.max(1, Math.round(canvas.height * scale));
+  const degree =
+    resolveDegreeFromAngleOrNumber(degreeOrAngle) + (options?.tiltDeg ?? 0);
+  const cacheKey = [
+    carMaskImg.currentSrc || carMaskImg.src,
+    width,
+    degree,
+    seed,
+    options?.mesh ? 'mesh' : 'box',
+    ...CAR_PART_IDS.map((id) => levels[id]),
+  ].join('|');
+  const cached = layerCache.get(cacheKey);
+  if (cached) {
+    ctx.drawImage(cached, 0, 0, canvas.width, canvas.height);
     return;
   }
 
-  const bounds = getImageVehicleBounds(carMaskImg);
-  const boxW = (bounds.maxX - bounds.minX) * w;
-  const boxH = (bounds.maxY - bounds.minY) * h;
-
-  const degree =
-    resolveDegreeFromAngleOrNumber(degreeOrAngle) + (options?.tiltDeg ?? 0);
-  const theta = (degree * Math.PI) / 180;
-  const sinT = Math.sin(theta);
-  const cosT = Math.cos(theta);
-
-  // Seed ONLY depends on `seed`, so 3D dirt stays anchored to the same car spots across 360°
-  const rand = mulberry32(seed);
-
-  // Pre-generate deterministic 3D particles in fixed order so PRNG stays stable
-  const hoodSpecks = Array.from({ length: 190 }, () => ({
-    u: (rand() - 0.5) * 1.38,
-    v: 0.39 + rand() * 0.13,
-    w: 0.3 + rand() * 0.58,
-    r: 0.8 + rand() * 2.1,
-    alpha: 0.16 + rand() * 0.45,
-  }));
-
-  const roofSpecks = Array.from({ length: 120 }, () => ({
-    u: (rand() - 0.5) * 1.12,
-    v: 0.06 + rand() * 0.1,
-    w: -0.52 + rand() * 0.68,
-    r: 0.8 + rand() * 2.0,
-    alpha: 0.16 + rand() * 0.42,
-  }));
-
-  const trunkSpecks = Array.from({ length: 90 }, () => ({
-    u: (rand() - 0.5) * 1.28,
-    v: 0.36 + rand() * 0.14,
-    w: -0.94 + rand() * 0.3,
-    r: 0.8 + rand() * 1.9,
-    alpha: 0.15 + rand() * 0.42,
-  }));
-
-  const doorMudSplats = Array.from({ length: 96 }, (_, idx) => {
-    const side: 1 | -1 = idx % 2 === 0 ? 1 : -1;
-    const hasDroplets = rand() > 0.42;
-    return {
-      side,
-      u: side * (0.93 + rand() * 0.05),
-      v: 0.54 + Math.pow(rand(), 0.72) * 0.3,
-      w: -0.6 + rand() * 1.2,
-      rx: 2.4 + rand() * 13,
-      ry: 1.5 + rand() * 6.5,
-      rot: (rand() - 0.5) * 0.65,
-      shade: rand() > 0.45 ? '64, 40, 20' : '96, 66, 36',
-      alpha: 0.25 + rand() * 0.62,
-      droplets: hasDroplets
-        ? Array.from({ length: 3 }, () => ({
-            dw: (rand() - 0.5) * 0.09,
-            dv: (rand() - 0.6) * 0.05,
-            dr: 0.9 + rand() * 2.1,
-          }))
-        : [],
-    };
-  });
-
-  const waterSpots = Array.from({ length: 96 }, (_, idx) => {
-    const zoneChoice = idx % 4;
-    if (zoneChoice === 0) {
-      // Windshield
-      return {
-        u: (rand() - 0.5) * 1.22,
-        v: 0.16 + rand() * 0.2,
-        w: 0.22 + rand() * 0.2,
-        nu: 0,
-        nw: 0.85,
-        upBias: 0.45,
-        r: 2.0 + rand() * 4.8,
-      };
-    }
-    if (zoneChoice === 1) {
-      // Rear glass
-      return {
-        u: (rand() - 0.5) * 1.18,
-        v: 0.16 + rand() * 0.2,
-        w: -0.74 + rand() * 0.2,
-        nu: 0,
-        nw: -0.85,
-        upBias: 0.45,
-        r: 2.0 + rand() * 4.8,
-      };
-    }
-    // Side windows (left/right)
-    const side = zoneChoice === 2 ? 1 : -1;
-    return {
-      u: side * 0.82,
-      v: 0.18 + rand() * 0.16,
-      w: -0.46 + rand() * 0.64,
-      nu: side,
-      nw: 0,
-      upBias: 0.12,
-      r: 1.8 + rand() * 4.2,
-    };
-  });
-
-  const bugSplats = Array.from({ length: 64 }, () => ({
-    u: (rand() - 0.5) * 1.54,
-    v: 0.5 + rand() * 0.3,
-    w: 0.92 + rand() * 0.08,
-    r: 1.3 + rand() * 2.7,
-    amber: rand() > 0.48,
-  }));
-
-  const birdDrops = Array.from({ length: 4 }, () => ({
-    u: (rand() - 0.5) * 0.88,
-    v: rand() > 0.45 ? 0.42 + rand() * 0.08 : 0.08 + rand() * 0.05,
-    w: rand() > 0.45 ? 0.36 + rand() * 0.46 : -0.35 + rand() * 0.4,
-    rx: 4.5 + rand() * 4,
-    ry: 2.8 + rand() * 2.4,
-    rot: rand() * Math.PI,
-  }));
-
-  // -------------------------------------------------------------------------
-  // 1. Dust & Pollen Haze Layer (hood & roof weighted in 3D bands)
-  // -------------------------------------------------------------------------
-  const maxDust = Math.max(effective.hood, effective.roof);
-  if (maxDust > 5) {
-    const hoodAlpha = Math.min(0.58, (effective.hood / 100) * 0.58);
-    const roofAlpha = Math.min(0.55, (effective.roof / 100) * 0.55);
-    const bodyGrad = ctx.createLinearGradient(
-      0,
-      bounds.minY * h,
-      0,
-      bounds.maxY * h,
-    );
-    bodyGrad.addColorStop(0, `rgba(176, 162, 134, ${roofAlpha * 0.48})`);
-    bodyGrad.addColorStop(0.45, `rgba(164, 148, 122, ${hoodAlpha * 0.44})`);
-    bodyGrad.addColorStop(
-      1,
-      `rgba(118, 98, 70, ${Math.max(hoodAlpha, roofAlpha) * 0.34})`,
-    );
-    ctx.fillStyle = bodyGrad;
-    ctx.fillRect(bounds.minX * w, bounds.minY * h, boxW, boxH);
-
-    // Hood dust grains (occluded when looking straight at rear trunk)
-    const hoodVis = smoothstep(-0.55, 0.25, cosT) * 0.85 + 0.15;
-    if (effective.hood > 8 && hoodVis > 0.15) {
-      const count = Math.round((effective.hood / 100) * hoodSpecks.length);
-      for (let i = 0; i < count; i += 1) {
-        const sp = hoodSpecks[i];
-        if (!sp) continue;
-        const p = projectVehicleLocalPoint(sp.u, sp.v, sp.w, sinT, cosT, bounds);
-        const a = sp.alpha * hoodAlpha * hoodVis;
-        ctx.fillStyle = `rgba(174, 154, 122, ${a.toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(p.normX * w, p.normY * h, sp.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    // Roof dust grains
-    if (effective.roof > 8) {
-      const count = Math.round((effective.roof / 100) * roofSpecks.length);
-      for (let i = 0; i < count; i += 1) {
-        const sp = roofSpecks[i];
-        if (!sp) continue;
-        const p = projectVehicleLocalPoint(sp.u, sp.v, sp.w, sinT, cosT, bounds);
-        const a = sp.alpha * roofAlpha;
-        ctx.fillStyle = `rgba(178, 160, 128, ${a.toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(p.normX * w, p.normY * h, sp.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // Rear trunk dust (visible from rear & side 3/4)
-      const trunkVis = smoothstep(-0.25, 0.45, -cosT);
-      if (trunkVis > 0.08) {
-        const tCount = Math.round((effective.roof / 100) * trunkSpecks.length);
-        for (let i = 0; i < tCount; i += 1) {
-          const sp = trunkSpecks[i];
-          if (!sp) continue;
-          const p = projectVehicleLocalPoint(sp.u, sp.v, sp.w, sinT, cosT, bounds);
-          const a = sp.alpha * roofAlpha * trunkVis;
-          ctx.fillStyle = `rgba(170, 150, 118, ${a.toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(p.normX * w, p.normY * h, sp.r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    }
-  }
-
-  // -------------------------------------------------------------------------
-  // 2. Lower Door & Rocker Panel Mud Splatters (side-face projected + culled)
-  // -------------------------------------------------------------------------
-  if (effective.door > 8) {
-    const mudRatio = effective.door / 100;
-    const mudGrad = ctx.createLinearGradient(
-      0,
-      (bounds.minY + (bounds.maxY - bounds.minY) * 0.5) * h,
-      0,
-      bounds.maxY * h,
-    );
-    mudGrad.addColorStop(0, 'rgba(72, 46, 24, 0)');
-    mudGrad.addColorStop(0.55, `rgba(78, 50, 26, ${mudRatio * 0.42})`);
-    mudGrad.addColorStop(1, `rgba(54, 34, 16, ${mudRatio * 0.78})`);
-    ctx.fillStyle = mudGrad;
-    ctx.fillRect(
-      bounds.minX * w,
-      (bounds.minY + (bounds.maxY - bounds.minY) * 0.48) * h,
-      boxW,
-      boxH * 0.52,
-    );
-
-    const activeCount = Math.round(18 + mudRatio * (doorMudSplats.length - 18));
-    const foreshortenX = Math.max(0.24, Math.abs(sinT));
-    const scaleFactor = clamp(w / 940, 0.55, 1.45);
-
-    for (let i = 0; i < activeCount; i += 1) {
-      const splat = doorMudSplats[i];
-      if (!splat) continue;
-      const sideFacing = splat.side * -sinT;
-      const vis = smoothstep(-0.08, 0.25, sideFacing);
-      if (vis <= 0.02) continue;
-
-      const p = projectVehicleLocalPoint(
-        splat.u,
-        splat.v,
-        splat.w,
-        sinT,
-        cosT,
-        bounds,
+  const layer = document.createElement('canvas');
+  layer.width = width;
+  layer.height = height;
+  const layerCtx = layer.getContext('2d', { willReadFrequently: true });
+  if (!layerCtx) return;
+  layerCtx.drawImage(carMaskImg, 0, 0, width, height);
+  const photo = layerCtx.getImageData(0, 0, width, height);
+  const surface = options?.mesh
+    ? rasterizeCarMesh(options.mesh, degree, width, height)
+    : approximateCarSurface(
+        getImageVehicleBounds(carMaskImg),
+        degree,
+        width,
+        height,
       );
-      const sx = p.normX * w;
-      const sy = p.normY * h;
-      const rx = splat.rx * foreshortenX * scaleFactor;
-      const ry = splat.ry * scaleFactor;
-      const alpha = splat.alpha * mudRatio * vis;
-
-      ctx.save();
-      ctx.translate(sx, sy);
-      ctx.rotate(splat.rot * Math.sign(-sinT || 1));
-      ctx.fillStyle = `rgba(${splat.shade}, ${alpha.toFixed(3)})`;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      for (const drop of splat.droplets) {
-        const dp = projectVehicleLocalPoint(
-          splat.u,
-          clamp(splat.v + drop.dv, 0.48, 0.9),
-          splat.w + drop.dw,
-          sinT,
-          cosT,
-          bounds,
-        );
-        ctx.beginPath();
-        ctx.arc(
-          dp.normX * w - sx,
-          dp.normY * h - sy,
-          drop.dr * scaleFactor,
-          0,
-          Math.PI * 2,
-        );
-        ctx.fill();
-      }
-      ctx.restore();
-    }
+  const painted = layerCtx.createImageData(width, height);
+  paintCarDirt(painted.data, photo.data, surface, levels, seed);
+  layerCtx.putImageData(painted, 0, 0);
+  if (layerCache.size >= MAX_CACHED_LAYERS) {
+    const oldest = layerCache.keys().next().value;
+    if (oldest !== undefined) layerCache.delete(oldest);
   }
-
-  // -------------------------------------------------------------------------
-  // 3. Separate Wheel Rim Brake Dust (`wheel`) & Tire Sidewall (`tire`)
-  // -------------------------------------------------------------------------
-  if (effective.wheel > 8 || effective.tire > 8) {
-    const wheelAnchors: ReadonlyArray<{ side: 1 | -1; w: number }> = [
-      { side: 1, w: 0.61 },
-      { side: -1, w: 0.61 },
-      { side: 1, w: -0.61 },
-      { side: -1, w: -0.61 },
-    ];
-    const baseRadius = boxH * 0.165;
-
-    for (const wa of wheelAnchors) {
-      const sideFacing = wa.side * -sinT;
-      const sideVis = smoothstep(0.05, 0.28, sideFacing);
-      const proj = projectVehicleLocalPoint(
-        wa.side * 0.92,
-        0.78,
-        wa.w,
-        sinT,
-        cosT,
-        bounds,
-      );
-      const cx = proj.normX * w;
-      const cy = proj.normY * h;
-
-      if (sideVis > 0.02) {
-        const rx = baseRadius * Math.max(0.2, Math.abs(sinT));
-        const ry = baseRadius;
-
-        // 3a. Tire sidewall browning & road grime (outer annulus 0.65R .. 1.04R)
-        if (effective.tire > 8) {
-          const tireRatio = effective.tire / 100;
-          ctx.save();
-          ctx.translate(cx, cy);
-          ctx.scale(rx / Math.max(1, ry), 1);
-
-          const tireGrad = ctx.createRadialGradient(
-            0,
-            0,
-            ry * 0.56,
-            0,
-            0,
-            ry * 1.06,
-          );
-          tireGrad.addColorStop(0, 'rgba(92, 68, 44, 0)');
-          tireGrad.addColorStop(
-            0.35,
-            `rgba(104, 76, 48, ${(tireRatio * 0.72 * sideVis).toFixed(3)})`,
-          );
-          tireGrad.addColorStop(
-            0.78,
-            `rgba(72, 52, 34, ${(tireRatio * 0.78 * sideVis).toFixed(3)})`,
-          );
-          tireGrad.addColorStop(1, 'rgba(54, 38, 24, 0)');
-          ctx.fillStyle = tireGrad;
-          ctx.beginPath();
-          ctx.arc(0, 0, ry * 1.06, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-
-        // 3b. Wheel alloy rim iron-oxide brake dust (inner 0 .. 0.65R)
-        if (effective.wheel > 8) {
-          const wheelRatio = effective.wheel / 100;
-          ctx.save();
-          ctx.translate(cx, cy);
-          ctx.scale(rx / Math.max(1, ry), 1);
-
-          const rimGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, ry * 0.66);
-          rimGrad.addColorStop(
-            0,
-            `rgba(32, 22, 16, ${(wheelRatio * 0.84 * sideVis).toFixed(3)})`,
-          );
-          rimGrad.addColorStop(
-            0.65,
-            `rgba(62, 34, 20, ${(wheelRatio * 0.58 * sideVis).toFixed(3)})`,
-          );
-          rimGrad.addColorStop(1, 'rgba(62, 34, 20, 0)');
-          ctx.fillStyle = rimGrad;
-          ctx.beginPath();
-          ctx.arc(0, 0, ry * 0.66, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-      } else if (effective.tire > 10) {
-        // Head-on front/rear views: show tread browning on the facing axle tires
-        const axleVisible =
-          (wa.w > 0 && cosT > 0.55) || (wa.w < 0 && cosT < -0.55);
-        if (axleVisible) {
-          const treadProj = projectVehicleLocalPoint(
-            wa.side * 0.84,
-            0.88,
-            wa.w,
-            sinT,
-            cosT,
-            bounds,
-          );
-          const tireRatio = effective.tire / 100;
-          const tx = treadProj.normX * w;
-          const ty = treadProj.normY * h;
-          const treadGrad = ctx.createRadialGradient(
-            tx,
-            ty,
-            2,
-            tx,
-            ty,
-            baseRadius * 0.72,
-          );
-          treadGrad.addColorStop(
-            0,
-            `rgba(94, 70, 44, ${(tireRatio * 0.68).toFixed(3)})`,
-          );
-          treadGrad.addColorStop(1, 'rgba(94, 70, 44, 0)');
-          ctx.fillStyle = treadGrad;
-          ctx.beginPath();
-          ctx.arc(tx, ty, baseRadius * 0.72, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    }
-  }
-
-  // -------------------------------------------------------------------------
-  // 4. Glass Mineral Water Spots (windshield, rear glass, side windows)
-  // -------------------------------------------------------------------------
-  if (effective.glass > 10) {
-    const wsRatio = effective.glass / 100;
-    const spotCount = Math.round(16 + wsRatio * (waterSpots.length - 16));
-    const scaleFactor = clamp(w / 940, 0.55, 1.45);
-
-    for (let i = 0; i < spotCount; i += 1) {
-      const ws = waterSpots[i];
-      if (!ws) continue;
-      const facing = ws.nw * cosT - ws.nu * sinT + ws.upBias;
-      const vis = smoothstep(0.05, 0.42, facing);
-      if (vis <= 0.02) continue;
-
-      const p = projectVehicleLocalPoint(ws.u, ws.v, ws.w, sinT, cosT, bounds);
-      const wx = p.normX * w;
-      const wy = p.normY * h;
-      const wr = ws.r * scaleFactor;
-      const foreshorten = clamp(facing, 0.35, 1);
-
-      ctx.save();
-      ctx.translate(wx, wy);
-      ctx.fillStyle = `rgba(226, 232, 240, ${((0.08 + wsRatio * 0.14) * vis).toFixed(3)})`;
-      ctx.strokeStyle = `rgba(203, 213, 225, ${((0.3 + wsRatio * 0.54) * vis).toFixed(3)})`;
-      ctx.lineWidth = Math.max(0.8, 1.1 * scaleFactor);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, wr * foreshorten, wr, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-  }
-
-  // -------------------------------------------------------------------------
-  // 5. Front Bumper Bug Splatters (strictly culled when rear faces viewer!)
-  // -------------------------------------------------------------------------
-  const frontFacing = cosT;
-  const bugVisibility = smoothstep(-0.1, 0.25, frontFacing);
-  if (effective.bumper > 10 && bugVisibility > 0.02) {
-    const bugRatio = effective.bumper / 100;
-    const bugCount = Math.round(12 + bugRatio * (bugSplats.length - 12));
-    const foreshortenX = Math.max(0.28, frontFacing);
-    const scaleFactor = clamp(w / 940, 0.55, 1.45);
-
-    for (let i = 0; i < bugCount; i += 1) {
-      const bug = bugSplats[i];
-      if (!bug) continue;
-      const p = projectVehicleLocalPoint(
-        bug.u,
-        bug.v,
-        bug.w,
-        sinT,
-        cosT,
-        bounds,
-      );
-      const bx = p.normX * w;
-      const by = p.normY * h;
-      const alpha = (0.42 + bugRatio * 0.48) * bugVisibility;
-
-      ctx.fillStyle = bug.amber
-        ? `rgba(113, 63, 18, ${alpha.toFixed(3)})`
-        : `rgba(161, 98, 7, ${alpha.toFixed(3)})`;
-      ctx.beginPath();
-      ctx.ellipse(
-        bx,
-        by,
-        bug.r * foreshortenX * scaleFactor,
-        bug.r * scaleFactor,
-        0,
-        0,
-        Math.PI * 2,
-      );
-      ctx.fill();
-    }
-  }
-
-  // -------------------------------------------------------------------------
-  // 6. Extreme Dirt (>=75%): 3D-anchored bird-dropping / sap spots on hood/roof
-  // -------------------------------------------------------------------------
-  const topExtreme = Math.max(effective.hood, effective.roof);
-  if (dirt.overallDirtScore >= 75 || topExtreme >= 75) {
-    const dropCount =
-      dirt.overallDirtScore >= 90 || topExtreme >= 90 ? 3 : 2;
-    const scaleFactor = clamp(w / 940, 0.55, 1.45);
-
-    for (let i = 0; i < dropCount; i += 1) {
-      const drop = birdDrops[i];
-      if (!drop) continue;
-      const isHoodDrop = drop.w > 0.15;
-      const dropVis = isHoodDrop ? smoothstep(-0.45, 0.2, cosT) : 1;
-      if (dropVis <= 0.05) continue;
-
-      const p = projectVehicleLocalPoint(
-        drop.u,
-        drop.v,
-        drop.w,
-        sinT,
-        cosT,
-        bounds,
-      );
-      const dx = p.normX * w;
-      const dy = p.normY * h;
-
-      ctx.fillStyle = `rgba(241, 245, 235, ${(0.82 * dropVis).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.ellipse(
-        dx,
-        dy,
-        drop.rx * scaleFactor,
-        drop.ry * scaleFactor,
-        drop.rot,
-        0,
-        Math.PI * 2,
-      );
-      ctx.fill();
-
-      ctx.fillStyle = `rgba(82, 74, 58, ${(0.72 * dropVis).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(dx + 1, dy, 2.2 * scaleFactor, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // Clip ALL drawn dirt strictly to the car's opaque silhouette!
-  ctx.globalCompositeOperation = 'destination-in';
-  ctx.drawImage(carMaskImg, 0, 0, w, h);
-  ctx.globalCompositeOperation = 'source-over';
+  layerCache.set(cacheKey, layer);
+  ctx.drawImage(layer, 0, 0, canvas.width, canvas.height);
 }

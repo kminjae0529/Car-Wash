@@ -30,6 +30,7 @@ import {
   getPhotoMeshCamera,
   getPhotoMeshUrl,
 } from '@/data/vehicle-photo-meshes';
+import { loadCarMesh } from '@/lib/car-surface';
 import { getPartDirtLevels } from '@/lib/dirt-analyzer';
 import { loadPhotoCarRig, type PhotoCarRig } from '@/lib/photo-car-rig';
 import type { CarColorPreset } from '@/lib/car-garage-storage';
@@ -661,9 +662,10 @@ export function WashBay3DCanvas({
       if (!frame) return;
       const targetVersion = version;
       try {
-        const [img, refImg] = await Promise.all([
+        const [img, refImg, dirtMesh] = await Promise.all([
           loadSharedCarImage(frame.src, 'high'),
           canonicalFrame ? loadSharedCarImage(canonicalFrame.src) : null,
+          isVr360 ? loadCarMesh(vehicleId) : null,
         ]);
         if (cancelled) return;
         const bounds = getImageVehicleBounds(img);
@@ -704,6 +706,7 @@ export function WashBay3DCanvas({
           dirt: paint.dirt,
           dirtSeed: paint.dirtSeed,
           degree: frame.dirtDegree,
+          mesh: dirtMesh,
         });
 
         let rendered = renderedFrames.get(index);

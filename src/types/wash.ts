@@ -562,5 +562,11 @@ export const PhotoMeshCameraSchema = z.object({
   /** 축 깊이에서 1m가 차지하는 폭 (이미지 폭 기준) */
   pixelsPerMeter: z.number().positive(),
   aspect: z.number().positive(),
+  /** 메시 좌표계(m)에서 앞·뒤 휠 중심과 타이어 반지름 */
+  wheels: z.object({
+    frontZ: z.number(),
+    rearZ: z.number(),
+    radius: z.number().positive(),
+  }),
 });
 export type PhotoMeshCamera = z.infer<typeof PhotoMeshCameraSchema>;

@@ -21,6 +21,7 @@ const CAMERA = {
   centerY: 0.5,
   pixelsPerMeter: 0.1,
   aspect: 2,
+  wheels: { frontZ: 1.4, rearZ: -1.4, radius: 0.36 },
 };
 
 describe('photo-car-projection', () => {
