@@ -1,0 +1,34 @@
+name: macOS car bar
+
+on:
+  push:
+    paths:
+      - 'macos/**'
+      - '.github/workflows/macos-car-bar.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./macos/build.sh
+      - name: Start the app and send it a car
+        run: |
+          open macos/build/CarBar.app
+          send() {
+            curl -s -o /dev/null -w '%{http_code}' -H "Origin: $1" -H 'Content-Type: text/plain' \
+              --data "$2" http://127.0.0.1:17321/sync
+          }
+          for _ in $(seq 20); do
+            [ "$(send http://localhost:3000 '{"modelNameKo":"테스트"}')" = 204 ] && break
+            sleep 1
+          done
+          test "$(send http://localhost:3000 '{"modelNameKo":"테스트"}')" = 204
+          test "$(send http://localhost:3000 'broken')" = 400
+          test "$(send https://example.com '{"modelNameKo":"테스트"}')" = 403
+          defaults read app.carwashguide.carbar lastTitle
+          pgrep -x CarBar
