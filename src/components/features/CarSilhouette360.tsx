@@ -14,7 +14,11 @@ import {
   renderProceduralDirtCanvas,
   type NormalizedBounds,
 } from '@/lib/car-dirt-renderer';
-import { loadCarMesh } from '@/lib/car-surface';
+import {
+  isPartMarkerVisible,
+  projectPartMarkerToPhoto,
+} from '@/lib/car-part-markers';
+import { loadCarMesh, type CarMesh } from '@/lib/car-surface';
 import {
   buildRenderStateKey,
   drawSourceToCanvas,
@@ -36,7 +40,12 @@ import {
   recolorCarImageToCanvas,
 } from '@/lib/car-paint-recolor';
 import { cn } from '@/lib/cn';
-import { CAR_PART_META, getPartDirtLevels } from '@/lib/dirt-analyzer';
+import {
+  CAR_PART_META,
+  DIRT_MARKER_MIN_SCORE,
+  getPartDirtLevels,
+} from '@/lib/dirt-analyzer';
+import { DirtMarkerBadge } from '@/components/features/DirtMarkerBadge';
 import type {
   CarAngleId,
   CarPartId,
@@ -239,6 +248,10 @@ export function CarSilhouette360({
   } | null>(null);
   const spinDirRef = useRef<1 | -1>(1);
   const spinCallbackRef = useRef<() => void>(() => {});
+  const [loadedMesh, setLoadedMesh] = useState<{
+    vehicleId: string;
+    mesh: CarMesh | null;
+  } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
   const turntable = useMemo(
@@ -1058,6 +1071,24 @@ export function CarSilhouette360({
     imageStageMeta?.naturalHeight,
   ]);
 
+  // The model-year photos are shot from the front-left, like the 320 degree frame
+  const markerDegree = overridePhotoSrc ? 320 : activeDegree;
+  const wantsMarkers = !compact && showDirtMarkers && isVr360;
+  useEffect(() => {
+    if (!wantsMarkers) return;
+    let cancelled = false;
+    void loadCarMesh(vehicleId).then((mesh) => {
+      if (!cancelled) setLoadedMesh({ vehicleId, mesh });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [wantsMarkers, vehicleId]);
+  const markerMesh =
+    wantsMarkers && loadedMesh?.vehicleId === vehicleId
+      ? loadedMesh.mesh
+      : null;
+
   const activeBounds =
     imageStageMeta && imageStageMeta.src === rawImageSrc
       ? imageStageMeta.bounds
@@ -1312,25 +1343,19 @@ export function CarSilhouette360({
                   const isHighlighted = selectedPart
                     ? selectedPart === partMeta.id
                     : highlightedDirtKey === partMeta.legacyMetricKey;
-                  if (!isEditorOpen && value < 15 && !isHighlighted) {
+                  if (!isEditorOpen && value < DIRT_MARKER_MIN_SCORE) {
                     return null;
                   }
 
-                  const projected = projectVehiclePartToScreen(
+                  if (!isPartMarkerVisible(partMeta.id, markerDegree)) {
+                    return null;
+                  }
+                  const point = projectPartMarkerToPhoto(
                     partMeta.id,
-                    activeDegree,
+                    markerDegree,
                     activeBounds,
-                    effectiveTiltDeg,
+                    markerMesh,
                   );
-                  if (!projected.visible && !isHighlighted) {
-                    return null;
-                  }
-
-                  const isSevere = value >= 60;
-                  const markerOpacity = projected.visible
-                    ? projected.opacity
-                    : 0.42;
-                  const legacyTestId = LEGACY_PART_MARKER_TEST_IDS[partMeta.id];
 
                   return (
                     <button
@@ -1347,45 +1372,21 @@ export function CarSilhouette360({
                         onSelectDirtZone?.(partMeta.legacyMetricKey);
                       }}
                       style={{
-                        left: `${projected.xPercent.toFixed(2)}%`,
-                        top: `${projected.yPercent.toFixed(2)}%`,
-                        opacity: markerOpacity,
+                        left: `${(point.x * 100).toFixed(2)}%`,
+                        top: `${(point.y * 100).toFixed(2)}%`,
                       }}
-                      className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 transition-transform ${
+                      className={`pointer-events-auto absolute -translate-x-[7px] -translate-y-1/2 transition-transform ${
                         isHighlighted
                           ? 'z-30 scale-110'
                           : 'z-20 hover:scale-105'
                       }`}
                     >
-                      <span className="relative flex items-center gap-1">
-                        <span
-                          className={`relative flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border-2 border-white shadow-md ${
-                            isHighlighted
-                              ? 'bg-rose-600'
-                              : isSevere
-                                ? 'bg-amber-600'
-                                : 'bg-amber-500'
-                          }`}
-                        >
-                          <span
-                            className={`absolute inline-flex h-full w-full rounded-full opacity-30 ${
-                              isHighlighted ? 'bg-rose-500' : 'bg-amber-500'
-                            }`}
-                          />
-                        </span>
-                        <span
-                          data-testid={legacyTestId}
-                          className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold shadow-sm backdrop-blur-xs ${
-                            isHighlighted
-                              ? 'border-rose-500 bg-rose-600 text-white'
-                              : isSevere
-                                ? 'border-amber-700/80 bg-amber-900/90 text-amber-50'
-                                : 'border-amber-300 bg-white/95 text-amber-950'
-                          }`}
-                        >
-                          {partMeta.shortLabelKo} · {value}%
-                        </span>
-                      </span>
+                      <DirtMarkerBadge
+                        label={partMeta.shortLabelKo}
+                        value={value}
+                        isHighlighted={isHighlighted}
+                        labelTestId={LEGACY_PART_MARKER_TEST_IDS[partMeta.id]}
+                      />
                     </button>
                   );
                 })}

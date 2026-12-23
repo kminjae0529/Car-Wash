@@ -68,6 +68,8 @@ test.describe('Tier 5 — 4-Tab Menu, My Car Hero Tap-to-Edit, 360° VR, Dirtine
       '72',
     );
     await expect(page.getByTestId('car-dirt-badge')).toContainText('오염도 72%');
+    await expect(page.getByTestId('dirt-zone-marker-mudLevel')).toBeVisible();
+    await expect(page.getByTestId('dirt-zone-marker-bugLevel')).toBeVisible();
 
     // Widget tools live in the Settings tab
     await page.getByTestId('nav-tab-settings').click();

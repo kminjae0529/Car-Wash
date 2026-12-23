@@ -62,10 +62,16 @@ import {
 } from '@/data/vehicle-colors';
 import { getVehicleTurntableData } from '@/data/vehicle-photos';
 import { resolveEffectiveVr360 } from '@/lib/car-frame-renderer';
+import {
+  getClientAppSettingsSnapshot,
+  getServerAppSettingsSnapshot,
+  subscribeAppSettings,
+} from '@/lib/app-settings-storage';
 import { addWashLogEntry } from '@/lib/wash-log-storage';
 import {
   CAR_PART_META,
   CAR_PART_META_MAP,
+  DIRT_MARKER_MIN_SCORE,
   analyzeCarPhotoFile,
   createCleanDirtResult,
   createManualDirtResult,
@@ -148,9 +154,14 @@ export function MyCarGarageWidget({
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [internalEditorOpen, setInternalEditorOpen] = useState(false);
-  const [highlightedDirtKey, setHighlightedDirtKey] =
-    useState<DirtMetricKey | null>(null);
-  const [showDirtMarkers, setShowDirtMarkers] = useState(true);
+  const appSettings = useSyncExternalStore(
+    subscribeAppSettings,
+    getClientAppSettingsSnapshot,
+    getServerAppSettingsSnapshot,
+  );
+  // The Settings tab decides the default; the viewer button overrides it for now
+  const [markerOverride, setMarkerOverride] = useState<boolean | null>(null);
+  const showDirtMarkers = markerOverride ?? appSettings.showDirtMarkersByDefault;
   const [dirtInputMode, setDirtInputMode] = useState<'photo' | 'manual'>(
     'manual',
   );
@@ -363,8 +374,6 @@ export function MyCarGarageWidget({
     options?: { rotateToPreferred?: boolean },
   ) => {
     const meta = CAR_PART_META_MAP[partId];
-    setShowDirtMarkers(true);
-    setHighlightedDirtKey(meta.legacyMetricKey);
     updateClientGarageViewState(vehicle.id, (prev) => ({
       ...prev,
       selectedPart: partId,
@@ -436,7 +445,17 @@ export function MyCarGarageWidget({
     setBayViewCmd((prev) => ({ deg: targetDeg, seq: prev.seq + 1 }));
   };
 
-  const handleEnterWashBay = () => {
+  const handleToggleDirtMarkers = () => {
+    const next = !showDirtMarkers;
+    setMarkerOverride(next);
+    setStatusNotice(
+      next && maxPartScore < DIRT_MARKER_MIN_SCORE
+        ? '지금은 표시할 오염 부위가 없습니다. 오염도를 올리면 차량 위에 표시됩니다.'
+        : null,
+    );
+  };
+
+  const handleEnterWashBay = (focusPart: CarPartId | null = null) => {
     washBaySnapshotRef.current = {
       garage: {
         ...garageState,
@@ -453,7 +472,7 @@ export function MyCarGarageWidget({
       studioTiltDeg,
       autoSpin,
     };
-    setCameraFocusPart(null);
+    setCameraFocusPart(focusPart);
     setStatusNotice(null);
     setIsCompleteConfirmOpen(false);
     // Walk in at the angle the car is already shown from on the home studio
@@ -704,6 +723,7 @@ export function MyCarGarageWidget({
               dirtSeed={dirtSeed}
               overridePhotoSrc={overridePhotoSrc}
               cameraFocusPart={cameraFocusPart}
+              showDirtMarkers={showDirtMarkers}
               targetViewpointDeg={bayViewCmd.deg}
               targetViewpointSeq={bayViewCmd.seq}
               onSelectPart={(partId) => {
@@ -810,19 +830,12 @@ export function MyCarGarageWidget({
                   dirt={dirt}
                   dirtSeed={dirtSeed}
                   overridePhotoSrc={overridePhotoSrc}
-                  highlightedDirtKey={highlightedDirtKey}
-                  selectedPart={selectedPart}
                   onSelectPart={(partId) => {
-                    handleSelectPart(partId, { rotateToPreferred: true });
-                    setCameraFocusPart(partId);
-                    handleEnterWashBay();
+                    handleSelectPart(partId, { rotateToPreferred: false });
+                    handleEnterWashBay(partId);
                   }}
-                  showDirtMarkers={false}
-                  onSelectDirtZone={(key) => {
-                    setHighlightedDirtKey(key);
-                    handleEnterWashBay();
-                  }}
-                  onCarTap={handleEnterWashBay}
+                  showDirtMarkers={showDirtMarkers}
+                  onCarTap={() => handleEnterWashBay()}
                   onQuickUploadPhoto={() => quickPhotoInputRef.current?.click()}
                   isEditorOpen={false}
                   cameraFocusPart={null}
@@ -983,7 +996,7 @@ export function MyCarGarageWidget({
           </button>
           <button
             type="button"
-            onClick={() => setShowDirtMarkers((prev) => !prev)}
+            onClick={handleToggleDirtMarkers}
             aria-pressed={showDirtMarkers}
             data-testid="toggle-dirt-markers-btn"
             className="view-action"
@@ -1350,14 +1363,6 @@ export function MyCarGarageWidget({
                     return (
                       <div
                         key={part.id}
-                        onMouseEnter={() =>
-                          setHighlightedDirtKey(part.legacyMetricKey)
-                        }
-                        onMouseLeave={() =>
-                          setHighlightedDirtKey((prev) =>
-                            prev === part.legacyMetricKey ? null : prev,
-                          )
-                        }
                         className={`rounded-lg border px-2.5 py-2 transition ${
                           isFocused
                             ? 'border-rose-400 bg-rose-50/70'

@@ -37,6 +37,9 @@ export interface CarPartMeta {
     | 'wheelDustLevel';
 }
 
+/** Parts cleaner than this get no marker on the car */
+export const DIRT_MARKER_MIN_SCORE = 15;
+
 export const CAR_PART_META: readonly CarPartMeta[] = [
   {
     id: 'hood',

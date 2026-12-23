@@ -30,8 +30,17 @@ import {
   getPhotoMeshCamera,
   getPhotoMeshUrl,
 } from '@/data/vehicle-photo-meshes';
+import {
+  isPartMarkerVisible,
+  projectPartMarkerToPhoto,
+} from '@/lib/car-part-markers';
 import { loadCarMesh } from '@/lib/car-surface';
-import { getPartDirtLevels } from '@/lib/dirt-analyzer';
+import {
+  CAR_PART_META,
+  DIRT_MARKER_MIN_SCORE,
+  getPartDirtLevels,
+} from '@/lib/dirt-analyzer';
+import { DirtMarkerBadge } from '@/components/features/DirtMarkerBadge';
 import { loadPhotoCarRig, type PhotoCarRig } from '@/lib/photo-car-rig';
 import type { CarColorPreset } from '@/lib/car-garage-storage';
 import { primeCanonicalBaseProfile } from '@/lib/car-paint-recolor';
@@ -57,6 +66,7 @@ export interface WashBay3DCanvasProps {
   /** Model-year photo chosen on the home studio; replaces the turntable frames */
   overridePhotoSrc?: string;
   cameraFocusPart: CarPartId | null;
+  showDirtMarkers: boolean;
   /** Viewpoint command in turntable degrees (0=front, 90=right, 180=rear, 270=left) */
   targetViewpointDeg: number;
   targetViewpointSeq: number;
@@ -361,6 +371,7 @@ export function WashBay3DCanvas({
   dirtSeed,
   overridePhotoSrc,
   cameraFocusPart,
+  showDirtMarkers,
   targetViewpointDeg,
   targetViewpointSeq,
   onSelectPart,
@@ -398,6 +409,7 @@ export function WashBay3DCanvas({
   });
 
   const paintStateRef = useRef({ color, materialId, dirt, dirtSeed });
+  const markerRefs = useRef(new Map<CarPartId, HTMLButtonElement>());
   const refreshCarRef = useRef<() => void>(() => {});
   const maxPitchRef = useRef(FLAT_PHOTO_MAX_PITCH);
   const isPartVisibleRef = useRef<(partId: CarPartId) => boolean>(() => true);
@@ -877,6 +889,37 @@ export function WashBay3DCanvas({
       );
     };
 
+    /** Keeps the HTML dirt markers glued to the car while the camera moves */
+    const markerPoint = new THREE.Vector3();
+    const layoutMarkers = (cameraYaw: number) => {
+      const frame = frames[shownFrameIndex];
+      const rendered = renderedFrames.get(shownFrameIndex);
+      for (const [partId, element] of markerRefs.current) {
+        if (!frame || !rendered) {
+          element.style.visibility = 'hidden';
+          continue;
+        }
+        if (rig) {
+          rig.getPartAnchor(partId, cameraYaw, markerPoint, true);
+        } else {
+          const point = projectPartMarkerToPhoto(
+            partId,
+            frame.poseDegree,
+            rendered.bounds,
+            null,
+          );
+          carMesh.localToWorld(markerPoint.set(point.x - 0.5, 0.5 - point.y, 0));
+        }
+        markerPoint.project(camera);
+        element.style.left = `${((markerPoint.x + 1) * 50).toFixed(2)}%`;
+        element.style.top = `${((1 - markerPoint.y) * 50).toFixed(2)}%`;
+        element.style.visibility =
+          isPartMarkerVisible(partId, frame.poseDegree) && markerPoint.z < 1
+            ? 'visible'
+            : 'hidden';
+      }
+    };
+
     /** Part under the pointer, ignoring the transparent area around the car */
     const pickPart = (): CarPartId | null => {
       const frame = frames[shownFrameIndex];
@@ -1100,6 +1143,7 @@ export function WashBay3DCanvas({
       }
 
       renderer.render(scene, camera);
+      layoutMarkers(currentYaw);
     };
     animate();
 
@@ -1132,6 +1176,8 @@ export function WashBay3DCanvas({
     };
   }, [vehicleId, segment, overridePhotoSrc]);
 
+  const partDirt = getPartDirtLevels(dirt);
+
   return (
     <div
       className="relative h-[clamp(420px,58vh,600px)] w-full overflow-hidden"
@@ -1153,6 +1199,39 @@ export function WashBay3DCanvas({
           {loadState === 'loading'
             ? '내 차를 세차장 베이에 입고하는 중...'
             : '차량 이미지를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'}
+        </div>
+      ) : null}
+
+      {showDirtMarkers && loadState === 'ready' ? (
+        <div
+          role="group"
+          aria-label="차량 오염 부위 표시"
+          data-testid="bay-dirt-markers-layer"
+          className="pointer-events-none absolute inset-0 z-10"
+        >
+          {CAR_PART_META.filter(
+            ({ id }) => partDirt[id] >= DIRT_MARKER_MIN_SCORE,
+          ).map(({ id, labelKo, shortLabelKo }) => (
+            <button
+              key={id}
+              ref={(element) => {
+                if (element) markerRefs.current.set(id, element);
+                else markerRefs.current.delete(id);
+              }}
+              type="button"
+              data-testid={`bay-dirt-marker-${id}`}
+              aria-label={`${labelKo} 오염도 ${partDirt[id]}% 선택`}
+              onClick={() => onSelectPart(id)}
+              style={{ visibility: 'hidden' }}
+              className="pointer-events-auto absolute -translate-x-[7px] -translate-y-1/2"
+            >
+              <DirtMarkerBadge
+                label={shortLabelKo}
+                value={partDirt[id]}
+                isHighlighted={cameraFocusPart === id}
+              />
+            </button>
+          ))}
         </div>
       ) : null}
 

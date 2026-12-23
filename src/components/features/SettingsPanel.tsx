@@ -379,7 +379,7 @@ export function SettingsPanel({
                     오염 위치 마커 기본 표시
                   </p>
                   <p className="mt-0.5 text-[11px] text-slate-500">
-                    3D 세차장 베이 진입 시 부위별 오염 포인트를 기본으로 표시합니다.
+                    메인 화면과 3D 세차장 베이에서 부위별 오염도를 차량 위에 기본으로 표시합니다.
                   </p>
                 </div>
                 <button

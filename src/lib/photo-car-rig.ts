@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PART_ANCHORS, PART_MARKER_ANCHORS } from '@/lib/car-part-markers';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   createPhotoProjection,
@@ -84,17 +85,6 @@ void main() {
   gl_FragColor = color;
 }`;
 
-/** Part anchors: x = car side, y = height from the floor, z = toward the nose (all 0..1) */
-const PART_ANCHORS: Readonly<Record<CarPartId, readonly [number, number, number]>> = {
-  hood: [0, 0.58, 0.62],
-  bumper: [0, 0.32, 0.96],
-  wheel: [0.86, 0.22, 0.61],
-  tire: [0.86, 0.16, 0.61],
-  door: [0.86, 0.45, 0],
-  glass: [0, 0.74, 0.3],
-  roof: [0, 0.95, -0.14],
-};
-
 export interface PhotoCarRig {
   group: THREE.Group;
   size: { width: number; height: number; length: number };
@@ -102,7 +92,12 @@ export interface PhotoCarRig {
   setPaint: (hex: string, dust: number, isMatte: boolean) => void;
   /** Chooses the photos for this viewpoint; returns the dominant photo index */
   update: (cameraYaw: number, cameraPosition: THREE.Vector3) => number;
-  getPartAnchor: (partId: CarPartId, cameraYaw: number, out: THREE.Vector3) => THREE.Vector3;
+  getPartAnchor: (
+    partId: CarPartId,
+    cameraYaw: number,
+    out: THREE.Vector3,
+    forMarker?: boolean,
+  ) => THREE.Vector3;
   /** Photo position under the ray, or null when it misses the car */
   pick: (raycaster: THREE.Raycaster, photoIndex: number) => { x: number; y: number } | null;
   dispose: () => void;
@@ -237,12 +232,18 @@ export async function loadPhotoCarRig(params: {
       carMesh.worldToLocal(uniforms.cameraLocal.value);
       return primary;
     },
-    getPartAnchor: (partId, cameraYaw, out) => {
-      const [side, height, nose] = PART_ANCHORS[partId];
+    getPartAnchor: (partId, cameraYaw, out, forMarker = false) => {
+      const [side, height, nose] = (
+        forMarker ? PART_MARKER_ANCHORS : PART_ANCHORS
+      )[partId];
       return out.set(
         side * (Math.sin(cameraYaw) >= 0 ? 1 : -1) * (size.width / 2),
         height * size.height,
-        nose * (size.length / 2),
+        forMarker && partId === 'wheel'
+          ? (params.camera.wheels.frontZ - center.z) * scale
+          : forMarker && partId === 'tire'
+            ? (params.camera.wheels.rearZ - center.z) * scale
+            : nose * (size.length / 2),
       );
     },
     pick: (raycaster, photoIndex) => {

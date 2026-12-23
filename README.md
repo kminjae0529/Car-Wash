@@ -8,8 +8,8 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Zod](https://img.shields.io/badge/Zod_Validation-3E67B1?style=flat-square&logo=zod&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-150%2F150_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
-![Playwright](https://img.shields.io/badge/Playwright_E2E-93%2F93_PASS-2EAD33?style=flat-square&logo=playwright&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-153%2F153_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright_E2E-94%2F94_PASS-2EAD33?style=flat-square&logo=playwright&logoColor=white)
 
 ---
 
@@ -20,7 +20,7 @@
 | **프로젝트명** | 카워시 가이드 (Car Wash Guide) |
 | **플랫폼** | Next.js 16 풀스택 웹 · macOS 상단바 동반 앱 · 모바일 PWA |
 | **등록 데이터** | 12개 제조사 · 246개 차종 (100% 실사 PNG) · 세차용품 34종 · 8대 재질 |
-| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 150/150 · `E2E` 93/93 |
+| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 153/153 · `E2E` 94/94 |
 
 ### 화면별 사용 방법
 
@@ -131,6 +131,7 @@
 
 ### 4) 7부위 오염도 시각화 & 60fps 자동 세차 애니메이션
 - 보닛·휠·타이어·도어·유리·전면 범퍼·루프/트렁크 7부위 개별 오염도를 조절하고, 고압수 → 거품 → 헹굼 → 광택 60fps 자동 세차 시뮬레이션을 실행할 수 있습니다.
+- **오염 위치 마커**: 오염도 15% 이상인 부위를 메인 화면과 베이의 차량 위에 `부위 · %`로 표시합니다. `오염 위치 표시` 버튼으로 켜고 끄며, 마커를 누르면 베이에서 해당 부위를 확대합니다. 기본값은 `설정` 탭에서 바꿀 수 있습니다.
 - 오염은 실제로 묻는 방식을 따라 그립니다. 윗면에 가라앉은 먼지막, 휠 뒤로 튄 흙탕물, 하부에 굳은 진흙, 흘러내린 물 자국, 유리의 물때와 와이퍼 자국, 휠의 브레이크 분진을 차체 형상 위에 배치하므로(`src/lib/dirt-painter.ts`, `src/lib/car-surface.ts`) 차를 돌려도 같은 얼룩이 같은 자리에 남습니다.
 
 ![싼타페 MX5 오염도 25·50·75·100 비교](docs/media/04-dirt-and-wash-animation.png)
@@ -174,8 +175,6 @@
 - **🔧 3D 세차장 베이 차량의 3D 메시 품질 확장**
   - 360° 사진이 있는 46종 중 44종은 사진에서 복원한 3D 메시로 표시합니다. 원본이 눈높이 사진이라 지붕 정보가 없어, 위에서 내려다보는 시점은 약 15°로 제한됩니다. 아우디 A4·A7은 복원 오차가 커서 사진 방식을 유지합니다.
   - 차종별 `.glb` 에셋([TOP 22 차종 3D 모델 카탈로그](docs/VEHICLE_3D_MODELS_CATALOG.md), `node scripts/inspect-glb-models.mjs`)을 확보하면 지붕·실내까지 있는 모델로 교체할 수 있습니다. `public/models/`의 차급별 `.glb`는 현재 화면에서 사용하지 않습니다.
-- **👁️ `오염 위치 표시` 버튼 동작 연결**
-  - 메인 화면의 `오염 위치 표시` 버튼과 설정의 마커 옵션은 켜고 꺼도 차량에 마커가 나타나지 않습니다. 다시 연결하거나 버튼을 정리해야 합니다.
 - **🔄 위젯 이미지 동기화 범위**
   - 차량 스냅샷은 `설정` 탭이 열려 있는 동안에만 위젯으로 전송됩니다. 다른 탭에서도 전송되도록 분리가 필요합니다.
 - **🎨 일부 차종의 도색 얼룩**
@@ -194,7 +193,7 @@
 - **Design System**: Pretendard 가변 폰트(로컬 번들) · 흰색과 짙은 회색 중심의 화면 · 주황색 선택 표시 (`src/app/globals.css`, `src/app/garage.css`)
 - **Graphics & Widget**: Three.js (WebGL 3D) · HTML5 Canvas 2D · macOS Swift (`NSStatusBar` + `NSTrackingArea`) · PWA Service Worker (`public/sw.js`)
 - **Open APIs**: Open-Meteo (기상·대기질) · NHTSA vPIC · OpenStreetMap Overpass & Nominatim · OSRM (도로 경로) · (선택) Kakao Local
-- **Verification**: Vitest (**150/150 PASS**) · Playwright E2E (**93/93 PASS**)
+- **Verification**: Vitest (**153/153 PASS**) · Playwright E2E (**94/94 PASS**)
 
 ```bash
 # 의존성 설치 및 로컬 실행
@@ -204,9 +203,9 @@ npm run dev         # http://localhost:3000
 # 5-Gate 하네스 전체 검증
 npm run typecheck   # tsc --noEmit (0 errors)
 npm run lint        # eslint src tests --max-warnings=0 (0 warnings)
-npm run test:run    # vitest run (150/150 PASS)
+npm run test:run    # vitest run (153/153 PASS)
 npm run build       # next build
-npm run test:e2e    # playwright test (93/93 PASS)
+npm run test:e2e    # playwright test (94/94 PASS)
 ```
 
 ### 🚀 Railway 배포 (Node.js 26.15.0 보안 패치 LTS)
