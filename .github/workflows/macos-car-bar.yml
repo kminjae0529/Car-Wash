@@ -28,6 +28,9 @@ jobs:
             sleep 1
           done
           test "$(send http://localhost:3000 '{"modelNameKo":"테스트"}')" = 204
+          picture=$(base64 -i macos/CarBar/sample.png | tr -d '\n')
+          test "$(send http://localhost:3000 "{\"modelNameKo\":\"테스트\",\"snapshotDataUrl\":\"data:image/png;base64,$picture\"}")" = 204
+          defaults read app.carwashguide.carbar lastPicture > /dev/null
           test "$(send http://localhost:3000 'broken')" = 400
           test "$(send https://example.com '{"modelNameKo":"테스트"}')" = 403
           defaults read app.carwashguide.carbar lastTitle

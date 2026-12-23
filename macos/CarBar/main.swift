@@ -65,15 +65,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         button.title = " " + String(title.prefix(12))
         button.toolTip = [title, status].compactMap { $0 }.joined(separator: " · ")
         UserDefaults.standard.set(title, forKey: Saved.title)
-        if let picture, let image = NSImage(data: picture), image.size.height > 0 {
-            let height = min(22, NSStatusBar.system.thickness)
-            image.size = NSSize(width: height * image.size.width / image.size.height, height: height)
+        if let picture, let car = Self.trimmed(picture) {
+            let height: CGFloat = 18
+            let width = height * CGFloat(car.width) / CGFloat(car.height)
+            let image = NSImage(cgImage: car, size: NSSize(width: width, height: height))
             image.isTemplate = false
             button.image = image
             UserDefaults.standard.set(picture, forKey: Saved.picture)
         } else if button.image == nil {
             button.image = NSImage(systemSymbolName: "car.fill", accessibilityDescription: "내 차")
         }
+    }
+
+    /// 차 둘레의 투명한 여백을 잘라 상단바에서 차가 크게 보이게 한다
+    private static func trimmed(_ png: Data) -> CGImage? {
+        guard let image = NSBitmapImageRep(data: png)?.cgImage else { return nil }
+        let width = image.width, height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let isDrawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(
+                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard isDrawn else { return image }
+        var left = width, right = -1, top = height, bottom = -1
+        for y in 0..<height {
+            for x in 0..<width where pixels[(y * width + x) * 4 + 3] > 24 {
+                left = min(left, x)
+                right = max(right, x)
+                top = min(top, y)
+                bottom = max(bottom, y)
+            }
+        }
+        guard right >= left, bottom >= top else { return image }
+        return image.cropping(to: CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1))
     }
 
     @objc private func handleClick() {
