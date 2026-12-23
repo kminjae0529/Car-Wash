@@ -8,8 +8,8 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Zod](https://img.shields.io/badge/Zod_Validation-3E67B1?style=flat-square&logo=zod&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-194%2F194_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
-![Playwright](https://img.shields.io/badge/Playwright_E2E-102%2F102_PASS-2EAD33?style=flat-square&logo=playwright&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-200%2F200_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright_E2E-103%2F103_PASS-2EAD33?style=flat-square&logo=playwright&logoColor=white)
 
 ---
 
@@ -20,7 +20,7 @@
 | **프로젝트명** | 카워시 가이드 (Car Wash Guide) |
 | **플랫폼** | Next.js 16 풀스택 웹 · macOS 상단바 동반 앱 · 모바일 PWA |
 | **등록 데이터** | 12개 제조사 · 246개 차종 (100% 실사 PNG) · 세차용품 34종 · 8대 재질 |
-| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 194/194 · `E2E` 102/102 |
+| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 200/200 · `E2E` 103/103 |
 
 ### 화면별 사용 방법
 
@@ -177,21 +177,30 @@
 <a id="tuning-studio"></a>
 
 ### 7) 나만의 자동차 만들기 & 튜닝 위젯
-- 3D 차량을 골라 부위별로 튜닝합니다. 부품을 바꾸면 카메라가 해당 부위로 이동하고 장착 과정을 애니메이션으로 보여 줍니다.
+- 차량 선택 목록에 있는 246종 전부와 직접 등록한 차, 또는 3D 차체 4종 중에서 골라 부위별로 튜닝합니다. 부품을 바꾸면 카메라가 해당 부위로 이동하고 장착 과정을 애니메이션으로 보여 줍니다.
 - **여는 곳**: 메인 화면과 `설정` 탭의 `나만의 자동차 만들기`. 창 위쪽의 `위젯으로 띄우기`를 누르면 떠 있는 위젯 창(`/widget?mode=tuning`)에서도 같은 튜닝을 할 수 있습니다.
 
-| 부위 | 고를 수 있는 것 | 애니메이션 |
-| :--- | :--- | :--- |
-| **차체** | 준중형 SUV · 대형 SUV · 왜건 · 콘셉트 스포츠카 | 새 차가 입고됩니다. |
-| **도색 · 랩핑** | 색상 · 유광/메탈릭/무광 · 데칼 · 지붕 색 | 분무와 함께 앞에서 뒤로 칠해집니다. |
-| **휠 · 브레이크** | 휠 6종 · 휠 색상 · 캘리퍼 색상 | 차를 들어 올려 바퀴를 빼고 새 휠을 끼웁니다. |
-| **차고** | 로우다운 · 순정 · 리프트업 | 차체가 오르내립니다. |
-| **스포일러** | 없음 · 립 스포일러 · GT 윙 | 위에서 내려와 장착됩니다. |
-| **틴팅 · 조명** | 틴팅 농도 · 언더글로 · 라이트 | 유리가 어두워지고 조명이 깜빡이며 켜집니다. |
+| 부위 | 고를 수 있는 것 | 실차 사진 | 3D 차체 | 애니메이션 |
+| :--- | :--- | :---: | :---: | :--- |
+| **차체** | 실차 246종 · 직접 등록한 차 · 3D 차체 4종 | ✅ | ✅ | 새 차가 입고됩니다. |
+| **도색** | 차종별 순정 색상 · 튜닝 색상 12종 · 유광/무광(3D는 메탈릭 추가) | ✅ | ✅ | 분무와 함께 한쪽 끝부터 칠해집니다. |
+| **랩핑** | 데칼 · 지붕 색 | ❌ | ✅ | 분무와 함께 칠해집니다. |
+| **휠 · 브레이크** | 휠 6종 · 휠 색상 · 캘리퍼 색상 | ✅ | ✅ | 기존 휠이 빠지고 새 휠이 돌면서 끼워집니다. |
+| **차고** | 로우다운 · 순정 · 리프트업 | ❌ | ✅ | 차체가 오르내립니다. |
+| **스포일러** | 없음 · 립 스포일러 · GT 윙 | ❌ | ✅ | 위에서 내려와 장착됩니다. |
+| **언더글로** | 끄기 · 색상 5종 | ✅ | ✅ | 조명이 깜빡이며 켜집니다. |
+| **틴팅 · 라이트** | 틴팅 농도 · 전조등과 후미등 | ❌ | ✅ | 유리가 어두워지고 라이트가 켜집니다. |
 
 - `랜덤`으로 부품을 한 번에 섞고, `처음으로`로 되돌리며, 차 이름도 지을 수 있습니다. 결과는 브라우저에만 저장되고 열려 있는 창끼리 바로 맞춰집니다.
-- **알아 둘 점**: 부품을 바꾸려면 부위가 나뉜 3D 모델이 필요해, 사진으로 보여 주는 내 차 대신 3D 차체 4종 중에서 고릅니다. 상단바와 잠금화면에는 완성한 차의 그림이 표시되며, 그 자리에서 튜닝할 수는 없습니다.
+- **실차 사진의 휠과 색**: 사진마다 바퀴의 위치와 기울기를 재 두고(230종, 사진 881장) 그 자리에 3D 휠을 끼웁니다. 도색은 도장 색과 반사광을 나눠 색만 바꾸므로 사진 속 하이라이트가 그대로 남습니다.
+- **알아 둘 점**
+  - 사진에는 스포일러, 유리, 서스펜션이 따로 나뉘어 있지 않아 위 표의 ❌ 항목은 3D 차체에서만 됩니다.
+  - 사진에 휠이 거의 보이지 않는 16종(테슬라 모델 Y, BMW M8 등)은 휠과 캘리퍼를 바꿀 수 없고, 직접 찍은 영상의 차는 언더글로만 바꿀 수 있습니다.
+  - 검은색 등 어두운 차를 찍은 사진은 흰색처럼 밝은 색으로 칠하면 얼룩져 보일 수 있습니다.
+  - 상단바와 잠금화면에는 완성한 차의 그림이 표시되며, 그 자리에서 튜닝할 수는 없습니다.
 - 3D 모델 4종은 모두 출처를 밝히고 쓸 수 있는 CC BY 4.0 모델입니다. 제작자와 라이선스는 [모델 카탈로그](docs/VEHICLE_3D_MODELS_CATALOG.md)와 `차체` 탭에 표시합니다.
+
+![실차 사진에 휠과 색을 바꾼 모습](docs/media/14-tuning-real-cars.png)
 
 ![나만의 자동차 튜닝](docs/media/12-tuning-studio.png)
 
@@ -244,7 +253,7 @@
 - **Design System**: Pretendard 가변 폰트(로컬 번들) · 흰색과 짙은 회색 중심의 화면 · 주황색 선택 표시 (`src/app/globals.css`, `src/app/garage.css`)
 - **Graphics & Widget**: Three.js (WebGL 3D) · HTML5 Canvas 2D · ONNX Runtime Web (배경 제거) · macOS Swift (`NSStatusBar` + `NSTrackingArea`) · PWA Service Worker (`public/sw.js`)
 - **Open APIs**: Open-Meteo (기상·대기질) · NHTSA vPIC · OpenStreetMap Overpass & Nominatim · OSRM (도로 경로) · (선택) Kakao Local
-- **Verification**: Vitest (**194/194 PASS**) · Playwright E2E (**102/102 PASS**)
+- **Verification**: Vitest (**200/200 PASS**) · Playwright E2E (**103/103 PASS**)
 
 ```bash
 # 의존성 설치 및 로컬 실행
@@ -254,9 +263,9 @@ npm run dev         # http://localhost:3000
 # 5-Gate 하네스 전체 검증
 npm run typecheck   # tsc --noEmit (0 errors)
 npm run lint        # eslint src tests --max-warnings=0 (0 warnings)
-npm run test:run    # vitest run (194/194 PASS)
+npm run test:run    # vitest run (200/200 PASS)
 npm run build       # next build
-npm run test:e2e    # playwright test (102/102 PASS)
+npm run test:e2e    # playwright test (103/103 PASS)
 ```
 
 ### 🚀 Railway 배포 (Node.js 26.15.0 보안 패치 LTS)

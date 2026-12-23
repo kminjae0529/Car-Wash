@@ -5,9 +5,9 @@ type Finish = TunedCar['finish'];
 
 /** metalness, roughness, clear coat */
 const FINISHES: Readonly<Record<Finish, readonly [number, number, number]>> = {
-  gloss: [0.05, 0.32, 1],
-  metallic: [0.62, 0.34, 1],
-  matte: [0.12, 0.66, 0],
+  gloss: [0, 0.5, 1],
+  metallic: [0.78, 0.36, 1],
+  matte: [0.25, 0.62, 0],
 };
 const DECALS: Readonly<Record<TunedCar['decal'], number>> = {
   none: 0,
@@ -58,6 +58,15 @@ uniform float uSillY;
 uniform vec3 uPaintA, uFinishA, uRoofA, uDecalA;
 uniform vec3 uPaintB, uFinishB, uRoofB, uDecalB;
 uniform float uPatternA, uPatternB;
+// One direction per aluminum flake, so each catches the light on its own
+vec3 flakeTilt(vec3 p) {
+  vec3 cell = floor(p * 420.0);
+  vec3 h = fract(sin(vec3(
+    dot(cell, vec3(127.1, 311.7, 74.7)),
+    dot(cell, vec3(269.5, 183.3, 246.1)),
+    dot(cell, vec3(113.5, 271.9, 124.6)))) * 43758.5453);
+  return h * 2.0 - 1.0;
+}
 vec3 coatColor(vec3 paint, vec3 roof, vec3 decal, float pattern) {
   float up = smoothstep(0.35, 0.6, vCarNormal.y);
   vec3 color = mix(paint, roof, smoothstep(uRoofY - 0.01, uRoofY, vCarPosition.y) * up);
@@ -95,7 +104,7 @@ export function createTuningPaint(): TuningPaint {
     createMaterial: (toCar) => {
       const material = new THREE.MeshPhysicalMaterial({
         clearcoat: 1,
-        clearcoatRoughness: 0.06,
+        clearcoatRoughness: 0.025,
         side: THREE.DoubleSide,
       });
       material.onBeforeCompile = (shader) => {
@@ -143,6 +152,14 @@ export function createTuningPaint(): TuningPaint {
           .replace(
             '#include <metalnessmap_fragment>',
             'float metalnessFactor = coatFinish.x;',
+          )
+          .replace(
+            '#include <normal_fragment_maps>',
+            `#include <normal_fragment_maps>
+            // Flakes smaller than a pixel would only shimmer: fade them with distance
+            float flakeSize = length(fwidth(vCarPosition)) * 420.0;
+            normal = normalize(normal + flakeTilt(vCarPosition) * 0.16
+              * smoothstep(0.4, 0.75, coatFinish.x) * (1.0 - smoothstep(0.8, 3.0, flakeSize)));`,
           )
           .replace(
             '#include <lights_physical_fragment>',

@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { CarSilhouette360 } from '@/components/features/CarSilhouette360';
-import { TUNING_CATEGORIES } from '@/data/tuning-options';
+import { getTunedPaintLabel } from '@/lib/tuned-vehicle';
 import { TuningStudioModal } from '@/components/features/TuningStudioModal';
 import { Video360CaptureModal } from '@/components/features/Video360CaptureModal';
 import { getVehicleTurntableData } from '@/data/vehicle-photos';
@@ -123,10 +123,7 @@ export function ScreenWidgetLauncher({
     ? tuned.car.name
     : customName || `${vehicle.brand} ${vehicle.modelNameKo}`;
   const sharedColorName = isTunedShown
-    ? (TUNING_CATEGORIES.flatMap(({ groups }) => groups)
-        .find(({ field }) => field === 'paintHex')
-        ?.options.find(({ value }) => value === tuned.car.paintHex)?.labelKo ??
-      '커스텀 도색')
+    ? getTunedPaintLabel(tuned.car)
     : selectedColor.nameKo;
   const sharedStatus = isTunedShown ? '튜닝 완료' : statusText;
   const sharedImage = isTunedShown ? tuned.snapshot : liveSnapshotUrl;
@@ -587,7 +584,9 @@ Script.complete();`;
       </div>
 
       {isTuningOpen ? (
-        <TuningStudioModal onClose={() => setIsTuningOpen(false)} />
+        <TuningStudioModal
+          currentVehicleId={vehicle.id}
+          onClose={() => setIsTuningOpen(false)} />
       ) : null}
 
       {isModalOpen ? (

@@ -599,7 +599,7 @@ function hexLuminance(hex: string): number {
 /** True when the photo is much darker than the requested paint, so repainting looks blotchy */
 export function isLowFidelityRepaint(
   vehicleId: string,
-  color: CarColorPreset,
+  color: Pick<CarColorPreset, 'hex' | 'isPhotoNative'>,
 ): boolean {
   const paint = VEHICLE_PHOTO_PAINT[vehicleId];
   if (!paint || color.isPhotoNative) return false;

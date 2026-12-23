@@ -3,14 +3,15 @@ import { TunedCarSchema, type TunedCar } from '@/types/wash';
 export type TuningBaseId = TunedCar['baseId'];
 
 export const DEFAULT_TUNED_CAR: TunedCar = Object.freeze({
+  vehicleId: null,
   baseId: 'suv',
   name: '나만의 자동차',
-  paintHex: '#e8590c',
+  paintHex: '#c2410c',
   finish: 'gloss',
   roof: 'body',
   decal: 'none',
   wheelDesign: 'stock',
-  wheelHex: '#c3c8ce',
+  wheelHex: '#c9ccd0',
   caliperHex: '#d1202f',
   tint: 'light',
   rideHeight: 'stock',
@@ -69,16 +70,18 @@ export const TUNING_CATEGORIES: readonly TuningCategory[] = [
         field: 'paintHex',
         labelKo: '색상',
         options: [
-          { value: '#e8590c', labelKo: '선셋 오렌지', hex: '#e8590c' },
-          { value: '#c1121f', labelKo: '레이싱 레드', hex: '#c1121f' },
-          { value: '#f2b705', labelKo: '스피드 옐로', hex: '#f2b705' },
-          { value: '#1b7f4b', labelKo: '브리티시 그린', hex: '#1b7f4b' },
-          { value: '#1a56c4', labelKo: '일렉트릭 블루', hex: '#1a56c4' },
-          { value: '#5b2a86', labelKo: '미드나잇 퍼플', hex: '#5b2a86' },
-          { value: '#f4a6c0', labelKo: '체리블로섬 핑크', hex: '#f4a6c0' },
-          { value: '#f3f4f6', labelKo: '펄 화이트', hex: '#f3f4f6' },
-          { value: '#8b929b', labelKo: '티타늄 그레이', hex: '#8b929b' },
-          { value: '#111317', labelKo: '제트 블랙', hex: '#111317' },
+          { value: '#c2410c', labelKo: '선셋 오렌지', hex: '#c2410c' },
+          { value: '#8f0f1a', labelKo: '캔디 레드', hex: '#8f0f1a' },
+          { value: '#e3a008', labelKo: '스피드 옐로', hex: '#e3a008' },
+          { value: '#12402c', labelKo: '브리티시 그린', hex: '#12402c' },
+          { value: '#123a7a', labelKo: '딥 블루', hex: '#123a7a' },
+          { value: '#5f7f95', labelKo: '아이스 블루', hex: '#5f7f95' },
+          { value: '#35234f', labelKo: '미드나잇 퍼플', hex: '#35234f' },
+          { value: '#d6a2b2', labelKo: '체리블로섬 핑크', hex: '#d6a2b2' },
+          { value: '#eceeec', labelKo: '펄 화이트', hex: '#eceeec' },
+          { value: '#a9adb1', labelKo: '실버', hex: '#a9adb1' },
+          { value: '#5b6066', labelKo: '티타늄 그레이', hex: '#5b6066' },
+          { value: '#0c0d0f', labelKo: '제트 블랙', hex: '#0c0d0f' },
         ],
       },
       {
@@ -138,12 +141,12 @@ export const TUNING_CATEGORIES: readonly TuningCategory[] = [
         field: 'wheelHex',
         labelKo: '휠 색',
         options: [
-          { value: '#c3c8ce', labelKo: '실버', hex: '#c3c8ce' },
-          { value: '#4a4f57', labelKo: '건메탈', hex: '#4a4f57' },
-          { value: '#17191d', labelKo: '블랙', hex: '#17191d' },
-          { value: '#8a5a2b', labelKo: '브론즈', hex: '#8a5a2b' },
-          { value: '#d4a937', labelKo: '골드', hex: '#d4a937' },
-          { value: '#f1f3f5', labelKo: '화이트', hex: '#f1f3f5' },
+          { value: '#c9ccd0', labelKo: '실버', hex: '#c9ccd0' },
+          { value: '#53575d', labelKo: '건메탈', hex: '#53575d' },
+          { value: '#141518', labelKo: '블랙', hex: '#141518' },
+          { value: '#8c6239', labelKo: '브론즈', hex: '#8c6239' },
+          { value: '#c79a3e', labelKo: '골드', hex: '#c79a3e' },
+          { value: '#eceef0', labelKo: '화이트', hex: '#eceef0' },
         ],
       },
     ],
@@ -260,8 +263,9 @@ export function applyTuningOption(
 export function randomizeTuning(
   car: TunedCar,
   random: () => number = Math.random,
+  categories: readonly TuningCategory[] = TUNING_CATEGORIES,
 ): TunedCar {
-  return TUNING_CATEGORIES.flatMap(({ groups }) => groups)
+  return categories.flatMap(({ groups }) => groups)
     .filter(({ field }) => field !== 'baseId')
     .reduce((next, { field, options }) => {
       const pick =

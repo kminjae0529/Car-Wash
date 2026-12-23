@@ -52,7 +52,7 @@ test.describe('my own tuned car', () => {
     await page.getByTestId('home-tuning-btn').click();
     await waitForStudio(page);
     await page.getByTestId('tuning-tab-paint').click();
-    await page.getByTestId('tuning-paintHex-f2b705').click();
+    await page.getByTestId('tuning-paintHex-e3a008').click();
     await waitForStudio(page);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('tuning-modal')).toHaveCount(0);
@@ -63,6 +63,50 @@ test.describe('my own tuned car', () => {
     await expect(modal).toContainText('아이오닉 5 · ');
     await page.getByTestId('widget-subject-tuned').click();
     await expect(modal).toContainText('튜닝 완료 · 스피드 옐로');
+  });
+});
+
+test.describe('tuning a real vehicle', () => {
+  test('tunes the car of the home screen and any other vehicle of the list', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto('/?vehicle=hyundai-ioniq-5', { waitUntil: 'networkidle' });
+    await page.getByTestId('home-tuning-btn').click();
+    await waitForStudio(page);
+    const stage = page.getByTestId('tuning-stage');
+    await expect(stage).toHaveAttribute('data-vehicle', 'suv');
+    await page.getByTestId('tuning-use-my-car').click();
+    await expect(stage).toHaveAttribute('data-vehicle', 'hyundai-ioniq-5');
+    await waitForStudio(page);
+    const stock = await readSnapshot(page);
+
+    // A photo has no separate spoiler or suspension
+    await expect(page.getByTestId('tuning-tab-spoiler')).toHaveCount(0);
+    await page.getByTestId('tuning-tab-wheel').click();
+    await page.getByTestId('tuning-wheelDesign-mesh').click();
+    await expect(page.getByTestId('tuning-studio')).toHaveAttribute('data-busy', 'true');
+    await waitForStudio(page);
+    await page.getByTestId('tuning-tab-paint').click();
+    await page.getByTestId('tuning-paintHex-123a7a').click();
+    await waitForStudio(page);
+    await expect.poll(() => readSnapshot(page), READY).not.toBe(stock);
+
+    await page.getByTestId('tuning-tab-base').click();
+    await page.getByTestId('tuning-maker-select').selectOption('BMW');
+    await page.getByTestId('tuning-vehicle-select').selectOption('bmw-x1');
+    await expect(stage).toHaveAttribute('data-vehicle', 'bmw-x1');
+    await waitForStudio(page);
+    // A new car starts in the color and on the wheels of its photo
+    await page.getByTestId('tuning-tab-wheel').click();
+    await expect(page.getByTestId('tuning-wheelDesign-stock')).toHaveAttribute('aria-pressed', 'true');
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.getByTestId('home-tuning-btn').click();
+    await waitForStudio(page);
+    await expect(stage).toHaveAttribute('data-vehicle', 'bmw-x1');
+    await page.getByTestId('tuning-use-3d').click();
+    await expect(stage).toHaveAttribute('data-vehicle', 'suv');
+    await waitForStudio(page);
+    await expect(page.getByTestId('tuning-tab-spoiler')).toBeVisible();
   });
 });
 

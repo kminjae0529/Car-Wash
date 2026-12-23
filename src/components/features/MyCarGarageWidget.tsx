@@ -1166,7 +1166,9 @@ export function MyCarGarageWidget({
       ) : null}
 
       {isTuningOpen ? (
-        <TuningStudioModal onClose={() => setIsTuningOpen(false)} />
+        <TuningStudioModal
+          currentVehicleId={vehicle.id}
+          onClose={() => setIsTuningOpen(false)} />
       ) : null}
 
       {/* Main Screen: OEM Pure Color Selection */}

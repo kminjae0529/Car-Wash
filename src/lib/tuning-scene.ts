@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { TuningView } from '@/data/tuning-options';
 import { TUNING_BODIES, type TuningBody } from '@/lib/tuning-bodies';
-import { createTuningPaint } from '@/lib/tuning-paint';
 import {
-  buildWheel,
-  createWheelShapes,
-  type WheelShapes,
-} from '@/lib/tuning-wheels';
+  createGlowTexture,
+  createParticles,
+  createStudioEnvironment,
+} from '@/lib/tuning-effects';
+import { createTuningPaint } from '@/lib/tuning-paint';
+import { createWheelKit, setRimFinish } from '@/lib/tuning-wheels';
 import type { TunedCar } from '@/types/wash';
 
 const RIDE_OFFSET: Readonly<Record<TunedCar['rideHeight'], number>> = {
@@ -82,6 +82,8 @@ export interface TuningScene {
   /** Shows this car. Changed parts are swapped with an animation unless `instant` */
   apply: (car: TunedCar, instant?: boolean) => Promise<void>;
   setView: (view: TuningView) => void;
+  /** False when no wheel of this car can be replaced */
+  hasWheels: () => boolean;
   dispose: () => void;
 }
 
@@ -90,83 +92,6 @@ export interface TuningSceneOptions {
   onBusyChange: (isBusy: boolean) => void;
   /** Transparent picture of the finished car, for the menu bar and lock screen */
   onSnapshot: (dataUrl: string) => void;
-}
-
-function createGlowTexture(stops: readonly (readonly [number, string])[]): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    stops.forEach(([offset, color]) => gradient.addColorStop(offset, color));
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, 128, 128);
-  }
-  return new THREE.CanvasTexture(canvas);
-}
-
-const PARTICLES = 260;
-
-/** Paint mist and sparks. Every burst reuses the oldest points */
-function createParticles() {
-  const positions = new Float32Array(PARTICLES * 3);
-  const colors = new Float32Array(PARTICLES * 4);
-  const velocity = new Float32Array(PARTICLES * 3);
-  const life = new Float32Array(PARTICLES);
-  const fall = new Float32Array(PARTICLES);
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4));
-  const texture = createGlowTexture([
-    [0, 'rgba(255,255,255,1)'],
-    [0.4, 'rgba(255,255,255,0.45)'],
-    [1, 'rgba(255,255,255,0)'],
-  ]);
-  const material = new THREE.PointsMaterial({
-    size: 0.11,
-    map: texture,
-    vertexColors: true,
-    transparent: true,
-    depthWrite: false,
-  });
-  const points = new THREE.Points(geometry, material);
-  points.frustumCulled = false;
-  let cursor = 0;
-  return {
-    points,
-    emit: (at: THREE.Vector3, color: THREE.Color, speed: number, gravity: number) => {
-      const i = cursor;
-      cursor = (cursor + 1) % PARTICLES;
-      positions.set([at.x, at.y, at.z], i * 3);
-      velocity.set(
-        [0, 1, 2].map(() => (Math.random() - 0.5) * speed),
-        i * 3,
-      );
-      colors.set([color.r, color.g, color.b, 1], i * 4);
-      life[i] = 1;
-      fall[i] = gravity;
-    },
-    step: (dt: number) => {
-      for (let i = 0; i < PARTICLES; i += 1) {
-        const left = Math.max(0, (life[i] ?? 0) - dt * 1.9);
-        life[i] = left;
-        colors[i * 4 + 3] = left * 0.7;
-        velocity[i * 3 + 1] = (velocity[i * 3 + 1] ?? 0) - (fall[i] ?? 0) * dt;
-        for (let axis = 0; axis < 3; axis += 1) {
-          positions[i * 3 + axis] =
-            (positions[i * 3 + axis] ?? 0) + (velocity[i * 3 + axis] ?? 0) * dt;
-        }
-      }
-      geometry.attributes.position!.needsUpdate = true;
-      geometry.attributes.color!.needsUpdate = true;
-    },
-    dispose: () => {
-      geometry.dispose();
-      material.dispose();
-      texture.dispose();
-    },
-  };
 }
 
 function buildSpoiler(kind: 'lip' | 'wing', body: TuningBody, material: THREE.Material) {
@@ -228,13 +153,8 @@ export function createTuningScene(
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  const environment = pmrem.fromScene(room, 0.03);
+  const environment = createStudioEnvironment(renderer);
   scene.environment = environment.texture;
-  scene.environmentIntensity = 0.7;
-  room.dispose();
-  pmrem.dispose();
   const key = new THREE.DirectionalLight('#ffffff', 1.6);
   key.position.set(3, 6, 4);
   scene.add(key);
@@ -301,11 +221,9 @@ export function createTuningScene(
   const paint = createTuningPaint();
   const particles = createParticles();
   scene.add(particles.points);
-  const rimMaterial = new THREE.MeshStandardMaterial({ metalness: 0.85, roughness: 0.28, side: THREE.DoubleSide });
-  const tireMaterial = new THREE.MeshStandardMaterial({ color: '#17181a', roughness: 0.86, side: THREE.DoubleSide });
-  const steelMaterial = new THREE.MeshStandardMaterial({ color: '#8d9299', metalness: 0.9, roughness: 0.4 });
+  const wheelKit = createWheelKit();
+  const rimMaterial = wheelKit.materials.rim;
   const spoilerMaterial = new THREE.MeshPhysicalMaterial({ color: '#15171a', roughness: 0.35, clearcoat: 1 });
-  const wheelShapes = new Map<string, WheelShapes>();
   const draco = new DRACOLoader().setDecoderPath('/draco/');
   const loader = new GLTFLoader().setDRACOLoader(draco);
 
@@ -485,16 +403,7 @@ export function createTuningScene(
 
   const createWheel = (design: TunedCar['wheelDesign'], slot: WheelSlot): THREE.Object3D => {
     if (design === 'stock') return slot.stock;
-    let shapes = wheelShapes.get(design);
-    if (!shapes) {
-      shapes = createWheelShapes(design);
-      wheelShapes.set(design, shapes);
-    }
-    const wheel = buildWheel(
-      shapes,
-      { rim: rimMaterial, tire: tireMaterial, steel: steelMaterial },
-      slot.radius,
-    );
+    const wheel = wheelKit.build(design, slot.radius);
     if (slot.side < 0) wheel.rotation.y = Math.PI;
     const holder = new THREE.Group();
     holder.add(wheel);
@@ -614,7 +523,11 @@ export function createTuningScene(
       !before || fields.some((field) => before[field] !== config[field]);
     if (changed('paintHex', 'finish', 'roof', 'decal')) repaint(car, config, instant);
     if (changed('wheelDesign')) swapWheels(car, config.wheelDesign, instant);
-    if (changed('wheelHex')) fadeColor('rims', [rimMaterial, ...car.stockRims], config.wheelHex, instant);
+    if (changed('wheelHex')) {
+      const rims = [rimMaterial, ...car.stockRims];
+      rims.forEach((material) => setRimFinish(material, config.wheelHex));
+      fadeColor('rims', rims, config.wheelHex, instant);
+    }
     if (changed('caliperHex')) fadeColor('calipers', [car.calipers], config.caliperHex, instant);
     if (changed('spoiler')) swapSpoiler(car, config.spoiler, instant);
     if (changed('rideHeight')) {
@@ -779,6 +692,7 @@ export function createTuningScene(
 
   let loadCount = 0;
   return {
+    hasWheels: () => true,
     apply: async (config, instant = false) => {
       if (!loaded || !shown || shown.baseId !== config.baseId) {
         loadCount += 1;
@@ -828,8 +742,8 @@ export function createTuningScene(
       if (loaded) disposeObject(loaded.root);
       disposeObject(floor);
       particles.dispose();
-      wheelShapes.forEach(({ rim, tire, disc }) => [rim, tire, disc].forEach((shape) => shape.dispose()));
-      [rimMaterial, tireMaterial, steelMaterial, spoilerMaterial].forEach((material) => material.dispose());
+      wheelKit.dispose();
+      spoilerMaterial.dispose();
       [spotTexture, shadowTexture, glowTexture, haloTexture].forEach((texture) => texture.dispose());
       environment.dispose();
       draco.dispose();

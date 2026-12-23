@@ -614,8 +614,25 @@ export type PhotoMeshCamera = z.infer<typeof PhotoMeshCameraSchema>;
 
 const HexColorSchema = z.string().regex(/^#[0-9a-f]{6}$/);
 
+/** 차량 사진 한 장에 보이는 휠의 금속 부분(림) 타원. 길이는 모두 사진 폭 기준 0..1 */
+export const PhotoWheelSchema = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  /** 타원의 긴 반지름 */
+  radius: z.number().positive().max(0.2),
+  /** 짧은 반지름 / 긴 반지름. 1이면 정측면 */
+  ratio: z.number().min(0.1).max(1),
+  /** 긴 축이 수직에서 기운 각도 (rad, 화면 시계 방향 +) */
+  tilt: z.number().min(-0.8).max(0.8),
+  /** 휠 바깥면이 향하는 화면 쪽: 1 = 오른쪽, -1 = 왼쪽 */
+  facing: z.union([z.literal(1), z.literal(-1)]),
+});
+export type PhotoWheel = z.infer<typeof PhotoWheelSchema>;
+
 /** "나만의 자동차": 3D 모델 위에 고른 튜닝 부품. 이 브라우저에만 저장한다 */
 export const TunedCarSchema = z.object({
+  /** 실차 사진으로 꾸미는 차종. null이면 baseId의 3D 차체를 쓴다 */
+  vehicleId: z.string().min(1).max(80).nullable().default(null),
   baseId: z.enum(['suv', 'large-suv', 'wagon', 'sports']),
   name: z.string().trim().min(1).max(20),
   paintHex: HexColorSchema,

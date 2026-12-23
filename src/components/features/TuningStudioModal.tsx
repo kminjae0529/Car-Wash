@@ -7,10 +7,12 @@ import { openTuningWidget } from '@/lib/widget-window';
 import { updateTunedCar } from '@/lib/tuned-car-storage';
 
 export interface TuningStudioModalProps {
+  /** Vehicle chosen on the home screen */
+  currentVehicleId: string;
   onClose: () => void;
 }
 
-export function TuningStudioModal({ onClose }: TuningStudioModalProps) {
+export function TuningStudioModal({ currentVehicleId, onClose }: TuningStudioModalProps) {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -54,7 +56,7 @@ export function TuningStudioModal({ onClose }: TuningStudioModalProps) {
             </button>
           </div>
         </div>
-        <TuningStudio className="min-h-0 flex-1" />
+        <TuningStudio currentVehicleId={currentVehicleId} className="min-h-0 flex-1" />
       </div>
     </div>
   );

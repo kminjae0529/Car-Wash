@@ -179,6 +179,16 @@ test.describe('360° car from the user video', () => {
     );
     await page.getByTestId('wash-bay-cancel-btn').click();
 
+    // It can be picked for tuning too, but keeps the paint and wheels of the video
+    await page.getByTestId('home-tuning-btn').click();
+    await page.getByTestId('tuning-use-my-car').click();
+    await expect(page.getByTestId('tuning-photo-note')).toContainText('직접 찍은 영상');
+    await expect(page.getByTestId('tuning-studio')).toHaveAttribute('data-load-state', 'ready');
+    await expect(page.getByTestId('tuning-tab-paint')).toHaveCount(0);
+    await expect(page.getByTestId('tuning-tab-wheel')).toHaveCount(0);
+    await expect(page.getByTestId('tuning-tab-light')).toBeVisible();
+    await page.keyboard.press('Escape');
+
     await page.getByTestId('home-video-turntable-remove').click();
     await page.getByTestId('home-video-turntable-remove-confirm').click();
     await expect(section).toContainText('한 각도 사진만');
