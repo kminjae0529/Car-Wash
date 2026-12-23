@@ -55,7 +55,7 @@ export const TUNING_CATEGORIES: readonly TuningCategory[] = [
           { value: 'suv', labelKo: '준중형 SUV' },
           { value: 'large-suv', labelKo: '대형 SUV' },
           { value: 'wagon', labelKo: '왜건' },
-          { value: 'sports', labelKo: '오픈 스포츠카' },
+          { value: 'sports', labelKo: '콘셉트 스포츠카' },
         ],
       },
     ],
@@ -245,14 +245,6 @@ export const TUNING_CATEGORIES: readonly TuningCategory[] = [
     ],
   },
 ];
-
-/** The open sports car has no roof to wrap */
-export function isTuningGroupAvailable(
-  car: TunedCar,
-  field: TuningGroup['field'],
-): boolean {
-  return !(field === 'roof' && car.baseId === 'sports');
-}
 
 /** Returns the same car when the value does not fit the field */
 export function applyTuningOption(

@@ -4,14 +4,16 @@
 
 ## 1. 기본 내장 오픈소스 3D `.glb` (로그인 불필요 · 즉시 동작)
 
-| 파일 경로 | 적용 차급 | 원본 모델 | 라이선스 |
-| :--- | :--- | :--- | :--- |
-| `public/models/hyundai-suv.glb` | EV · SUV (기본) | Hyundai Tucson (ASAM OpenX) | Open-Source |
-| `public/models/sedan-car.glb` | 세단 · 럭셔리 (기본) | Volvo V60 (ASAM OpenX) | Open-Source |
-| `public/models/rv-car.glb` | RV · 미니밴 (기본) | Audi Q7 Large SUV (ASAM OpenX) | Open-Source |
-| `public/models/showroom-car.glb` | 스포츠 · 폴백 | [Ferrari 458 Italia](https://sketchfab.com/models/57bf6cc56931426e87494f554df1dab6) (vicent091036 제작, Three.js 예제 수록) | 원작자 조건 확인 필요 |
+| 파일 경로 | 차체 | 원본 모델 | 제작자 | 라이선스 |
+| :--- | :--- | :--- | :--- | :--- |
+| `public/models/hyundai-suv.glb` | 준중형 SUV | Hyundai Tucson 2015, [openx-assets](https://github.com/bounverif/openx-assets) (Dogan Ulus) | [razor24](https://sketchfab.com/razor24) | CC BY 4.0 · MPL-2.0 |
+| `public/models/sedan-car.glb` | 왜건 | Volvo V60 Polestar 2013, [openx-assets](https://github.com/bounverif/openx-assets) (Dogan Ulus) | [myedsu](https://sketchfab.com/myedsu) | CC BY 4.0 · MPL-2.0 |
+| `public/models/rv-car.glb` | 대형 SUV | Audi Q7 2015, [openx-assets](https://github.com/bounverif/openx-assets) (Dogan Ulus) | [razor24](https://sketchfab.com/razor24) | CC BY 4.0 · MPL-2.0 |
+| `public/models/concept-sports-car.glb` | 콘셉트 스포츠카 | [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) (Khronos glTF Sample Assets) | Eric Chadwick, Unity Fan(원작 CC0) | CC BY 4.0 |
 
-> 이 4종은 `나만의 자동차 만들기`(`src/lib/tuning-bodies.ts`)에서 사용합니다. 상업적으로 배포하기 전에 각 원본의 라이선스와 상표 사용 조건을 확인해야 합니다.
+> 이 4종은 `나만의 자동차 만들기`(`src/lib/tuning-bodies.ts`)에서 사용하며, 제작자는 `차체` 탭에도 표시합니다. 모두 출처를 밝히면 상업적으로도 쓸 수 있습니다. 다만 투싼·Q7·V60에는 실제 제조사 엠블럼이 있으므로, 상업적으로 배포할 때는 상표 사용을 따로 검토해야 합니다. 콘셉트 스포츠카는 실제로 없는 차입니다.
+
+> `concept-sports-car.glb`에서 바꾼 점: Khronos 로고·번호판·색상 변형 제거, 앞바퀴 직진 정렬, 지붕을 차체 색으로 변경, 이미지 축소와 Draco 압축(11.8MB → 1.4MB).
 
 ## 2. 국내 인기 TOP 22 차종 무료 Sketchfab `.glb` 조사 결과
 

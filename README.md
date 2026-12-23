@@ -8,7 +8,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Zod](https://img.shields.io/badge/Zod_Validation-3E67B1?style=flat-square&logo=zod&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-195%2F195_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-194%2F194_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright_E2E-102%2F102_PASS-2EAD33?style=flat-square&logo=playwright&logoColor=white)
 
 ---
@@ -20,7 +20,7 @@
 | **프로젝트명** | 카워시 가이드 (Car Wash Guide) |
 | **플랫폼** | Next.js 16 풀스택 웹 · macOS 상단바 동반 앱 · 모바일 PWA |
 | **등록 데이터** | 12개 제조사 · 246개 차종 (100% 실사 PNG) · 세차용품 34종 · 8대 재질 |
-| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 195/195 · `E2E` 102/102 |
+| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 194/194 · `E2E` 102/102 |
 
 ### 화면별 사용 방법
 
@@ -182,7 +182,7 @@
 
 | 부위 | 고를 수 있는 것 | 애니메이션 |
 | :--- | :--- | :--- |
-| **차체** | 준중형 SUV · 대형 SUV · 왜건 · 오픈 스포츠카 | 새 차가 입고됩니다. |
+| **차체** | 준중형 SUV · 대형 SUV · 왜건 · 콘셉트 스포츠카 | 새 차가 입고됩니다. |
 | **도색 · 랩핑** | 색상 · 유광/메탈릭/무광 · 데칼 · 지붕 색 | 분무와 함께 앞에서 뒤로 칠해집니다. |
 | **휠 · 브레이크** | 휠 6종 · 휠 색상 · 캘리퍼 색상 | 차를 들어 올려 바퀴를 빼고 새 휠을 끼웁니다. |
 | **차고** | 로우다운 · 순정 · 리프트업 | 차체가 오르내립니다. |
@@ -191,7 +191,7 @@
 
 - `랜덤`으로 부품을 한 번에 섞고, `처음으로`로 되돌리며, 차 이름도 지을 수 있습니다. 결과는 브라우저에만 저장되고 열려 있는 창끼리 바로 맞춰집니다.
 - **알아 둘 점**: 부품을 바꾸려면 부위가 나뉜 3D 모델이 필요해, 사진으로 보여 주는 내 차 대신 3D 차체 4종 중에서 고릅니다. 상단바와 잠금화면에는 완성한 차의 그림이 표시되며, 그 자리에서 튜닝할 수는 없습니다.
-- 3D 모델의 출처와 라이선스는 [모델 카탈로그](docs/VEHICLE_3D_MODELS_CATALOG.md)에 있습니다.
+- 3D 모델 4종은 모두 출처를 밝히고 쓸 수 있는 CC BY 4.0 모델입니다. 제작자와 라이선스는 [모델 카탈로그](docs/VEHICLE_3D_MODELS_CATALOG.md)와 `차체` 탭에 표시합니다.
 
 ![나만의 자동차 튜닝](docs/media/12-tuning-studio.png)
 
@@ -244,7 +244,7 @@
 - **Design System**: Pretendard 가변 폰트(로컬 번들) · 흰색과 짙은 회색 중심의 화면 · 주황색 선택 표시 (`src/app/globals.css`, `src/app/garage.css`)
 - **Graphics & Widget**: Three.js (WebGL 3D) · HTML5 Canvas 2D · ONNX Runtime Web (배경 제거) · macOS Swift (`NSStatusBar` + `NSTrackingArea`) · PWA Service Worker (`public/sw.js`)
 - **Open APIs**: Open-Meteo (기상·대기질) · NHTSA vPIC · OpenStreetMap Overpass & Nominatim · OSRM (도로 경로) · (선택) Kakao Local
-- **Verification**: Vitest (**195/195 PASS**) · Playwright E2E (**102/102 PASS**)
+- **Verification**: Vitest (**194/194 PASS**) · Playwright E2E (**102/102 PASS**)
 
 ```bash
 # 의존성 설치 및 로컬 실행
@@ -254,7 +254,7 @@ npm run dev         # http://localhost:3000
 # 5-Gate 하네스 전체 검증
 npm run typecheck   # tsc --noEmit (0 errors)
 npm run lint        # eslint src tests --max-warnings=0 (0 warnings)
-npm run test:run    # vitest run (195/195 PASS)
+npm run test:run    # vitest run (194/194 PASS)
 npm run build       # next build
 npm run test:e2e    # playwright test (102/102 PASS)
 ```

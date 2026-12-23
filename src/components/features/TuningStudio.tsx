@@ -1,11 +1,11 @@
 'use client';
 
+import { TUNING_BODIES } from '@/lib/tuning-bodies';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { RotateCcw, Shuffle } from 'lucide-react';
 import {
   applyTuningOption,
   DEFAULT_TUNED_CAR,
-  isTuningGroupAvailable,
   randomizeTuning,
   TUNING_CATEGORIES,
 } from '@/data/tuning-options';
@@ -180,9 +180,7 @@ export function TuningStudio({ className = '' }: TuningStudioProps) {
         aria-labelledby={`tuning-tab-${category.id}`}
         className="min-h-[7.25rem] shrink-0 space-y-2 px-3 py-2.5"
       >
-        {category.groups
-          .filter(({ field }) => isTuningGroupAvailable(car, field))
-          .map(({ field, labelKo, options }) => (
+        {category.groups.map(({ field, labelKo, options }) => (
             <div
               key={field}
               role="group"
@@ -221,6 +219,20 @@ export function TuningStudio({ className = '' }: TuningStudioProps) {
               })}
             </div>
           ))}
+        {category.id === 'base' ? (
+          <p className="text-[11px] text-slate-400">
+            3D 모델: {TUNING_BODIES[car.baseId].credit} (
+            <a
+              href="https://creativecommons.org/licenses/by/4.0/deed.ko"
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
+              CC BY 4.0
+            </a>
+            , 일부 수정)
+          </p>
+        ) : null}
       </div>
     </section>
   );

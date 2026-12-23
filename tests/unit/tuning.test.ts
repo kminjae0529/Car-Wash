@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyTuningOption,
   DEFAULT_TUNED_CAR,
-  isTuningGroupAvailable,
   randomizeTuning,
   TUNING_CATEGORIES,
 } from '@/data/tuning-options';
@@ -42,13 +41,6 @@ describe('tuning options', () => {
       expect(TunedCarSchema.parse(next)).toMatchObject({ baseId: 'sports', name: '번개' });
     }
     expect(randomizeTuning(car, () => 0.99).spoiler).toBe('wing');
-  });
-
-  it('has no roof wrap for the open sports car', () => {
-    expect(isTuningGroupAvailable(DEFAULT_TUNED_CAR, 'roof')).toBe(true);
-    expect(
-      isTuningGroupAvailable({ ...DEFAULT_TUNED_CAR, baseId: 'sports' }, 'roof'),
-    ).toBe(false);
   });
 
   it('ships a model file for every body', () => {

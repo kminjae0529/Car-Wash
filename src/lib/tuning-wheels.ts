@@ -162,18 +162,3 @@ export function buildWheel(
   wheel.scale.setScalar(radius);
   return wheel;
 }
-
-/** Curved block that grips the brake disc, for models that come without one */
-export function createCaliperShape(): THREE.BufferGeometry {
-  const shape = new THREE.Shape();
-  shape.absarc(0, 0, 0.61, -0.5, 0.5, false);
-  shape.absarc(0, 0, 0.36, 0.42, -0.42, true);
-  return new THREE.ExtrudeGeometry(shape, {
-    depth: 0.12,
-    bevelEnabled: true,
-    bevelThickness: 0.015,
-    bevelSize: 0.015,
-    bevelSegments: 2,
-    curveSegments: 12,
-  }).translate(0, 0, 0.02);
-}

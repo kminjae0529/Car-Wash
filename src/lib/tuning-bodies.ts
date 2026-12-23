@@ -2,14 +2,16 @@ import type { TuningBaseId } from '@/data/tuning-options';
 
 export interface TuningBody {
   url: string;
+  /** The CC BY 4.0 license asks to name the makers */
+  credit: string;
   /** Turns the model so that its nose points to +x */
   rotationY: number;
   /** Node name fragment and material of the painted panels */
   paint: { node: string; material: string };
   glass: string;
   wheelPivots: readonly string[];
-  /** Name of the caliper nodes; they stay when the wheel comes off. Null: the model has none */
-  caliper: RegExp | null;
+  /** Name of the caliper nodes; they stay when the wheel comes off */
+  caliper: RegExp;
   /** Materials of the original rim that take the wheel color */
   stockRim: RegExp;
   headlights: RegExp;
@@ -45,6 +47,7 @@ export const TUNING_BODIES: Readonly<Record<TuningBaseId, TuningBody>> = {
   suv: {
     ...OPENX,
     url: '/models/hyundai-suv.glb',
+    credit: 'razor24 · Dogan Ulus',
     paint: { node: 'Exterior_Static', material: 'Metal_Steel_-_Cover_Paint_White' },
     headlamp: [1.86, 0.91, 0.7],
     taillamp: [-2.06, 1.06, 0.7],
@@ -55,6 +58,7 @@ export const TUNING_BODIES: Readonly<Record<TuningBaseId, TuningBody>> = {
   'large-suv': {
     ...OPENX,
     url: '/models/rv-car.glb',
+    credit: 'razor24 · Dogan Ulus',
     paint: { node: 'Body', material: 'Metal_Steel_-_Cover_Paint_Black' },
     headlamp: [2.16, 0.9, 0.74],
     taillamp: [-2.32, 1.05, 0.72],
@@ -65,6 +69,7 @@ export const TUNING_BODIES: Readonly<Record<TuningBaseId, TuningBody>> = {
   wagon: {
     ...OPENX,
     url: '/models/sedan-car.glb',
+    credit: 'myedsu · Dogan Ulus',
     paint: { node: 'Body', material: 'Metal_Steel_-_Cover_Paint_White' },
     headlamp: [1.93, 0.72, 0.68],
     taillamp: [-2.08, 0.98, 0.74],
@@ -73,19 +78,20 @@ export const TUNING_BODIES: Readonly<Record<TuningBaseId, TuningBody>> = {
     spoiler: { x: -1.82, y: 1.39, halfWidth: 0.52, tilt: -0.12, wingX: 0.3 },
   },
   sports: {
-    url: '/models/showroom-car.glb',
-    rotationY: -Math.PI / 2,
-    paint: { node: 'body', material: 'Body_Color' },
-    glass: 'Glass_Gray',
-    wheelPivots: ['wheel_fr', 'wheel_fl', 'wheel_rr', 'wheel_rl'],
-    caliper: null,
-    stockRim: /./,
-    headlights: /^(lights|leds)$/,
-    taillights: /^(lights_red|brakes)$/,
-    headlamp: [1.85, 0.62, 0.72],
-    taillamp: [-2, 0.86, 0.78],
-    roofY: 100,
+    url: '/models/concept-sports-car.glb',
+    credit: 'Eric Chadwick · Unity Fan',
+    rotationY: Math.PI / 2,
+    paint: { node: 'Body', material: 'Paint 1 Carmine' },
+    glass: 'Glass',
+    wheelPivots: ['WheelFrontL', 'WheelFrontR', 'WheelRearL', 'WheelRearR'],
+    caliper: /BrakePad$/,
+    stockRim: /^Rim/,
+    headlights: /^BodyHeadlights$/,
+    taillights: /^BodyTaillights$/,
+    headlamp: [2, 0.68, 0.68],
+    taillamp: [-1.82, 0.97, 0.6],
+    roofY: 1.1,
     sillY: 0.4,
-    spoiler: { x: -1.95, y: 0.93, halfWidth: 0.6, tilt: 0.08, wingX: 0 },
+    spoiler: { x: -1.8, y: 1.04, halfWidth: 0.6, tilt: 0.08, wingX: 0 },
   },
 };

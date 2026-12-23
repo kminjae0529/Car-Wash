@@ -7,7 +7,6 @@ import { TUNING_BODIES, type TuningBody } from '@/lib/tuning-bodies';
 import { createTuningPaint } from '@/lib/tuning-paint';
 import {
   buildWheel,
-  createCaliperShape,
   createWheelShapes,
   type WheelShapes,
 } from '@/lib/tuning-wheels';
@@ -353,7 +352,7 @@ export function createTuningScene(
     const model = (await loader.loadAsync(spec.url)).scene;
     model.rotation.y = spec.rotationY;
     model.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(model);
+    const box = new THREE.Box3().setFromObject(model, true);
     const middle = box.getCenter(new THREE.Vector3());
     model.position.set(-middle.x, -box.min.y, -middle.z);
     const root = new THREE.Group();
@@ -393,7 +392,7 @@ export function createTuningScene(
         let holder: THREE.Object3D | null = part;
         let isCaliper = false;
         while (holder && holder !== node) {
-          isCaliper ||= spec.caliper?.test(holder.name) ?? false;
+          isCaliper ||= spec.caliper.test(holder.name);
           holder = holder.parent;
         }
         (isCaliper ? pivot : stock).attach(part);
@@ -404,7 +403,6 @@ export function createTuningScene(
         } else if (
           material instanceof THREE.MeshStandardMaterial &&
           !/tire|Rubber/i.test(material.name) &&
-          !part.name.startsWith('brake') &&
           spec.stockRim.test(material.name)
         ) {
           const clone = rimClones.get(material) ?? material.clone();
@@ -414,15 +412,9 @@ export function createTuningScene(
           part.material = clone;
         }
       }
-      const size = new THREE.Box3().setFromObject(stock);
+      const size = new THREE.Box3().setFromObject(stock, true);
       const side = center.z >= 0 ? 1 : -1;
       const radius = (size.max.y - size.min.y) / 2;
-      if (!spec.caliper) {
-        const caliper = new THREE.Mesh(createCaliperShape(), calipers);
-        caliper.scale.setScalar(radius);
-        if (side < 0) caliper.rotation.y = Math.PI;
-        pivot.add(caliper);
-      }
       slots.push({
         pivot,
         side,
