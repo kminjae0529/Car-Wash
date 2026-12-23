@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ExternalLink } from 'lucide-react';
+import { TuningStudio } from '@/components/features/TuningStudio';
 import { CarSilhouette360 } from '@/components/features/CarSilhouette360';
 import { resolveActiveColor, useCustomVehicles, useUserTurntable } from '@/lib/user-turntable-registry';
 import { VEHICLE_MODELS } from '@/data/vehicles';
@@ -16,6 +17,16 @@ import {
 } from '@/lib/car-garage-storage';
 import { getCarMoodReaction } from '@/lib/car-mood-reaction';
 import type { SurfaceMaterialId } from '@/types/wash';
+
+/** `/widget?mode=tuning` tunes "나만의 자동차" right inside the widget window */
+function WidgetContent() {
+  const isTuning = useSearchParams().get('mode') === 'tuning';
+  return isTuning ? (
+    <TuningStudio className="fixed inset-0 z-50" />
+  ) : (
+    <StandaloneWidgetContent />
+  );
+}
 
 /**
  * Pure View-Only Car Monitor Widget (/widget)
@@ -200,7 +211,7 @@ export default function StandaloneWidgetPage() {
         </div>
       }
     >
-      <StandaloneWidgetContent />
+      <WidgetContent />
     </Suspense>
   );
 }

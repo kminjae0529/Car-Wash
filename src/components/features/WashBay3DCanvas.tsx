@@ -43,7 +43,12 @@ import {
 } from '@/lib/dirt-analyzer';
 import { DirtMarkerBadge } from '@/components/features/DirtMarkerBadge';
 import { useUserTurntable } from '@/lib/user-turntable-registry';
-import { loadPhotoCarRig, type PhotoCarRig } from '@/lib/photo-car-rig';
+import {
+  CAR_ONLY_LAYER,
+  loadPhotoCarRig,
+  type PhotoCarRig,
+} from '@/lib/photo-car-rig';
+import type { DrawCarOnScreen } from '@/lib/wash-effect-renderer';
 import type { CarColorPreset } from '@/lib/car-garage-storage';
 import { primeCanonicalBaseProfile } from '@/lib/car-paint-recolor';
 import {
@@ -69,12 +74,15 @@ export interface WashBay3DCanvasProps {
   overridePhotoSrc?: string;
   cameraFocusPart: CarPartId | null;
   showDirtMarkers: boolean;
+  isWashing: boolean;
   /** Viewpoint command in turntable degrees (0=front, 90=right, 180=rear, 270=left) */
   targetViewpointDeg: number;
   targetViewpointSeq: number;
   onSelectPart: (partId: CarPartId) => void;
   onClearCameraFocus: () => void;
   onCameraAngleChange?: (deg: number) => void;
+  /** Receives a function that draws only the car, as seen by the bay camera */
+  onCarCaptureChange?: (drawCar: DrawCarOnScreen | null) => void;
 }
 
 interface PartCameraTarget {
@@ -373,11 +381,13 @@ export function WashBay3DCanvas({
   overridePhotoSrc: yearPhotoSrc,
   cameraFocusPart,
   showDirtMarkers,
+  isWashing,
   targetViewpointDeg,
   targetViewpointSeq,
   onSelectPart,
   onClearCameraFocus,
   onCameraAngleChange,
+  onCarCaptureChange,
 }: WashBay3DCanvasProps) {
   // A car made from the user's own video replaces the photos, the year photo and the paint
   const userTurntable = useUserTurntable(catalogVehicleId);
@@ -397,11 +407,18 @@ export function WashBay3DCanvas({
   const onSelectPartRef = useRef(onSelectPart);
   const onClearCameraFocusRef = useRef(onClearCameraFocus);
   const onCameraAngleChangeRef = useRef(onCameraAngleChange);
+  const onCarCaptureChangeRef = useRef(onCarCaptureChange);
   useEffect(() => {
     onSelectPartRef.current = onSelectPart;
     onClearCameraFocusRef.current = onClearCameraFocus;
     onCameraAngleChangeRef.current = onCameraAngleChange;
-  }, [onSelectPart, onClearCameraFocus, onCameraAngleChange]);
+    onCarCaptureChangeRef.current = onCarCaptureChange;
+  }, [
+    onSelectPart,
+    onClearCameraFocus,
+    onCameraAngleChange,
+    onCarCaptureChange,
+  ]);
 
   const cameraTargetRef = useRef<{
     yaw: number;
@@ -658,6 +675,7 @@ export function WashBay3DCanvas({
     const carMesh = new THREE.Mesh(carGeometry, carMaterial);
     carMesh.renderOrder = 10;
     carMesh.visible = false;
+    carMesh.layers.enable(CAR_ONLY_LAYER);
     scene.add(carMesh);
 
     const renderedFrames = new Map<number, RenderedBayFrame>();
@@ -1155,8 +1173,37 @@ export function WashBay3DCanvas({
     };
     animate();
 
+    const captureTarget = new THREE.WebGLRenderTarget(1, 1);
+    const captureCamera = new THREE.PerspectiveCamera();
+    captureCamera.layers.set(CAR_ONLY_LAYER);
+    onCarCaptureChangeRef.current?.((ctx, w, h) => {
+      if (cancelled || !isCarReady) return false;
+      captureCamera.copy(camera, false);
+      captureCamera.layers.set(CAR_ONLY_LAYER);
+      captureTarget.setSize(w, h);
+      const background = scene.background;
+      scene.background = null;
+      renderer.setRenderTarget(captureTarget);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+      renderer.render(scene, captureCamera);
+      const pixels = new Uint8Array(w * h * 4);
+      renderer.readRenderTargetPixels(captureTarget, 0, 0, w, h, pixels);
+      renderer.setRenderTarget(null);
+      scene.background = background;
+      const image = ctx.createImageData(w, h);
+      for (let y = 0; y < h; y += 1) {
+        const row = (h - 1 - y) * w * 4;
+        image.data.set(pixels.subarray(row, row + w * 4), y * w * 4);
+      }
+      ctx.putImageData(image, 0, 0);
+      return true;
+    });
+
     return () => {
       cancelled = true;
+      onCarCaptureChangeRef.current?.(null);
+      captureTarget.dispose();
       window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
@@ -1261,7 +1308,11 @@ export function WashBay3DCanvas({
       ) : null}
 
       {/* Bottom-Center Live 3D Hover Hint */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-4">
+      <div
+        className={`pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-4 ${
+          isWashing ? 'invisible' : ''
+        }`}
+      >
         <span className="rounded-full border border-white/15 bg-black/65 px-3.5 py-1.5 text-xs font-semibold text-slate-100 backdrop-blur-md">
           {hoveredPartLabel ??
             '바닥 클릭으로 걸어 이동 · 드래그로 둘러보기 · 부위 클릭 시 확대'}

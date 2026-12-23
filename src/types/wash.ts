@@ -611,3 +611,33 @@ export const PhotoMeshCameraSchema = z.object({
   }),
 });
 export type PhotoMeshCamera = z.infer<typeof PhotoMeshCameraSchema>;
+
+const HexColorSchema = z.string().regex(/^#[0-9a-f]{6}$/);
+
+/** "나만의 자동차": 3D 모델 위에 고른 튜닝 부품. 이 브라우저에만 저장한다 */
+export const TunedCarSchema = z.object({
+  baseId: z.enum(['suv', 'large-suv', 'wagon', 'sports']),
+  name: z.string().trim().min(1).max(20),
+  paintHex: HexColorSchema,
+  finish: z.enum(['gloss', 'metallic', 'matte']),
+  roof: z.enum(['body', 'black', 'white']),
+  decal: z.enum(['none', 'twin', 'side']),
+  wheelDesign: z.enum(['stock', 'five', 'multi', 'mesh', 'turbine', 'disc']),
+  wheelHex: HexColorSchema,
+  caliperHex: HexColorSchema,
+  tint: z.enum(['clear', 'light', 'medium', 'dark']),
+  rideHeight: z.enum(['low', 'sport', 'stock', 'lift']),
+  spoiler: z.enum(['none', 'lip', 'wing']),
+  glowHex: HexColorSchema.nullable(),
+  lights: z.enum(['off', 'on']),
+});
+export type TunedCar = z.infer<typeof TunedCarSchema>;
+
+export const TunedCarStateSchema = z.object({
+  car: TunedCarSchema,
+  /** 상단바·잠금화면 위젯에 보여 줄 차: 선택한 내 차 또는 나만의 자동차 */
+  widgetSubject: z.enum(['vehicle', 'tuned']),
+  /** 완성된 차의 그림 (PNG data URL). 아직 그려지지 않았으면 null */
+  snapshot: z.string().startsWith('data:image/png').max(400_000).nullable(),
+});
+export type TunedCarState = z.infer<typeof TunedCarStateSchema>;

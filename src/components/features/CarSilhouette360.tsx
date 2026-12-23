@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, MoveHorizontal, RotateCw } from 'lucide-react';
 import { CarWashEffectCanvas } from '@/components/features/CarWashEffectCanvas';
+import type { DrawCarOnScreen } from '@/lib/wash-effect-renderer';
 import {
   angleIdToFrameIndex,
   findFrameIndexForAngle,
@@ -184,7 +185,12 @@ export interface CarSilhouette360Props {
   stageTestId?: string;
   dirtBadgeTestId?: string;
   isWashing?: boolean;
+  /** True once the foam hides the car, so the old dirt can go */
+  isDirtWashedOff?: boolean;
   washSequenceId?: number;
+  /** Dirt score before the wash */
+  washDirtScore?: number;
+  onWashSkip?: () => void;
   interactive?: boolean;
 }
 
@@ -234,7 +240,10 @@ export function CarSilhouette360({
   stageTestId,
   dirtBadgeTestId,
   isWashing = false,
+  isDirtWashedOff = false,
   washSequenceId = 0,
+  washDirtScore = 0,
+  onWashSkip,
   interactive = true,
 }: CarSilhouette360Props) {
   // A car made from the user's own video replaces the photos, the year photo and the paint
@@ -852,6 +861,34 @@ export function CarSilhouette360({
     vehicleId,
   ]);
 
+  const washOverlayRef = useRef<HTMLDivElement | null>(null);
+  const drawCarForWash = useCallback<DrawCarOnScreen>((ctx, width, height) => {
+    const overlay = washOverlayRef.current?.getBoundingClientRect();
+    if (!overlay || overlay.width === 0) return false;
+    const scaleX = width / overlay.width;
+    const scaleY = height / overlay.height;
+    const paint = paintCanvasRef.current;
+    if (!paint || paint.width === 0) {
+      // A photo of the real car fills the stage and has no outline
+      ctx.beginPath();
+      ctx.roundRect(width * 0.12, height * 0.2, width * 0.76, height * 0.62, height * 0.2);
+      ctx.fill();
+      return true;
+    }
+    const rect = paint.getBoundingClientRect();
+    const fit = Math.min(rect.width / paint.width, rect.height / paint.height);
+    const drawnWidth = paint.width * fit;
+    const drawnHeight = paint.height * fit;
+    ctx.drawImage(
+      paint,
+      (rect.left - overlay.left + (rect.width - drawnWidth) / 2) * scaleX,
+      (rect.top - overlay.top + (rect.height - drawnHeight) / 2) * scaleY,
+      drawnWidth * scaleX,
+      drawnHeight * scaleY,
+    );
+    return true;
+  }, []);
+
   const frameIndexRef = useRef(frameIndex);
   useEffect(() => {
     frameIndexRef.current = frameIndex;
@@ -1322,8 +1359,8 @@ export function CarSilhouette360({
               <canvas
                 ref={dirtCanvasRef}
                 aria-hidden="true"
-                className={`pointer-events-none absolute inset-0 z-20 h-full w-full ${
-                  isWashing ? 'animate-carwash-dirt-wipe' : ''
+                className={`pointer-events-none absolute inset-0 z-20 h-full w-full transition-opacity duration-300 ${
+                  isWashing && isDirtWashedOff ? 'opacity-0' : ''
                 }`}
               />
             ) : null}
@@ -1431,18 +1468,23 @@ export function CarSilhouette360({
         </div>
       )}
 
-      {/* Organic Waterfall, Snow-Foam Bubbles, Splash Droplets & Diamond Sparkle Canvas */}
+      {/* Pressure rinse, snow foam and drying, shaped by the car on this stage */}
       {isWashing && !compact ? (
         <div
           key={`carwash-overlay-${washSequenceId}`}
-          aria-hidden="true"
+          ref={washOverlayRef}
           data-testid="car-wash-animation-overlay"
-          className="pointer-events-none absolute inset-0 z-35 overflow-hidden rounded-2xl"
+          onPointerDown={(e) => e.stopPropagation()}
+          onPointerUp={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          className="absolute inset-0 z-35 cursor-default overflow-hidden rounded-2xl"
         >
-          <CarWashEffectCanvas sequenceId={washSequenceId} durationMs={2500} />
-
-          {/* Post-rinse diagonal clearcoat gloss sweep */}
-          <div className="animate-carwash-shine absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/75 to-transparent opacity-0" />
+          <CarWashEffectCanvas
+            drawCar={drawCarForWash}
+            dirtScore={washDirtScore}
+            isLightRoom
+            onSkip={() => onWashSkip?.()}
+          />
         </div>
       ) : null}
 
@@ -1479,7 +1521,7 @@ export function CarSilhouette360({
       ) : null}
 
       {/* Interactive 360° Free-Rotation Scrubber Bar */}
-      {!compact && viewMode === 'model' && isVr360 ? (
+      {!compact && viewMode === 'model' && isVr360 && !isWashing ? (
         <div
           onPointerDown={(e) => e.stopPropagation()}
           className="rotation-bar"
@@ -1509,7 +1551,7 @@ export function CarSilhouette360({
             {activeDegree}°
           </span>
         </div>
-      ) : !compact ? (
+      ) : !compact && !isWashing ? (
         <div className="pointer-events-none absolute inset-x-3 bottom-2.5 z-30 flex items-center justify-between text-[11px] font-semibold">
           <span
             className={isCutoutMode ? 'text-slate-600' : 'text-slate-200/90'}

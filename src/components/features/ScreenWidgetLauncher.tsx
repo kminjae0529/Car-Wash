@@ -12,9 +12,12 @@ import {
   RotateCcw,
   Smartphone,
   Video,
+  Wrench,
   X,
 } from 'lucide-react';
 import { CarSilhouette360 } from '@/components/features/CarSilhouette360';
+import { TUNING_CATEGORIES } from '@/data/tuning-options';
+import { TuningStudioModal } from '@/components/features/TuningStudioModal';
 import { Video360CaptureModal } from '@/components/features/Video360CaptureModal';
 import { getVehicleTurntableData } from '@/data/vehicle-photos';
 import { resolveActiveColor, useUserTurntable } from '@/lib/user-turntable-registry';
@@ -27,6 +30,13 @@ import {
   subscribeGarageStore,
   updateClientGarageState,
 } from '@/lib/car-garage-storage';
+import {
+  getClientTunedCarState,
+  getServerTunedCarState,
+  subscribeTunedCar,
+  updateTunedCar,
+} from '@/lib/tuned-car-storage';
+import { openTuningWidget, openWidgetWindow } from '@/lib/widget-window';
 import { getCarMoodReaction } from '@/lib/car-mood-reaction';
 import type { SurfaceMaterialId, VehicleModel } from '@/types/wash';
 
@@ -34,13 +44,6 @@ export interface ScreenWidgetLauncherProps {
   vehicle: VehicleModel;
   materialId: SurfaceMaterialId;
   overridePhotoSrc?: string;
-}
-
-interface DocumentPictureInPictureApi {
-  requestWindow: (options?: {
-    width?: number;
-    height?: number;
-  }) => Promise<Window>;
 }
 
 export function ScreenWidgetLauncher({
@@ -59,6 +62,12 @@ export function ScreenWidgetLauncher({
     getServerGarageViewSnapshot,
   );
 
+  const tuned = useSyncExternalStore(
+    subscribeTunedCar,
+    getClientTunedCarState,
+    getServerTunedCarState,
+  );
+  const [isTuningOpen, setIsTuningOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
@@ -107,6 +116,20 @@ export function ScreenWidgetLauncher({
   const customName = garageState.customName?.trim() || '';
   const displayName = customName || vehicle.modelNameKo;
   const mood = getCarMoodReaction(dirt.overallDirtScore);
+
+  // What the menu bar and lock screen show: the selected car, or the tuned 3D car
+  const isTunedShown = tuned.widgetSubject === 'tuned';
+  const sharedName = isTunedShown
+    ? tuned.car.name
+    : customName || `${vehicle.brand} ${vehicle.modelNameKo}`;
+  const sharedColorName = isTunedShown
+    ? (TUNING_CATEGORIES.flatMap(({ groups }) => groups)
+        .find(({ field }) => field === 'paintHex')
+        ?.options.find(({ value }) => value === tuned.car.paintHex)?.labelKo ??
+      '커스텀 도색')
+    : selectedColor.nameKo;
+  const sharedStatus = isTunedShown ? '튜닝 완료' : statusText;
+  const sharedImage = isTunedShown ? tuned.snapshot : liveSnapshotUrl;
 
   const handleOpenNameEditor = () => {
     setDraftName(customName || vehicle.modelNameKo);
@@ -214,22 +237,23 @@ export function ScreenWidgetLauncher({
     }
 
     const syncTimer = window.setTimeout(() => {
-      const snapshotDataUrl = captureCompositeCarSnapshot();
-      if (snapshotDataUrl) {
-        setLiveSnapshotUrl(snapshotDataUrl);
+      const carSnapshot = captureCompositeCarSnapshot();
+      if (carSnapshot) {
+        setLiveSnapshotUrl(carSnapshot);
       }
+      const snapshotDataUrl = isTunedShown ? tuned.snapshot : carSnapshot;
 
       // Push live telemetry + exact dirty/recolored PNG to native macOS Menu Bar app
       // Use text/plain so Chrome/Safari sends a direct CORS simple request with zero preflight issues
       if (window.location.port === '3000') {
         const payload = {
           vehicleId: vehicle.id,
-          brand: vehicle.brand,
-          modelNameKo: displayName,
-          colorNameKo: selectedColor.nameKo,
-          colorHex: selectedColor.hex,
-          dirtScore: dirt.overallDirtScore,
-          statusText,
+          brand: isTunedShown ? '' : vehicle.brand,
+          modelNameKo: isTunedShown ? tuned.car.name : displayName,
+          colorNameKo: sharedColorName,
+          colorHex: isTunedShown ? tuned.car.paintHex : selectedColor.hex,
+          dirtScore: isTunedShown ? 0 : dirt.overallDirtScore,
+          statusText: sharedStatus,
           imageSrc: primaryImageSrc,
           snapshotDataUrl: snapshotDataUrl ?? undefined,
         };
@@ -255,8 +279,8 @@ export function ScreenWidgetLauncher({
             type: 'UPDATE_CAR_LOCKSCREEN_WIDGET',
             payload: {
               vehicleId: vehicle.id,
-              title: `${customName ? displayName : `${vehicle.brand} ${vehicle.modelNameKo}`} · ${statusText}`,
-              body: `${selectedColor.nameKo} · ${dirt.statusLabel} (터치하여 메인 화면 열기)`,
+              title: `${sharedName} · ${sharedStatus}`,
+              body: `${sharedColorName} (터치하여 메인 화면 열기)`,
               icon: snapshotDataUrl ?? primaryImageSrc,
             },
           });
@@ -269,11 +293,14 @@ export function ScreenWidgetLauncher({
     vehicle.id,
     vehicle.brand,
     vehicle.modelNameKo,
-    customName,
+    isTunedShown,
+    tuned,
+    sharedName,
+    sharedColorName,
+    sharedStatus,
     displayName,
     materialId,
     selectedColor.id,
-    selectedColor.nameKo,
     selectedColor.hex,
     dirt.overallDirtScore,
     dirt.dustLevel,
@@ -281,7 +308,6 @@ export function ScreenWidgetLauncher({
     dirt.waterSpotLevel,
     dirt.bugLevel,
     dirt.wheelDustLevel,
-    dirt.statusLabel,
     viewState.activeAngle,
     viewState.frameIndex,
     statusText,
@@ -294,34 +320,7 @@ export function ScreenWidgetLauncher({
     if (typeof window === 'undefined') return;
     const widgetUrl = `/widget?vehicle=${encodeURIComponent(vehicle.id)}&material=${encodeURIComponent(materialId)}`;
 
-    const pipApi = (
-      window as Window & {
-        documentPictureInPicture?: DocumentPictureInPictureApi;
-      }
-    ).documentPictureInPicture;
-
-    if (pipApi) {
-      try {
-        const pipWin = await pipApi.requestWindow({ width: 320, height: 280 });
-        pipWin.document.body.style.margin = '0';
-        pipWin.document.body.style.background = '#020617';
-        const iframe = pipWin.document.createElement('iframe');
-        iframe.src = widgetUrl;
-        iframe.style.width = '100%';
-        iframe.style.height = '100vh';
-        iframe.style.border = '0';
-        pipWin.document.body.appendChild(iframe);
-        return;
-      } catch {
-        // Fall through to popup window
-      }
-    }
-
-    window.open(
-      widgetUrl,
-      'CarWashScreenWidget',
-      'width=320,height=290,menubar=no,toolbar=no,location=no,status=no,resizable=yes',
-    );
+    await openWidgetWindow(widgetUrl, { width: 320, height: 290 });
   }, [vehicle.id, materialId]);
 
   const handleEnableMobileLockScreen = async () => {
@@ -350,9 +349,9 @@ export function ScreenWidgetLauncher({
         type: 'UPDATE_CAR_LOCKSCREEN_WIDGET',
         payload: {
           vehicleId: vehicle.id,
-          title: `${vehicle.brand} ${vehicle.modelNameKo} · ${statusText}`,
-          body: `${selectedColor.nameKo} · ${dirt.statusLabel}`,
-          icon: primaryImageSrc,
+          title: `${sharedName} · ${sharedStatus}`,
+          body: sharedColorName,
+          icon: sharedImage ?? primaryImageSrc,
         },
       });
       setLockScreenEnabled(true);
@@ -367,9 +366,9 @@ export function ScreenWidgetLauncher({
   };
 
   const iosScriptableCode = `// iOS 잠금화면 위젯 (무료 Scriptable 앱에 붙여넣기)
-const CAR_NAME = "${vehicle.brand} ${vehicle.modelNameKo}";
-const COLOR_NAME = "${selectedColor.nameKo}";
-const STATUS = "${statusText}";
+const CAR_NAME = ${JSON.stringify(sharedName)};
+const COLOR_NAME = "${sharedColorName}";
+const STATUS = "${sharedStatus}";
 const w = new ListWidget();
 w.backgroundColor = new Color("#0f172a");
 const title = w.addText("🚗 " + CAR_NAME);
@@ -379,7 +378,13 @@ w.addSpacer(2);
 const sub = w.addText(STATUS + " · " + COLOR_NAME);
 sub.font = Font.systemFont(11);
 sub.textColor = new Color("#34d399");
-Script.setWidget(w);
+${
+  isTunedShown && tuned.snapshot
+    ? `const picture = w.addImage(Image.fromData(Data.fromBase64String("${tuned.snapshot.split(',')[1]}")));
+picture.imageSize = new Size(64, 36);
+`
+    : ''
+}Script.setWidget(w);
 Script.complete();`;
 
   const handleCopyIosWidgetCode = async () => {
@@ -551,6 +556,16 @@ Script.complete();`;
 
           <button
             type="button"
+            onClick={() => setIsTuningOpen(true)}
+            data-testid="open-tuning-studio-btn"
+            className="tool-line"
+          >
+            <Wrench className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            나만의 자동차 만들기
+          </button>
+
+          <button
+            type="button"
             onClick={() => void handleOpenScreenWidget()}
             data-testid="popout-screen-widget-btn"
             className="tool-line"
@@ -570,6 +585,10 @@ Script.complete();`;
           </button>
         </div>
       </div>
+
+      {isTuningOpen ? (
+        <TuningStudioModal onClose={() => setIsTuningOpen(false)} />
+      ) : null}
 
       {isModalOpen ? (
         <div
@@ -599,6 +618,44 @@ Script.complete();`;
               </button>
             </div>
 
+            <div
+              role="group"
+              aria-label="위젯에 표시할 차"
+              className="mt-4 flex flex-wrap items-center gap-2"
+            >
+              <span className="text-xs font-bold text-slate-700">
+                위젯에 표시할 차
+              </span>
+              {(
+                [
+                  { value: 'vehicle', label: vehicle.modelNameKo },
+                  { value: 'tuned', label: tuned.car.name },
+                ] as const
+              ).map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={tuned.widgetSubject === value}
+                  data-testid={`widget-subject-${value}`}
+                  onClick={() => {
+                    updateTunedCar({ widgetSubject: value });
+                    // The picture is drawn by the studio, so it has to run once
+                    if (value === 'tuned' && !tuned.snapshot) {
+                      setIsModalOpen(false);
+                      setIsTuningOpen(true);
+                    }
+                  }}
+                  className={`min-h-10 rounded-xl border px-3 text-xs font-bold ${
+                    tuned.widgetSubject === value
+                      ? 'border-sky-700 bg-sky-700 text-white'
+                      : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               {/* 1. MacBook Menu Bar & Desktop PIP */}
               <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50 p-4">
@@ -609,7 +666,7 @@ Script.complete();`;
                   </div>
                   <p className="text-xs leading-relaxed text-slate-700">
                     맥북 우측 상단 <strong>날짜·시간 왼쪽 메뉴바</strong>에{' '}
-                    <strong>{vehicle.modelNameKo} · {statusText}</strong> 미니 차량
+                    <strong>{sharedName} · {sharedStatus}</strong> 미니 차량
                     뷰 전용 위젯이 실시간 표시됩니다. 차량 상태 수정은 메인 웹/앱 화면에서
                     진행합니다.
                   </p>
@@ -622,7 +679,11 @@ Script.complete();`;
                 <div className="mt-4 flex flex-col gap-2">
                   <button
                     type="button"
-                    onClick={() => void handleOpenScreenWidget()}
+                    onClick={() =>
+                      void (isTunedShown
+                        ? openTuningWidget()
+                        : handleOpenScreenWidget())
+                    }
                     className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-950 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800"
                   >
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -652,18 +713,18 @@ Script.complete();`;
                     <div className="mt-2.5 flex items-center gap-2.5 rounded-2xl border border-white/20 bg-white/10 px-3 py-2 text-left backdrop-blur-md">
                       <div
                         role="img"
-                        aria-label={vehicle.modelNameKo}
+                        aria-label={sharedName}
                         className="h-8 w-14 shrink-0 rounded-lg bg-white/90 bg-contain bg-center bg-no-repeat"
                         style={{
-                          backgroundImage: `url(${liveSnapshotUrl ?? primaryImageSrc})`,
+                          backgroundImage: `url(${sharedImage ?? primaryImageSrc})`,
                         }}
                       />
                       <div className="min-w-0">
                         <p className="truncate text-xs font-bold text-white">
-                          {vehicle.brand} {vehicle.modelNameKo}
+                          {sharedName}
                         </p>
                         <p className="truncate text-[11px] font-bold text-emerald-300">
-                          {statusText} · {selectedColor.nameKo}
+                          {sharedStatus} · {sharedColorName}
                         </p>
                       </div>
                     </div>

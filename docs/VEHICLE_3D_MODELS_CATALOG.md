@@ -9,7 +9,9 @@
 | `public/models/hyundai-suv.glb` | EV · SUV (기본) | Hyundai Tucson (ASAM OpenX) | Open-Source |
 | `public/models/sedan-car.glb` | 세단 · 럭셔리 (기본) | Volvo V60 (ASAM OpenX) | Open-Source |
 | `public/models/rv-car.glb` | RV · 미니밴 (기본) | Audi Q7 Large SUV (ASAM OpenX) | Open-Source |
-| `public/models/showroom-car.glb` | 스포츠 · 폴백 | Three.js Official Showroom Car | MIT |
+| `public/models/showroom-car.glb` | 스포츠 · 폴백 | [Ferrari 458 Italia](https://sketchfab.com/models/57bf6cc56931426e87494f554df1dab6) (vicent091036 제작, Three.js 예제 수록) | 원작자 조건 확인 필요 |
+
+> 이 4종은 `나만의 자동차 만들기`(`src/lib/tuning-bodies.ts`)에서 사용합니다. 상업적으로 배포하기 전에 각 원본의 라이선스와 상표 사용 조건을 확인해야 합니다.
 
 ## 2. 국내 인기 TOP 22 차종 무료 Sketchfab `.glb` 조사 결과
 

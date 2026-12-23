@@ -85,6 +85,9 @@ void main() {
   gl_FragColor = color;
 }`;
 
+/** Also shown on this layer: only the car itself, without its reflection */
+export const CAR_ONLY_LAYER = 1;
+
 export interface PhotoCarRig {
   group: THREE.Group;
   size: { width: number; height: number; length: number };
@@ -185,8 +188,9 @@ export async function loadPhotoCarRig(params: {
   // Depth first, so only the nearest surface of the translucent car is ever blended
   addCopy(depthMaterial, -6, true);
   addCopy(reflectionMaterial, -5, true);
-  addCopy(depthMaterial, 9, false);
+  addCopy(depthMaterial, 9, false).layers.enable(CAR_ONLY_LAYER);
   const carMesh = addCopy(carMaterial, 10, false);
+  carMesh.layers.enable(CAR_ONLY_LAYER);
   group.updateMatrixWorld(true);
 
   const size = {

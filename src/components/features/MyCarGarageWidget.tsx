@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Camera,
   Check,
@@ -17,13 +17,17 @@ import {
   Shuffle,
   Sparkles,
   Video,
+  Wrench,
 } from 'lucide-react';
 import {
   ANGLE_ORDER,
   CarSilhouette360,
   type DirtMetricKey,
 } from '@/components/features/CarSilhouette360';
+import { TuningStudioModal } from '@/components/features/TuningStudioModal';
 import { CarWashEffectCanvas } from '@/components/features/CarWashEffectCanvas';
+import { WASH_FOAM_COVERED_MS, WASH_TOTAL_MS } from '@/lib/wash-sequence';
+import type { DrawCarOnScreen } from '@/lib/wash-effect-renderer';
 import { WashBayDirtDock } from '@/components/features/WashBayDirtDock';
 import {
   clearWashBayEditDraft,
@@ -195,7 +199,23 @@ export function MyCarGarageWidget({
 
   const dirtInputRef = useRef<HTMLInputElement | null>(null);
   const quickPhotoInputRef = useRef<HTMLInputElement | null>(null);
-  const washTimerRef = useRef<number | null>(null);
+  const washTimersRef = useRef<number[]>([]);
+  /** Dirt before the wash; stays on the car until the foam covers it */
+  const [preWashDirt, setPreWashDirt] = useState(createCleanDirtResult);
+  const [isDirtWashedOff, setIsDirtWashedOff] = useState(false);
+  const bayCarCaptureRef = useRef<DrawCarOnScreen | null>(null);
+  const drawBayCar = useCallback<DrawCarOnScreen>(
+    (ctx, width, height) =>
+      bayCarCaptureRef.current?.(ctx, width, height) ?? false,
+    [],
+  );
+  const handleBayCaptureChange = useCallback(
+    (drawCar: DrawCarOnScreen | null) => {
+      bayCarCaptureRef.current = drawCar;
+    },
+    [],
+  );
+  const [isTuningOpen, setIsTuningOpen] = useState(false);
   const [isWashing, setIsWashing] = useState(false);
   const [washSequenceId, setWashSequenceId] = useState(0);
   const [isCompleteConfirmOpen, setIsCompleteConfirmOpen] = useState(false);
@@ -282,17 +302,26 @@ export function MyCarGarageWidget({
     }
   };
 
+  const finishWashAnimation = () => {
+    washTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    washTimersRef.current = [];
+    setIsWashing(false);
+  };
+
   const handleWashComplete = () => {
     const preWashScore = garageState.dirt.overallDirtScore;
-    if (washTimerRef.current !== null) {
-      window.clearTimeout(washTimerRef.current);
+    finishWashAnimation();
+    setPreWashDirt(garageState.dirt);
+    setIsDirtWashedOff(false);
+    setCameraFocusPart(null);
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setIsWashing(true);
+      setWashSequenceId((prev) => prev + 1);
+      washTimersRef.current = [
+        window.setTimeout(() => setIsDirtWashedOff(true), WASH_FOAM_COVERED_MS),
+        window.setTimeout(finishWashAnimation, WASH_TOTAL_MS),
+      ];
     }
-    setIsWashing(true);
-    setWashSequenceId((prev) => prev + 1);
-    washTimerRef.current = window.setTimeout(() => {
-      setIsWashing(false);
-      washTimerRef.current = null;
-    }, 2550);
 
     addWashLogEntry({
       vehicleId: vehicle.id,
@@ -488,6 +517,7 @@ export function MyCarGarageWidget({
   };
 
   const handleEnterWashBay = (focusPart: CarPartId | null = null) => {
+    finishWashAnimation();
     washBaySnapshotRef.current = {
       garage: {
         ...garageState,
@@ -525,6 +555,7 @@ export function MyCarGarageWidget({
   };
 
   const handleConfirmCompleteWashBay = () => {
+    finishWashAnimation();
     saveWashBayEditDraft({
       vehicleId: vehicle.id,
       colorId: garageState.colorId,
@@ -577,6 +608,7 @@ export function MyCarGarageWidget({
   };
 
   const handleCancelWashBay = () => {
+    finishWashAnimation();
     const snapshot = washBaySnapshotRef.current;
     if (snapshot) {
       updateGarage(() => snapshot.garage);
@@ -751,11 +783,13 @@ export function MyCarGarageWidget({
               segment={vehicle.segment}
               color={selectedColor}
               materialId={materialId}
-              dirt={dirt}
+              dirt={isWashing && !isDirtWashedOff ? preWashDirt : dirt}
               dirtSeed={dirtSeed}
               overridePhotoSrc={overridePhotoSrc}
               cameraFocusPart={cameraFocusPart}
-              showDirtMarkers={showDirtMarkers}
+              showDirtMarkers={showDirtMarkers && !isWashing}
+              isWashing={isWashing}
+              onCarCaptureChange={handleBayCaptureChange}
               targetViewpointDeg={bayViewCmd.deg}
               targetViewpointSeq={bayViewCmd.seq}
               onSelectPart={(partId) => {
@@ -769,12 +803,13 @@ export function MyCarGarageWidget({
               <div
                 key={`bay-carwash-overlay-${washSequenceId}`}
                 data-testid="bay-carwash-animation-overlay"
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-2xl"
+                className="absolute inset-0 z-30 overflow-hidden rounded-2xl"
               >
                 <CarWashEffectCanvas
-                  sequenceId={washSequenceId}
-                  durationMs={2500}
+                  drawCar={drawBayCar}
+                  dirtScore={preWashDirt.overallDirtScore}
+                  isLightRoom={false}
+                  onSkip={finishWashAnimation}
                 />
               </div>
             ) : null}
@@ -872,9 +907,12 @@ export function MyCarGarageWidget({
                   isEditorOpen={false}
                   cameraFocusPart={null}
                   onClearCameraFocus={() => setCameraFocusPart(null)}
-                  autoSpin={autoSpin}
+                  autoSpin={autoSpin && !isWashing}
                   isWashing={isWashing}
+                  isDirtWashedOff={isDirtWashedOff}
                   washSequenceId={washSequenceId}
+                  washDirtScore={preWashDirt.overallDirtScore}
+                  onWashSkip={finishWashAnimation}
                 />
               </div>
             </div>
@@ -1085,6 +1123,15 @@ export function MyCarGarageWidget({
               <Video className="h-4 w-4 text-sky-700" aria-hidden="true" />
               {userTurntable ? '새 영상으로 다시 만들기' : '영상으로 360° 만들기'}
             </button>
+            <button
+              type="button"
+              data-testid="home-tuning-btn"
+              onClick={() => setIsTuningOpen(true)}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-900 transition hover:bg-slate-50"
+            >
+              <Wrench className="h-4 w-4 text-[#FF5A1F]" aria-hidden="true" />
+              나만의 자동차 만들기
+            </button>
             {userTurntable && !isRemoveConfirmOpen ? (
               <button
                 type="button"
@@ -1116,6 +1163,10 @@ export function MyCarGarageWidget({
             ) : null}
           </div>
         </div>
+      ) : null}
+
+      {isTuningOpen ? (
+        <TuningStudioModal onClose={() => setIsTuningOpen(false)} />
       ) : null}
 
       {/* Main Screen: OEM Pure Color Selection */}
