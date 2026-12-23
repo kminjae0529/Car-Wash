@@ -2,10 +2,11 @@
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { RotateCcw, Shuffle } from 'lucide-react';
-import { TuningCarPicker } from '@/components/features/TuningCarPicker';
+import { TuningCarSelect, TuningCarShortcuts } from '@/components/features/TuningCarPicker';
 import { applyTuningOption, randomizeTuning } from '@/data/tuning-options';
 import { isLowFidelityRepaint } from '@/data/vehicle-colors';
 import { VEHICLE_MODELS } from '@/data/vehicles';
+import { updateOwnCarBar } from '@/lib/mac-car-bar';
 import { TUNING_BODIES } from '@/lib/tuning-bodies';
 import { createStockCar, getTuningCategories } from '@/lib/tuned-vehicle';
 import {
@@ -27,11 +28,12 @@ export interface TuningStudioProps {
 
 /** Build your own car from a 3D body or from the photos of a real vehicle. Every change is animated and saved in this browser */
 export function TuningStudio({ currentVehicleId, className = '' }: TuningStudioProps) {
-  const { car: savedCar } = useSyncExternalStore(
+  const savedState = useSyncExternalStore(
     subscribeTunedCar,
     getClientTunedCarState,
     getServerTunedCarState,
   );
+  const { car: savedCar } = savedState;
   const customVehicles = useCustomVehicles();
   const ownTurntable = useUserTurntable(savedCar.vehicleId ?? '');
   const vehicle = [...customVehicles, ...VEHICLE_MODELS].find(
@@ -106,6 +108,11 @@ export function TuningStudio({ currentVehicleId, className = '' }: TuningStudioP
       });
   }, [car, loadState]);
 
+  // Only does something inside the menu bar app
+  useEffect(() => {
+    if (savedState.snapshot) updateOwnCarBar(savedState);
+  }, [savedState]);
+
   const change = (next: TunedCar) => {
     if (next !== car) updateTunedCar({ car: next });
   };
@@ -157,6 +164,13 @@ export function TuningStudio({ currentVehicleId, className = '' }: TuningStudioP
           처음으로
         </button>
       </div>
+
+      <TuningCarSelect
+        car={car}
+        customVehicles={customVehicles}
+        onPickVehicle={(vehicleId) => change(createStockCar(car, vehicleId))}
+        onPickBody={(baseId) => change(createStockCar({ ...car, baseId }, null))}
+      />
 
       <div className="relative min-h-0 flex-1">
         <div
@@ -215,7 +229,7 @@ export function TuningStudio({ currentVehicleId, className = '' }: TuningStudioP
         className="min-h-[7.25rem] shrink-0 space-y-2 px-3 py-2.5"
       >
         {category.id === 'base' ? (
-          <TuningCarPicker
+          <TuningCarShortcuts
             vehicleId={car.vehicleId}
             currentVehicleId={currentVehicleId}
             customVehicles={customVehicles}

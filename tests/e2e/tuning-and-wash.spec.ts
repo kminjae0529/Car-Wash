@@ -90,7 +90,7 @@ test.describe('tuning a real vehicle', () => {
     await waitForStudio(page);
     await expect.poll(() => readSnapshot(page), READY).not.toBe(stock);
 
-    await page.getByTestId('tuning-tab-base').click();
+    // The vehicle can be changed from any tab
     await page.getByTestId('tuning-maker-select').selectOption('BMW');
     await page.getByTestId('tuning-vehicle-select').selectOption('bmw-x1');
     await expect(stage).toHaveAttribute('data-vehicle', 'bmw-x1');
@@ -103,10 +103,71 @@ test.describe('tuning a real vehicle', () => {
     await page.getByTestId('home-tuning-btn').click();
     await waitForStudio(page);
     await expect(stage).toHaveAttribute('data-vehicle', 'bmw-x1');
-    await page.getByTestId('tuning-use-3d').click();
+    await page.getByTestId('tuning-maker-select').selectOption('3D 차체');
+    await page.getByTestId('tuning-vehicle-select').selectOption('suv');
     await expect(stage).toHaveAttribute('data-vehicle', 'suv');
     await waitForStudio(page);
     await expect(page.getByTestId('tuning-tab-spoiler')).toBeVisible();
+  });
+});
+
+test.describe('keeping the tuned car in sight', () => {
+  const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/140.0.0.0 Safari/537.36';
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1';
+  const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36';
+
+  const openPanel = async (page: Page) => {
+    await page.goto('/?vehicle=hyundai-ioniq-5', { waitUntil: 'networkidle' });
+    await page.getByTestId('home-tuning-btn').click();
+    await waitForStudio(page);
+    await expect.poll(() => readSnapshot(page), READY).toContain('data:image/png');
+    await page.getByTestId('tuning-open-widget-btn').click();
+    return page.getByTestId('tuning-widget-panel');
+  };
+
+  test.describe('on a Mac', () => {
+    test.use({ userAgent: MAC });
+    test('explains the menu bar app, then hands the car over', async ({ page }) => {
+      test.setTimeout(90_000);
+      let isAppRunning = false;
+      const received: string[] = [];
+      await page.route('http://127.0.0.1:17321/sync', async (route) => {
+        if (!isAppRunning) return route.abort();
+        received.push(route.request().postData() ?? '');
+        return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*' } });
+      });
+      const panel = await openPanel(page);
+      await expect(panel).toContainText('./macos/build.sh --open');
+      isAppRunning = true;
+      await page.getByTestId('car-bar-retry-btn').click();
+      await expect(panel).toContainText('맥 상단바에');
+      await expect(panel).toContainText('표시했습니다');
+      expect(received.at(-1)).toContain('tunedCarState');
+    });
+  });
+
+  test.describe('on an iPhone', () => {
+    test.use({ userAgent: IPHONE, viewport: { width: 390, height: 780 } });
+    test('gives the lock screen widget code', async ({ page, context }) => {
+      test.setTimeout(90_000);
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      const panel = await openPanel(page);
+      await panel.getByTestId('copy-ios-widget-btn').click();
+      await expect(panel).toContainText('복사했습니다');
+      const code = await page.evaluate(() => navigator.clipboard.readText());
+      expect(code).toContain('accessoryRectangular');
+    });
+  });
+
+  test.describe('on Android', () => {
+    test.use({ userAgent: ANDROID, viewport: { width: 390, height: 780 } });
+    test('shows the car as a lock screen notification', async ({ page, context }) => {
+      test.setTimeout(90_000);
+      await context.grantPermissions(['notifications']);
+      const panel = await openPanel(page);
+      await panel.getByTestId('android-lockscreen-btn').click();
+      await expect(panel.getByRole('status')).toContainText('내 차를 표시했습니다');
+    });
   });
 });
 

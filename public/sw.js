@@ -11,13 +11,14 @@ self.addEventListener('message', (event) => {
   if (!data || data.type !== 'UPDATE_CAR_LOCKSCREEN_WIDGET') {
     return;
   }
-  const { title, body, icon, vehicleId } = data.payload || {};
+  const { title, body, icon, image, vehicleId } = data.payload || {};
   if (!title) return;
 
   event.waitUntil(
     self.registration.showNotification(title, {
       body: body || '터치하여 내 차 세차 가이드 열기',
       icon: icon || '/favicon.ico',
+      image,
       badge: icon || '/favicon.ico',
       tag: 'car-wash-lockscreen-widget',
       renotify: false,

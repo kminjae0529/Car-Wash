@@ -8,8 +8,8 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Zod](https://img.shields.io/badge/Zod_Validation-3E67B1?style=flat-square&logo=zod&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-200%2F200_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
-![Playwright](https://img.shields.io/badge/Playwright_E2E-103%2F103_PASS-2EAD33?style=flat-square&logo=playwright&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-209%2F209_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright_E2E-106%2F106_PASS-2EAD33?style=flat-square&logo=playwright&logoColor=white)
 
 ---
 
@@ -20,7 +20,7 @@
 | **프로젝트명** | 카워시 가이드 (Car Wash Guide) |
 | **플랫폼** | Next.js 16 풀스택 웹 · macOS 상단바 동반 앱 · 모바일 PWA |
 | **등록 데이터** | 12개 제조사 · 246개 차종 (100% 실사 PNG) · 세차용품 34종 · 8대 재질 |
-| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 200/200 · `E2E` 103/103 |
+| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 209/209 · `E2E` 106/106 |
 
 ### 화면별 사용 방법
 
@@ -169,16 +169,39 @@
 ![영상으로 360° 회전 차량 만들기](docs/media/05-video-360-quality-guide.png)
 
 ### 6) 멀티 플랫폼 위젯 (맥북 상단바 · 휴대폰 잠금화면)
-- `설정` 탭의 **위젯 및 360° 영상** 카드에서 엽니다. 맥북 상단바 동반 앱(`NSStatusBar`) · 독립 팝업 위젯(`/widget`) · 모바일 잠금화면 PWA 미리보기/알림을 뷰 전용으로 제공하며, 메인 화면의 도장+오염도 스냅샷을 동기화합니다.
+- `나만의 자동차 만들기`의 `위젯으로 띄우기`를 누르면 쓰고 있는 기기에 맞는 방법으로 이어집니다. `설정` 탭의 `상단바 · 잠금화면 위젯`에서도 열 수 있습니다.
+
+| 기기 | 표시되는 곳 | 준비 | 할 수 있는 것 |
+| :--- | :--- | :--- | :--- |
+| **맥** | 화면 맨 위 상단바의 빈 공간 | 상단바 앱 `CarBar` 실행 | 차를 누르면 그 안에서 차량 선택과 튜닝을 합니다. |
+| **iPhone** | 잠금화면의 시계 아래 | 무료 앱 Scriptable에 코드 붙여넣기 | 완성한 차를 봅니다. |
+| **Android** | 잠금화면의 알림 | 알림 허용, https 주소 | 완성한 차를 봅니다. |
+| **그 밖의 PC** | 떠 있는 작은 창 | 없음 | 차량 선택과 튜닝을 합니다. |
+
+- **맥 상단바 앱 켜기**: 개발 서버(`npm run dev`)를 켠 뒤, 맥의 터미널에서 프로젝트 폴더로 이동해 아래 명령을 실행합니다. Xcode 명령어 라인 도구(`xcode-select --install`)가 필요합니다.
+
+```bash
+./macos/build.sh --open
+```
+
+- 상단바의 차는 ⌘ 키를 누른 채 끌어 옮길 수 있고, 오른쪽 클릭하면 새로고침 · 사이트 주소 바꾸기 · 종료 메뉴가 나옵니다. 앱은 이 맥 안에서 온 요청만 받습니다(`macos/CarBar/main.swift`).
+- **알아 둘 점**
+  - 웹 브라우저만으로는 상단바나 잠금화면에 그릴 수 없어 위 준비가 필요합니다.
+  - 상단바에 아이콘이 많으면 맥이 차를 숨길 수 있습니다. 이때는 다른 아이콘을 줄여 주세요.
+  - iPhone 잠금화면 위젯은 시스템이 한 가지 색으로 그립니다. 차를 바꾸면 코드를 다시 복사해 붙여넣어야 합니다.
+  - Android 알림은 지우면 사라지며, 다시 켜면 표시됩니다.
 - 위젯 설정 창의 **위젯에 표시할 차**에서 내 차와 [나만의 자동차](#tuning-studio) 중 하나를 고를 수 있습니다.
 
-![뷰 전용 위젯 및 잠금화면 미리보기](docs/media/06-view-only-widgets.png)
+![상단바에서 여는 꾸미기 화면, iPhone 안내, 맥 안내](docs/media/15-car-widgets.png)
+
+> 왼쪽부터 맥 상단바의 차를 눌렀을 때 여는 화면, iPhone 안내, 맥 안내입니다.
 
 <a id="tuning-studio"></a>
 
 ### 7) 나만의 자동차 만들기 & 튜닝 위젯
 - 차량 선택 목록에 있는 246종 전부와 직접 등록한 차, 또는 3D 차체 4종 중에서 골라 부위별로 튜닝합니다. 부품을 바꾸면 카메라가 해당 부위로 이동하고 장착 과정을 애니메이션으로 보여 줍니다.
-- **여는 곳**: 메인 화면과 `설정` 탭의 `나만의 자동차 만들기`. 창 위쪽의 `위젯으로 띄우기`를 누르면 떠 있는 위젯 창(`/widget?mode=tuning`)에서도 같은 튜닝을 할 수 있습니다.
+- **여는 곳**: 메인 화면과 `설정` 탭의 `나만의 자동차 만들기`. 창 위쪽의 `위젯으로 띄우기`로 맥 상단바나 휴대폰 잠금화면에 띄울 수 있습니다.
+- **차량 선택**: 차 이름 아래의 제조사 · 차종 목록이 항상 보여, 어느 탭에서든 창을 닫지 않고 차를 바꿀 수 있습니다.
 
 | 부위 | 고를 수 있는 것 | 실차 사진 | 3D 차체 | 애니메이션 |
 | :--- | :--- | :---: | :---: | :--- |
@@ -197,7 +220,7 @@
   - 사진에는 스포일러, 유리, 서스펜션이 따로 나뉘어 있지 않아 위 표의 ❌ 항목은 3D 차체에서만 됩니다.
   - 사진에 휠이 거의 보이지 않는 16종(테슬라 모델 Y, BMW M8 등)은 휠과 캘리퍼를 바꿀 수 없고, 직접 찍은 영상의 차는 언더글로만 바꿀 수 있습니다.
   - 검은색 등 어두운 차를 찍은 사진은 흰색처럼 밝은 색으로 칠하면 얼룩져 보일 수 있습니다.
-  - 상단바와 잠금화면에는 완성한 차의 그림이 표시되며, 그 자리에서 튜닝할 수는 없습니다.
+  - 잠금화면에는 완성한 차의 그림만 표시되며, 그 자리에서 튜닝할 수는 없습니다.
 - 3D 모델 4종은 모두 출처를 밝히고 쓸 수 있는 CC BY 4.0 모델입니다. 제작자와 라이선스는 [모델 카탈로그](docs/VEHICLE_3D_MODELS_CATALOG.md)와 `차체` 탭에 표시합니다.
 
 ![실차 사진에 휠과 색을 바꾼 모습](docs/media/14-tuning-real-cars.png)
@@ -251,9 +274,9 @@
 
 - **Full-Stack**: Next.js 16 (App Router, Turbopack) · React 19 · TypeScript (`strict`) · Tailwind CSS v4 · Zod
 - **Design System**: Pretendard 가변 폰트(로컬 번들) · 흰색과 짙은 회색 중심의 화면 · 주황색 선택 표시 (`src/app/globals.css`, `src/app/garage.css`)
-- **Graphics & Widget**: Three.js (WebGL 3D) · HTML5 Canvas 2D · ONNX Runtime Web (배경 제거) · macOS Swift (`NSStatusBar` + `NSTrackingArea`) · PWA Service Worker (`public/sw.js`)
+- **Graphics & Widget**: Three.js (WebGL 3D) · HTML5 Canvas 2D · ONNX Runtime Web (배경 제거) · macOS Swift (`NSStatusBar` + `WKWebView`) · PWA Service Worker (`public/sw.js`)
 - **Open APIs**: Open-Meteo (기상·대기질) · NHTSA vPIC · OpenStreetMap Overpass & Nominatim · OSRM (도로 경로) · (선택) Kakao Local
-- **Verification**: Vitest (**200/200 PASS**) · Playwright E2E (**103/103 PASS**)
+- **Verification**: Vitest (**209/209 PASS**) · Playwright E2E (**106/106 PASS**)
 
 ```bash
 # 의존성 설치 및 로컬 실행
@@ -263,9 +286,9 @@ npm run dev         # http://localhost:3000
 # 5-Gate 하네스 전체 검증
 npm run typecheck   # tsc --noEmit (0 errors)
 npm run lint        # eslint src tests --max-warnings=0 (0 warnings)
-npm run test:run    # vitest run (200/200 PASS)
+npm run test:run    # vitest run (209/209 PASS)
 npm run build       # next build
-npm run test:e2e    # playwright test (103/103 PASS)
+npm run test:e2e    # playwright test (106/106 PASS)
 ```
 
 ### 🚀 Railway 배포 (Node.js 26.15.0 보안 패치 LTS)

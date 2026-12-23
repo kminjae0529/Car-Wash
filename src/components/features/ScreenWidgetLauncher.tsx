@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   BellRing,
-  Check,
-  Copy,
   ExternalLink,
   Laptop,
   MonitorUp,
@@ -18,6 +16,7 @@ import {
 import { CarSilhouette360 } from '@/components/features/CarSilhouette360';
 import { getTunedPaintLabel } from '@/lib/tuned-vehicle';
 import { TuningStudioModal } from '@/components/features/TuningStudioModal';
+import { IosWidgetSteps, MacBarSteps } from '@/components/features/WidgetGuides';
 import { Video360CaptureModal } from '@/components/features/Video360CaptureModal';
 import { getVehicleTurntableData } from '@/data/vehicle-photos';
 import { resolveActiveColor, useUserTurntable } from '@/lib/user-turntable-registry';
@@ -37,6 +36,11 @@ import {
   updateTunedCar,
 } from '@/lib/tuned-car-storage';
 import { openTuningWidget, openWidgetWindow } from '@/lib/widget-window';
+import {
+  buildIosWidgetScript,
+  LOCK_SCREEN_MESSAGES,
+  showOnLockScreen,
+} from '@/lib/lock-screen-widget';
 import { getCarMoodReaction } from '@/lib/car-mood-reaction';
 import type { SurfaceMaterialId, VehicleModel } from '@/types/wash';
 
@@ -90,7 +94,6 @@ export function ScreenWidgetLauncher({
   const [lockScreenFeedback, setLockScreenFeedback] = useState<string | null>(
     null,
   );
-  const [copiedScript, setCopiedScript] = useState(false);
   const [liveSnapshotUrl, setLiveSnapshotUrl] = useState<string | null>(null);
   const pillPreviewRef = useRef<HTMLDivElement | null>(null);
 
@@ -242,14 +245,15 @@ export function ScreenWidgetLauncher({
 
       // Push live telemetry + exact dirty/recolored PNG to native macOS Menu Bar app
       // Use text/plain so Chrome/Safari sends a direct CORS simple request with zero preflight issues
-      if (window.location.port === '3000') {
+      // A tuned car is handed over by its own button, so an older copy never replaces it
+      if (window.location.port === '3000' && !isTunedShown) {
         const payload = {
           vehicleId: vehicle.id,
-          brand: isTunedShown ? '' : vehicle.brand,
-          modelNameKo: isTunedShown ? tuned.car.name : displayName,
+          brand: vehicle.brand,
+          modelNameKo: displayName,
           colorNameKo: sharedColorName,
-          colorHex: isTunedShown ? tuned.car.paintHex : selectedColor.hex,
-          dirtScore: isTunedShown ? 0 : dirt.overallDirtScore,
+          colorHex: selectedColor.hex,
+          dirtScore: dirt.overallDirtScore,
           statusText: sharedStatus,
           imageSrc: primaryImageSrc,
           snapshotDataUrl: snapshotDataUrl ?? undefined,
@@ -320,78 +324,17 @@ export function ScreenWidgetLauncher({
     await openWidgetWindow(widgetUrl, { width: 320, height: 290 });
   }, [vehicle.id, materialId]);
 
-  const handleEnableMobileLockScreen = async () => {
-    if (
-      typeof window === 'undefined' ||
-      !('Notification' in window) ||
-      !('serviceWorker' in navigator)
-    ) {
-      setLockScreenFeedback(
-        '이 브라우저에서는 잠금화면 실시간 알림을 지원하지 않습니다. iOS Safari에서는 먼저 "홈 화면에 추가" 후 실행해 주세요.',
-      );
-      return;
-    }
-
-    try {
-      const reg = await navigator.serviceWorker.register('/sw.js');
-      const perm = await Notification.requestPermission();
-      if (perm !== 'granted') {
-        setLockScreenFeedback(
-          '알림 권한이 거부되었습니다. 휴대폰 설정에서 알림을 허용하면 잠금화면에 내 차 위젯이 상시 표시됩니다.',
-        );
-        return;
-      }
-      await navigator.serviceWorker.ready;
-      (reg.active ?? reg.installing ?? reg.waiting)?.postMessage({
-        type: 'UPDATE_CAR_LOCKSCREEN_WIDGET',
-        payload: {
-          vehicleId: vehicle.id,
-          title: `${sharedName} · ${sharedStatus}`,
-          body: sharedColorName,
-          icon: sharedImage ?? primaryImageSrc,
-        },
-      });
-      setLockScreenEnabled(true);
-      setLockScreenFeedback(
-        '잠금화면 실시간 내 차 위젯이 활성화되었습니다! 이제 휴대폰 잠금화면에서 차량 상태와 청결도를 바로 확인할 수 있습니다.',
-      );
-    } catch {
-      setLockScreenFeedback(
-        '서비스 워커 등록 중 오류가 발생했습니다. HTTPS 또는 localhost 환경에서 다시 시도해 주세요.',
-      );
-    }
+  const lockScreenCar = {
+    name: sharedName,
+    status: sharedStatus,
+    colorName: sharedColorName,
+    picture: sharedImage,
   };
 
-  const iosScriptableCode = `// iOS 잠금화면 위젯 (무료 Scriptable 앱에 붙여넣기)
-const CAR_NAME = ${JSON.stringify(sharedName)};
-const COLOR_NAME = "${sharedColorName}";
-const STATUS = "${sharedStatus}";
-const w = new ListWidget();
-w.backgroundColor = new Color("#0f172a");
-const title = w.addText("🚗 " + CAR_NAME);
-title.font = Font.boldSystemFont(12);
-title.textColor = Color.white();
-w.addSpacer(2);
-const sub = w.addText(STATUS + " · " + COLOR_NAME);
-sub.font = Font.systemFont(11);
-sub.textColor = new Color("#34d399");
-${
-  isTunedShown && tuned.snapshot
-    ? `const picture = w.addImage(Image.fromData(Data.fromBase64String("${tuned.snapshot.split(',')[1]}")));
-picture.imageSize = new Size(64, 36);
-`
-    : ''
-}Script.setWidget(w);
-Script.complete();`;
-
-  const handleCopyIosWidgetCode = async () => {
-    try {
-      await navigator.clipboard.writeText(iosScriptableCode);
-      setCopiedScript(true);
-      window.setTimeout(() => setCopiedScript(false), 2500);
-    } catch {
-      setCopiedScript(false);
-    }
+  const handleEnableMobileLockScreen = async () => {
+    const result = await showOnLockScreen(vehicle.id, lockScreenCar);
+    if (result === 'shown') setLockScreenEnabled(true);
+    setLockScreenFeedback(LOCK_SCREEN_MESSAGES[result]);
   };
 
   return (
@@ -586,7 +529,8 @@ Script.complete();`;
       {isTuningOpen ? (
         <TuningStudioModal
           currentVehicleId={vehicle.id}
-          onClose={() => setIsTuningOpen(false)} />
+          onClose={() => setIsTuningOpen(false)}
+        />
       ) : null}
 
       {isModalOpen ? (
@@ -604,7 +548,7 @@ Script.complete();`;
                   위젯 설정
                 </p>
                 <h3 className="mt-1 text-base font-bold text-slate-950 sm:text-lg">
-                  맥북 상단바(날짜·시간 옆) &amp; 휴대폰 잠금화면 위젯
+                  맥 상단바 &amp; 휴대폰 잠금화면 위젯
                 </h3>
               </div>
               <button
@@ -661,18 +605,18 @@ Script.complete();`;
                 <div className="space-y-2">
                   <div className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
                     <Laptop className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                    MacBook 상단 메뉴바 (날짜·시간 옆)
+                    맥 상단바
                   </div>
-                  <p className="text-xs leading-relaxed text-slate-700">
-                    맥북 우측 상단 <strong>날짜·시간 왼쪽 메뉴바</strong>에{' '}
-                    <strong>{sharedName} · {sharedStatus}</strong> 미니 차량
-                    뷰 전용 위젯이 실시간 표시됩니다. 차량 상태 수정은 메인 웹/앱 화면에서
-                    진행합니다.
+                  <p className="text-sm leading-relaxed text-slate-700">
+                    상단바의 빈 공간에 <strong>{sharedName} · {sharedStatus}</strong>를 표시합니다.
+                    차를 누르면 그 안에서 차량을 고르고 꾸밀 수 있습니다.
                   </p>
-                  <p className="text-[11px] text-slate-500">
-                    웹 브라우저에서도 아래 버튼으로 항상 위에 떠 있는 독립 미니 위젯 창을
-                    바로 분리할 수 있습니다.
-                  </p>
+                  <details>
+                    <summary className="min-h-10 cursor-pointer py-2 text-sm font-bold text-slate-900">
+                      상단바 앱 켜는 방법
+                    </summary>
+                    <MacBarSteps />
+                  </details>
                 </div>
 
                 <div className="mt-4 flex flex-col gap-2">
@@ -738,27 +682,16 @@ Script.complete();`;
                   >
                     <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
                     {lockScreenEnabled
-                      ? '잠금화면 실시간 위젯 켜짐 (갱신하기)'
-                      : '휴대폰 잠금화면 실시간 위젯 켜기'}
+                      ? '잠금화면 알림 켜짐 (갱신하기)'
+                      : 'Android 잠금화면 알림 켜기'}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyIosWidgetCode()}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-slate-200 transition hover:bg-slate-800"
-                  >
-                    {copiedScript ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                        iOS 잠금화면 위젯 코드 복사됨!
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                        iOS 잠금화면 고정 위젯(Scriptable) 복사
-                      </>
-                    )}
-                  </button>
+                  <details>
+                    <summary className="min-h-10 cursor-pointer py-2 text-sm font-bold">
+                      iPhone 잠금화면 위젯 만드는 방법
+                    </summary>
+                    <IosWidgetSteps script={buildIosWidgetScript(lockScreenCar)} />
+                  </details>
                 </div>
               </div>
             </div>
