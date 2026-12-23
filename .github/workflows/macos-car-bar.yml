@@ -29,9 +29,19 @@ jobs:
           done
           test "$(send http://localhost:3000 '{"modelNameKo":"테스트"}')" = 204
           picture=$(base64 -i macos/CarBar/sample.png | tr -d '\n')
-          test "$(send http://localhost:3000 "{\"modelNameKo\":\"테스트\",\"snapshotDataUrl\":\"data:image/png;base64,$picture\"}")" = 204
+          body='{"modelNameKo":"번개호","snapshotDataUrl":"data:image/png;base64,'$picture'"}'
+          test "$(send http://localhost:3000 "$body")" = 204
+          sleep 2
+          screencapture -x menubar.png || true
           defaults read app.carwashguide.carbar lastPicture > /dev/null
           test "$(send http://localhost:3000 'broken')" = 400
           test "$(send https://example.com '{"modelNameKo":"테스트"}')" = 403
           defaults read app.carwashguide.carbar lastTitle
           pgrep -x CarBar
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: menubar
+          path: menubar.png
+          if-no-files-found: ignore
+          retention-days: 3
