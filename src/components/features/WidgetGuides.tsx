@@ -63,8 +63,8 @@ export function MacBarSteps() {
       <ol className="list-decimal space-y-1 pl-5 text-sm leading-relaxed">
         <li>맥의 터미널에서 프로젝트 폴더로 이동합니다.</li>
         <li>
-          아래 명령을 실행하면 상단바의 빈 공간에 차가 나타납니다. 맥을 다시 켰을 때는 한 번 더
-          실행해 주세요.
+          아래 명령을 실행하면 상단바의 빈 공간에 차가 나타납니다. 다음부터는 맥을 켤 때
+          자동으로 실행됩니다(macOS 13 이상).
         </li>
       </ol>
       <code className="block rounded-lg bg-slate-900 px-3 py-2 font-mono text-xs text-white">
