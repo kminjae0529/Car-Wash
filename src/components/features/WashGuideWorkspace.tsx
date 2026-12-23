@@ -923,7 +923,7 @@ export function WashGuideWorkspace({
             <section
               aria-label="주요 카테고리 바로가기"
               data-testid="home-visual-categories"
-              className="border-t border-slate-200 py-8"
+              className="mx-auto w-(--content) border-t border-slate-200 py-8"
             >
               <div className="grid gap-5 sm:grid-cols-2">
                 <button
@@ -1005,7 +1005,7 @@ export function WashGuideWorkspace({
 
       {/* TAB 2: WEATHER & WASH LOG — DEDICATED CATEGORY */}
       {activeTab === 'washlog' || activeTab === 'all' ? (
-        <div className="space-y-6" data-testid="tab-panel-washlog">
+        <div className="mx-auto w-(--content) space-y-6" data-testid="tab-panel-washlog">
           <div className="grid gap-12 border-t border-slate-200 py-10 lg:grid-cols-12">
             <div className="min-w-0 lg:col-span-6">
               <WashWeatherChecklist
