@@ -1,4 +1,6 @@
 import {
+  completeWashBay,
+  enterWashBay,
   expect,
   expectNoHorizontalOverflow,
   installNoPaidApiGuard,
@@ -11,6 +13,7 @@ import {
   waitForStageVisualReady,
   waitForSwatchChangeSettled,
   type StageVisualSignature,
+  openVehiclePicker,
 } from './helpers';
 
 test.describe('Tier 3 — 6-Brand End-to-End Pairwise Flow, Garage Save, Widget Sync & VR360 Retention', () => {
@@ -19,7 +22,7 @@ test.describe('Tier 3 — 6-Brand End-to-End Pairwise Flow, Garage Save, Widget 
   }) => {
     const guard = installNoPaidApiGuard(page);
     await page.goto('/?tab=home', { waitUntil: 'networkidle' });
-    await page.getByTestId('home-toggle-vehicle-picker').click();
+    await openVehiclePicker(page);
 
     // 1. Origin filter -> Brand -> Model
     await page.getByTestId('origin-filter-import').click();
@@ -50,9 +53,8 @@ test.describe('Tier 3 — 6-Brand End-to-End Pairwise Flow, Garage Save, Widget 
     await matteOrOtherTab.click();
     await expect(matteOrOtherTab).toHaveAttribute('aria-selected', 'true');
 
-    // 4. Open editor & select non-default OEM color swatch
-    await page.getByTestId('toggle-car-editor-btn').click();
-    const editorPanel = page.getByTestId('car-state-editor-panel');
+    // 4. Select non-default OEM color swatch
+    const editorPanel = page.getByTestId('home-oem-color-picker');
     await expect(editorPanel).toBeVisible();
 
     const unselectedSwatch = editorPanel
@@ -78,6 +80,7 @@ test.describe('Tier 3 — 6-Brand End-to-End Pairwise Flow, Garage Save, Widget 
     await waitForStageVisualReady(page);
 
     // 6. Save My Garage -> "내 차고 저장됨"
+    await page.getByTestId('nav-tab-washlog').click();
     await page.getByTestId('save-my-garage-btn').click();
     await expect(page.getByTestId('wash-log-panel')).toContainText('내 차고 저장됨');
 
@@ -86,6 +89,7 @@ test.describe('Tier 3 — 6-Brand End-to-End Pairwise Flow, Garage Save, Widget 
     await expect(headerTrigger).toBeVisible();
     await expect(headerTrigger).toContainText(selectedModelName);
 
+    await page.getByTestId('nav-tab-settings').click();
     await page.getByTestId('mobile-lockscreen-widget-btn').click();
     const widgetModal = page.getByTestId('widget-setup-modal');
     await expect(widgetModal).toBeVisible();
@@ -106,7 +110,7 @@ test.describe('Tier 3 — 6-Brand End-to-End Pairwise Flow, Garage Save, Widget 
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/?tab=home', { waitUntil: 'domcontentloaded' });
 
-    await page.getByTestId('home-toggle-vehicle-picker').click();
+    await openVehiclePicker(page);
     await page.getByTestId('origin-filter-domestic').click();
     await page.getByTestId('brand-btn-현대자동차').click();
 
@@ -116,8 +120,7 @@ test.describe('Tier 3 — 6-Brand End-to-End Pairwise Flow, Garage Save, Widget 
     await firstModelBtn.click();
     const modelName = (await firstModelBtn.locator('span').first().innerText()).trim();
 
-    await page.getByTestId('toggle-car-editor-btn').click();
-    const editorPanel = page.getByTestId('car-state-editor-panel');
+    const editorPanel = page.getByTestId('home-oem-color-picker');
     const unselectedSwatch = editorPanel
       .locator('[data-testid^="color-swatch-"][aria-pressed="false"]')
       .first();
@@ -127,7 +130,9 @@ test.describe('Tier 3 — 6-Brand End-to-End Pairwise Flow, Garage Save, Widget 
       await expect(page.getByTestId(swatchTestId)).toHaveAttribute('aria-pressed', 'true');
     }
 
+    await enterWashBay(page);
     await page.getByTestId('dirt-overall-number-input').fill('55');
+    await completeWashBay(page);
     await expect(page.getByTestId('car-360-stage')).toHaveAttribute('data-dirt-score', '55');
 
     const mobileWidget = page.getByTestId('mobile-floating-car-widget');
@@ -159,7 +164,7 @@ test.describe('Tier 3 — 6-Brand End-to-End Pairwise Flow, Garage Save, Widget 
   }) => {
     const guard = installNoPaidApiGuard(page);
     await page.goto('/?tab=home', { waitUntil: 'networkidle' });
-    await page.getByTestId('home-toggle-vehicle-picker').click();
+    await openVehiclePicker(page);
 
     // Find a vr360 vehicle dynamically
     const brandButtons = page.locator(
@@ -181,8 +186,7 @@ test.describe('Tier 3 — 6-Brand End-to-End Pairwise Flow, Garage Save, Widget 
     }
     expect(foundVr360).toBe(true);
 
-    await page.getByTestId('toggle-car-editor-btn').click();
-    const editorPanel = page.getByTestId('car-state-editor-panel');
+    const editorPanel = page.getByTestId('home-oem-color-picker');
     await expect(editorPanel).toBeVisible();
 
     const defaultSwatch = editorPanel

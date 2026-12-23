@@ -655,10 +655,10 @@ test.describe('Tier 1 — Core Feature Contracts (F1–F5)', () => {
     expect(['A', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA']).toContain(activeTag);
 
     // Activate material button via keyboard Enter and verify URL state transition
+    // (OEM color swatches also carry a 무광 badge, so target the material tablist)
     const matteButton = page
+      .getByRole('tablist', { name: '내·외장 재질 선택' })
       .getByRole('tab', { name: /무광|Matte/i })
-      .or(page.getByRole('radio', { name: /무광|Matte/i }))
-      .or(page.getByRole('button', { name: /무광|Matte/i }))
       .first();
     await expect(matteButton).toBeVisible();
     await matteButton.focus();

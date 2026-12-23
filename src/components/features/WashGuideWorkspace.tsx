@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ArrowRight,
-  ChevronDown,
   ChevronUp,
   MapPin,
   Sparkles,
@@ -779,39 +778,6 @@ export function WashGuideWorkspace({
       {activeTab === 'home' || activeTab === 'all' ? (
         <div className="garage-home" data-testid="tab-panel-home">
           <MyCarGarageWidget
-            tools={
-              <>
-                <ScreenWidgetLauncher
-                  vehicle={selectedVehicle}
-                  materialId={materialId}
-                  overridePhotoSrc={
-                    selectedYearByVehicle[selectedVehicle.id]?.overridePhotoSrc
-                  }
-                />
-                <div className="vehicle-picker">
-                  <button
-                    type="button"
-                    data-testid="home-toggle-vehicle-picker"
-                    disabled={!interactive}
-                    aria-expanded={isHomeVehiclePickerOpen}
-                    onClick={() => setIsHomeVehiclePickerOpen((prev) => !prev)}
-                    className="tool-line"
-                  >
-                    {isHomeVehiclePickerOpen ? (
-                      <>
-                        차량 선택 닫기
-                        <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                      </>
-                    ) : (
-                      <>
-                        차량 · 연식 · 재질 변경
-                        <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                      </>
-                    )}
-                  </button>
-                </div>
-              </>
-            }
             vehicle={selectedVehicle}
             materialId={materialId}
             selectedYearLabel={
@@ -845,6 +811,18 @@ export function WashGuideWorkspace({
 
           {isHomeVehiclePickerOpen ? (
             <div className="mt-4 border-t border-slate-200 pt-4">
+              <div className="vehicle-picker">
+                <button
+                  type="button"
+                  data-testid="home-toggle-vehicle-picker"
+                  aria-expanded
+                  onClick={() => setIsHomeVehiclePickerOpen(false)}
+                  className="tool-line"
+                >
+                  차량 선택 닫기
+                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
               <VehicleMaterialSelector
                 vehicles={catalog.vehicles}
                 materials={catalog.materials}
@@ -1126,6 +1104,15 @@ export function WashGuideWorkspace({
             isFloatingWidgetOpen={isFloatingWidgetOpen}
             onToggleFloatingWidget={() =>
               setIsFloatingWidgetOpen((prev) => !prev)
+            }
+            widgetTools={
+              <ScreenWidgetLauncher
+                vehicle={selectedVehicle}
+                materialId={materialId}
+                overridePhotoSrc={
+                  selectedYearByVehicle[selectedVehicle.id]?.overridePhotoSrc
+                }
+              />
             }
             onOpenVehicleSelector={() => {
               setActiveTab('home');

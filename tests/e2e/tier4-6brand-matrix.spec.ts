@@ -12,6 +12,8 @@ import {
   waitForSwatchChangeSettled,
   readStageVisualSignature,
   type StageVisualSignature,
+  openVehiclePicker,
+  vehicleHeadingRegex,
 } from './helpers';
 
 test.describe('Tier 4 — Full 6-Brand x All Models x All OEM Colors Rendering Matrix', () => {
@@ -31,20 +33,17 @@ test.describe('Tier 4 — Full 6-Brand x All Models x All OEM Colors Rendering M
       ).toBeGreaterThanOrEqual(1);
 
       await page.goto('/?tab=home', { waitUntil: 'domcontentloaded' });
-      await page.getByTestId('home-toggle-vehicle-picker').click();
-      await page.getByTestId('toggle-car-editor-btn').click();
+      await openVehiclePicker(page);
 
       const quickJump = page.locator('select[name="vehicleId"]').first();
       const garageHeading = page.getByTestId('my-car-garage-widget').locator('h2');
-      const editorPanel = page.getByTestId('car-state-editor-panel');
+      const editorPanel = page.getByTestId('home-oem-color-picker');
       await expect(editorPanel).toBeVisible();
 
       for (const vehicle of brandVehicles) {
         await selectVehicleViaQuickJump(page, vehicle.id);
         await expect(quickJump).toHaveValue(vehicle.id);
-        await expect(garageHeading).toContainText(
-          `${vehicle.brand} ${vehicle.modelNameKo} (`,
-        );
+        await expect(garageHeading).toContainText(vehicleHeadingRegex(vehicle));
         await expect(editorPanel).toContainText(
           `${vehicle.modelNameKo} 출시 순정 색상 (`,
         );

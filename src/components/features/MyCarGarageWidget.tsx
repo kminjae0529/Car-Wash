@@ -82,7 +82,6 @@ import type {
 } from '@/types/wash';
 
 export interface MyCarGarageWidgetProps {
-  tools: React.ReactNode;
   vehicle: VehicleModel;
   materialId: SurfaceMaterialId;
   selectedYearLabel?: string;

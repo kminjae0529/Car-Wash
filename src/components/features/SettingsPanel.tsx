@@ -14,6 +14,7 @@ import {
   RotateCcw,
   Settings,
   SlidersHorizontal,
+  Smartphone,
   Trash2,
 } from 'lucide-react';
 import {
@@ -50,6 +51,7 @@ export interface SettingsPanelProps {
   isFloatingWidgetOpen: boolean;
   onToggleFloatingWidget: () => void;
   onOpenVehicleSelector?: () => void;
+  widgetTools?: React.ReactNode;
 }
 
 const SHORT_ANGLE_LABELS: Record<CarAngleId, string> = {
@@ -69,6 +71,7 @@ export function SettingsPanel({
   isFloatingWidgetOpen,
   onToggleFloatingWidget,
   onOpenVehicleSelector,
+  widgetTools,
 }: SettingsPanelProps) {
   const garageState = useSyncExternalStore(
     subscribeGarageStore,
@@ -213,7 +216,7 @@ export function SettingsPanel({
         </div>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* 1. 4-Angle 360° Real Car Photo Registration (Moved from Bay Editor) */}
         <div
           data-testid="settings-angle-photos-card"
@@ -622,6 +625,20 @@ export function SettingsPanel({
             </button>
           </div>
         </div>
+
+        {/* 5. Screen / Lock-Screen Widgets & 360° Video Capture */}
+        {widgetTools ? (
+          <div
+            data-testid="settings-widget-tools-card"
+            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-2"
+          >
+            <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
+              <Smartphone className="h-4 w-4 text-sky-700" aria-hidden="true" />
+              위젯 및 360° 영상
+            </h3>
+            {widgetTools}
+          </div>
+        ) : null}
       </div>
     </section>
   );

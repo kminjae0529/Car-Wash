@@ -1,7 +1,13 @@
-import { expect, test } from './helpers';
+import {
+  completeWashBay,
+  enterWashBay,
+  expect,
+  openVehiclePicker,
+  test,
+} from './helpers';
 
 test.describe('Tier 5 — 4-Tab Menu, My Car Hero Tap-to-Edit, 360° VR, Dirtiness & Car Wash Finder', () => {
-  test('T5-1: Home shows My Car Hero first, tapping car opens editor, color/dirt/wash-complete & floating widget work', async ({
+  test('T5-1: Home shows My Car Hero first, tapping car opens wash bay, color/dirt/wash-complete & floating widget work', async ({
     page,
   }) => {
     await page.goto('/');
@@ -11,17 +17,13 @@ test.describe('Tier 5 — 4-Tab Menu, My Car Hero Tap-to-Edit, 360° VR, Dirtine
     await expect(page.getByTestId('my-car-garage-widget')).toBeVisible();
     await expect(page.getByTestId('car-state-editor-panel')).toHaveCount(0);
 
-    // Tap directly on the car stage to open the editor panel
-    await page.getByTestId('car-360-stage').click();
-    await expect(page.getByTestId('car-state-editor-panel')).toBeVisible();
-
     // Change color swatch dynamically (works across any vehicle's OEM palette)
     const swatches = page
-      .getByTestId('car-state-editor-panel')
+      .getByTestId('home-oem-color-picker')
       .locator('[data-testid^="color-swatch-"]');
     expect(await swatches.count()).toBeGreaterThanOrEqual(2);
     const unselectedSwatch = page
-      .getByTestId('car-state-editor-panel')
+      .getByTestId('home-oem-color-picker')
       .locator('[data-testid^="color-swatch-"][aria-pressed="false"]')
       .first();
     const chosenSwatchTestId = await unselectedSwatch.getAttribute('data-testid');
@@ -53,15 +55,22 @@ test.describe('Tier 5 — 4-Tab Menu, My Car Hero Tap-to-Edit, 360° VR, Dirtine
     await headerPopover.getByRole('button', { name: '차량 선택 닫기' }).click();
     await expect(headerPopover).toHaveCount(0);
 
-    // Apply dirtiness via numeric input -> car gets dirty & dirt zone markers appear on the car
+    // Tap the car to enter the wash bay, set dirtiness there, and see it on the home car
+    await enterWashBay(page);
     await page.getByTestId('dirt-overall-number-input').fill('72');
+    await expect(page.getByTestId('wash-bay-3d-canvas-wrapper')).toHaveAttribute(
+      'data-dirt-score',
+      '72',
+    );
+    await completeWashBay(page);
     await expect(page.getByTestId('car-360-stage')).toHaveAttribute(
       'data-dirt-score',
       '72',
     );
     await expect(page.getByTestId('car-dirt-badge')).toContainText('오염도 72%');
-    await expect(page.getByTestId('dirt-zone-marker-mudLevel')).toBeVisible();
-    await expect(page.getByTestId('dirt-zone-marker-bugLevel')).toBeVisible();
+
+    // Widget tools live in the Settings tab
+    await page.getByTestId('nav-tab-settings').click();
     await expect(
       page.getByTestId('screen-widget-dirt-badge'),
     ).toContainText('오염도 72%');
@@ -83,7 +92,7 @@ test.describe('Tier 5 — 4-Tab Menu, My Car Hero Tap-to-Edit, 360° VR, Dirtine
     await expect(mobileWidget.getByTestId('car-360-stage-compact')).toBeVisible();
     await expect(mobileWidget).toContainText('72%');
 
-    await page.getByTestId('toggle-floating-widget-btn').click();
+    await page.getByTestId('settings-toggle-floating-widget').click();
     await expect(mobileWidget).toHaveCount(0);
     await expect(page.getByTestId('reopen-mini-widget-btn')).toBeVisible();
     await page.getByTestId('reopen-mini-widget-btn').click();
@@ -91,7 +100,8 @@ test.describe('Tier 5 — 4-Tab Menu, My Car Hero Tap-to-Edit, 360° VR, Dirtine
 
     // Restore desktop viewport & wash complete resets dirt back to 0
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.getByTestId('wash-complete-btn').click();
+    await page.getByTestId('nav-tab-home').click();
+    await page.getByTestId('home-wash-complete-btn').click();
     await expect(page.getByTestId('car-360-stage')).toHaveAttribute(
       'data-dirt-score',
       '0',
@@ -106,7 +116,7 @@ test.describe('Tier 5 — 4-Tab Menu, My Car Hero Tap-to-Edit, 360° VR, Dirtine
     // Verify vr360 scrubber cleanly (covering kia-stinger when vr360, or falling back dynamically to a 360° model)
     const scrubber = page.getByTestId('car-360-scrubber');
     if ((await scrubber.count()) === 0) {
-      await page.getByTestId('home-toggle-vehicle-picker').click();
+      await openVehiclePicker(page);
       const brandButtons = page.locator('[data-testid="brand-selector-group"] [data-testid^="brand-btn-"]');
       const brandCount = await brandButtons.count();
       let pickedVr360 = false;
@@ -126,9 +136,7 @@ test.describe('Tier 5 — 4-Tab Menu, My Car Hero Tap-to-Edit, 360° VR, Dirtine
     }
     await expect(scrubber).toBeVisible();
 
-    // Open editor via toggle button
-    await page.getByTestId('toggle-car-editor-btn').click();
-    await expect(page.getByTestId('car-state-editor-panel')).toBeVisible();
+    await enterWashBay(page);
 
     const pngBase64 =
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN48+bNfwAIrgN/2e3rVwAAAABJRU5ErkJggg==';
@@ -144,12 +152,17 @@ test.describe('Tier 5 — 4-Tab Menu, My Car Hero Tap-to-Edit, 360° VR, Dirtine
       '사진 오염도 분석 완료',
     );
 
-    // Upload front angle photo -> switches to 360° photo mode
+    await completeWashBay(page);
+
+    // Upload front angle photo in Settings -> home switches to 360° photo mode
+    await page.getByTestId('nav-tab-settings').click();
     await page.getByTestId('angle-photo-input-front').setInputFiles({
       name: 'my-car-front.png',
       mimeType: 'image/png',
       buffer,
     });
+    await expect(page.getByTestId('settings-status-notice')).toContainText('등록되었습니다');
+    await page.getByTestId('nav-tab-home').click();
     await expect(page.getByTestId('garage-mode-photos')).toHaveAttribute(
       'aria-selected',
       'true',
