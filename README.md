@@ -1,15 +1,15 @@
 # 🚗 카워시 가이드 (Car Wash Guide)
 
 > **수천만~수억 원의 고가 자산인 차량을, 누구나 도장 손상 없이 체계적으로 관리할 수 있도록.**  
-> 기후 예보 기반 세차 판단 · 재질별 안전 세차용품 추천 · 360° 어라운드 뷰 & 무료 Canvas 도장 리컬러링 · 360° 동영상 품질 진단 · 맥북 상단바/휴대폰 잠금화면 뷰 위젯 · 실시간 GPS 세차장 레이더를 통합한 풀스택 서버리스 웹 애플리케이션입니다.
+> 기후 예보 기반 세차 판단 · 재질별 안전 세차용품 추천 · 360° 어라운드 뷰 & 무료 Canvas 도장 리컬러링 · 내 영상으로 만드는 360° 차량 · 맥북 상단바/휴대폰 잠금화면 뷰 위젯 · 실시간 GPS 세차장 레이더를 통합한 풀스택 서버리스 웹 애플리케이션입니다.
 
 ![Next.js](https://img.shields.io/badge/Next.js_16-000000?style=flat-square&logo=nextdotjs&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-149ECA?style=flat-square&logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Zod](https://img.shields.io/badge/Zod_Validation-3E67B1?style=flat-square&logo=zod&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-160%2F160_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
-![Playwright](https://img.shields.io/badge/Playwright_E2E-94%2F94_PASS-2EAD33?style=flat-square&logo=playwright&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-179%2F179_PASS-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright_E2E-98%2F98_PASS-2EAD33?style=flat-square&logo=playwright&logoColor=white)
 
 ---
 
@@ -20,7 +20,7 @@
 | **프로젝트명** | 카워시 가이드 (Car Wash Guide) |
 | **플랫폼** | Next.js 16 풀스택 웹 · macOS 상단바 동반 앱 · 모바일 PWA |
 | **등록 데이터** | 12개 제조사 · 246개 차종 (100% 실사 PNG) · 세차용품 34종 · 8대 재질 |
-| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 160/160 · `E2E` 94/94 |
+| **검증 결과** | `tsc` 0 에러 · `ESLint` 0 경고 · `Vitest` 179/179 · `E2E` 98/98 |
 
 ### 화면별 사용 방법
 
@@ -76,6 +76,7 @@
   - 단면 이미지밖에 없는 차종은 사용자가 360° 회전이나 도장 색상 변경 시 불편함과 이질감을 느낄 수 있었습니다.
 - **해결 방법**:
   - **사용자 360° 동영상 촬영 규칙 & 품질 분석기 구현** (`src/lib/video-360-analyzer.ts`, `Video360CaptureModal.tsx`): 촬영 전 **4대 규칙(밝기·채도·속도·4구간 완주)**을 먼저 안내한 뒤, 업로드한 영상에서 12프레임을 로컬 분석해 **밝기 · 채도 · 촬영 속도 · 더 찍어야 하는 구간(전면/우측/후면/좌측)**을 진단하고 4방면 프레임을 바로 적용할 수 있게 했습니다.
+  - **영상 → 360° 회전 차량 변환** (`src/lib/video-turntable-builder.ts`): 360° 사진이 없는 차와 목록에 없는 차는 사용자가 한 바퀴 돌며 찍은 영상으로 직접 만들 수 있게 했습니다. 서버나 유료 AI 없이 브라우저에서 변환합니다.
   - **131종 실사 컷아웃 자동화**: 단종·수입차 131종은 Wikimedia Commons(CC 무료 라이선스) 실제 차량 사진에 **macOS Apple Vision(Neural Engine)** 로컬 배경 제거를 적용해 전 차종(246종)을 100% 실사로 통일했습니다.
 
 ### ② 무료 클라이언트 Canvas 도장 리컬러링의 색상 깨짐 & 경계 번짐
@@ -107,8 +108,8 @@
 
 ### 1) 내 차 · 스튜디오 전시 & 세차 게러지 베이(시선 추적 카메라 줌)
 - **홈 스튜디오(첫 화면)**: 360° 차량과 모델명·연식·청결도, 그리고 **출시 순정 색상 선택**을 첫 화면에 깔끔하게 배치해 메인에서 바로 도장 색상을 바꿀 수 있으며, 배경 필름 그레인·대형 패럴랙스 워터마크·마우스 3D 틸트·스플릿 텍스트 리빌·에디토리얼 마키 등 프리미엄 모션(`prefers-reduced-motion` 준수)을 적용했습니다.
-- **Three.js 3D 셀프 세차장 베이(`BAY 01 · 3D 셀프 세차장`)**: 차량을 클릭하면 위젯 전체 영역이 360° 무이음 원통형 실사 벽면·천장 헥사곤 LED·습식 에폭시 바닥(주차선·황색 스토퍼·배수 그레이팅)·`RoomEnvironment` 반사광·바닥 그림자·8방향 바닥 이동 링으로 구성된 **3D 세차장 게러지(`WashBay3DCanvas`)**로 전환됩니다. 360° 사진이 있는 43종은 **사진에서 복원한 3D 메시**로 입고됩니다. 메인 화면과 공용 렌더러(`src/lib/car-frame-renderer.ts`)로 그린 순정 도장·7부위 오염을 메시에 투영하므로 모습이 같고, 메인에서 보던 각도 그대로 입장해 끊김 없이 360° 회전하며 젖은 바닥에 반사됩니다(`src/lib/photo-car-rig.ts`). 메시는 `scripts/build-photo-meshes.py`가 사진의 윤곽선으로 만듭니다. 나머지 차종은 사진을 바닥에 세워 보여 주며(`src/lib/wash-bay-car-layout.ts`), 사진이 한 각도뿐인 200종은 좌우 20° 안에서만 둘러볼 수 있습니다. 베이 바로 아래 **`차량 수정 · 오염도`** 패널(`WashBayDirtDock`)에서 전체 또는 부위를 고르고 `깨끗함`·`약간`·`보통`·`심함`·`매우 심함` 단계나 슬라이더로 오염을 바로 표현할 수 있습니다. 베이 하단 통합 패널에서 **사진으로 오염 표시 / 직접 선택해서 표시** 방식을 골라 오염도를 입력하고, 메인·베이 양쪽의 **`세차 완료`** 버튼으로 동일한 60fps 고압수·거품·헹굼·광택 애니메이션을 재생할 수 있습니다. **`차량상태 수정완료`** 클릭 시 확인 알림창으로 오클릭을 방지하고 이전 작업을 로컬 저장하며, 베이 재진입 시 **`처음부터` / `이어하기`** 선택창을 띄웁니다. 상단 **`Washguide` 로고** 클릭으로도 메인 화면에 즉시 복귀합니다.
-- **독립 `설정` 카테고리**: 내 차 4방면 360° 실차 사진 등록, 내 차 별명·뷰어 표시 옵션(오염 위치 마커·자동회전·모바일 플로팅 위젯), 가까운 세차장 기준 시간(10/15/20분)·권장 세차 주기(7~30일)·기상 유의 알림, 로컬 데이터 초기화, 위젯·360° 영상 진단 도구를 한곳에서 관리합니다.
+- **Three.js 3D 셀프 세차장 베이(`BAY 01 · 3D 셀프 세차장`)**: 차량을 클릭하면 위젯 전체 영역이 360° 무이음 원통형 실사 벽면·천장 헥사곤 LED·습식 에폭시 바닥(주차선·황색 스토퍼·배수 그레이팅)·`RoomEnvironment` 반사광·바닥 그림자·8방향 바닥 이동 링으로 구성된 **3D 세차장 게러지(`WashBay3DCanvas`)**로 전환됩니다. 360° 사진이 있는 43종은 **사진에서 복원한 3D 메시**로 입고됩니다. 메인 화면과 공용 렌더러(`src/lib/car-frame-renderer.ts`)로 그린 순정 도장·7부위 오염을 메시에 투영하므로 모습이 같고, 메인에서 보던 각도 그대로 입장해 끊김 없이 360° 회전하며 젖은 바닥에 반사됩니다(`src/lib/photo-car-rig.ts`). 메시는 `scripts/build-photo-meshes.py`가 사진의 윤곽선으로 만듭니다. 나머지 차종은 사진을 바닥에 세워 보여 주며(`src/lib/wash-bay-car-layout.ts`), 사진이 한 각도뿐인 200종은 좌우 20° 안에서만 둘러볼 수 있습니다. 직접 찍은 영상으로 360° 차량을 만들면 이 차종도 한 바퀴를 모두 둘러볼 수 있습니다([5절](#video-360)). 베이 바로 아래 **`차량 수정 · 오염도`** 패널(`WashBayDirtDock`)에서 전체 또는 부위를 고르고 `깨끗함`·`약간`·`보통`·`심함`·`매우 심함` 단계나 슬라이더로 오염을 바로 표현할 수 있습니다. 베이 하단 통합 패널에서 **사진으로 오염 표시 / 직접 선택해서 표시** 방식을 골라 오염도를 입력하고, 메인·베이 양쪽의 **`세차 완료`** 버튼으로 동일한 60fps 고압수·거품·헹굼·광택 애니메이션을 재생할 수 있습니다. **`차량상태 수정완료`** 클릭 시 확인 알림창으로 오클릭을 방지하고 이전 작업을 로컬 저장하며, 베이 재진입 시 **`처음부터` / `이어하기`** 선택창을 띄웁니다. 상단 **`Washguide` 로고** 클릭으로도 메인 화면에 즉시 복귀합니다.
+- **독립 `설정` 카테고리**: 내 차 4방면 360° 실차 사진 등록, 내 차 별명·뷰어 표시 옵션(오염 위치 마커·자동회전·모바일 플로팅 위젯), 가까운 세차장 기준 시간(10/15/20분)·권장 세차 주기(7~30일)·기상 유의 알림, 로컬 데이터 초기화, 위젯·360° 영상 도구를 한곳에서 관리합니다.
 
 ![3D 셀프 세차장 베이에 입고된 싼타페 MX5](docs/media/11-wash-bay-3d.png)
 
@@ -141,10 +142,26 @@
 
 > 왼쪽 위부터 오염도 25 · 50 · 75 · 100입니다.
 
-### 5) 사용자 360° 동영상 촬영 규칙 안내 & 실시간 품질 분석기
-- `설정` 탭의 **위젯 및 360° 영상** 카드에서 엽니다. 촬영 전 4대 규칙(밝기·채도·속도·4구간 완주)을 사전 안내한 뒤, 업로드 영상의 12프레임을 로컬 분석해 **밝기 · 채도 · 촬영 속도 · 더 찍어야 하는 구간(전면/우측/후면/좌측)**을 진단하고 4방면 뷰어에 즉시 적용합니다.
+<a id="video-360"></a>
 
-![360 동영상 품질 분석기](docs/media/05-video-360-quality-guide.png)
+### 5) 내 영상으로 만드는 360° 회전 차량
+- 차 주위를 한 바퀴 도는 영상을 올리면 드래그로 회전하는 360° 차량으로 바꿔 메인 화면·위젯·세차장 베이에 표시합니다. 360° 사진이 없는 차종은 물론, **목록에 없는 차도 새로 등록**할 수 있습니다.
+- **여는 곳**: 메인 화면의 `영상으로 360° 만들기`, 차량 선택 창의 `목록에 없는 차를 영상으로 등록하기`, `설정` 탭의 `360° 영상으로 내 차 만들기`
+
+| 단계 | 하는 일 |
+| :--- | :--- |
+| **1. 촬영 안내** | 밝기·채도·속도·4구간 완주 규칙을 먼저 안내합니다. |
+| **2. 품질 진단** | 12프레임을 분석해 밝기·채도·속도와 더 찍어야 하는 구간을 알려 줍니다. |
+| **3. 변환** | 한 바퀴를 24장면으로 나눠 배경을 지우고, 차의 크기와 바닥 높이를 맞춥니다. |
+| **4. 방향 확인** | 정면을 자동으로 찾아 보여 줍니다. 정면이 맞는지, 다음 옆면이 우측인지 좌측인지 확인합니다. |
+| **5. 적용** | 실제 도장 색 그대로 표시하며 오염도·오염 위치 표시·세차 애니메이션도 함께 동작합니다. |
+
+- **개인정보와 비용**: 영상과 결과는 서버로 보내지 않고 브라우저(IndexedDB)에만 저장하며, 이용료가 없습니다. 메인 화면에서 언제든 원래 사진으로 되돌리거나 등록한 차를 삭제할 수 있습니다. `설정` 탭의 차량 데이터 초기화로도 함께 지워집니다.
+- **배경 제거**: 브라우저에서 `onnxruntime-web`으로 [U²-Net](https://github.com/xuebinqin/U-2-Net) 경량 모델(`public/models/u2netp`, Apache-2.0)을 실행합니다. 처음 한 번 약 8MB를 내려받습니다.
+- **변환 시간**: 4코어 테스트 환경에서 1080p 영상 하나에 약 1분입니다. 기기 성능에 따라 달라집니다.
+- **알아 둘 점**: 차가 화면 밖으로 잘리거나 다른 물체에 가려지면 그 각도가 어색해집니다. 차에 맞닿은 물체나 차 밑 바닥이 조금 남을 수 있습니다. 직접 등록한 차의 세차용품 추천과 인기 순위는 같은 차급의 등록 차종을 기준으로 보여 줍니다.
+
+![영상으로 360° 회전 차량 만들기](docs/media/05-video-360-quality-guide.png)
 
 ### 6) 뷰 전용 멀티 플랫폼 위젯 (맥북 상단바 · 휴대폰 잠금화면)
 - `설정` 탭의 **위젯 및 360° 영상** 카드에서 엽니다. 맥북 상단바 동반 앱(`NSStatusBar`) · 독립 팝업 위젯(`/widget`) · 모바일 잠금화면 PWA 미리보기/알림을 100% 뷰 전용으로 제공하며, 메인 화면의 도장+오염도 스냅샷을 실시간 동기화합니다.
@@ -190,7 +207,7 @@
   - 사용자 지역의 실시간 기상 예보(**폭우 · 결빙/블랙아이스 · 짙은 안개 · 강풍 · 황사/초미세먼지 · 폭설**)를 분석해 출근·운행 전 운전 유의점과 차량 관리 팁을 미리 알람으로 띄워주는 기능 개발 예정
   - 예: *“오전 7시 -3°C · 교량 블랙아이스 주의 — 감속 운행 및 타이어 공기압 점검 권장”*
 - **☁️ 서버리스 DB 멀티 디바이스 동기화**: 로그인 기반 내 차고·세차 일지·코팅 주기 클라우드 동기화
-- **🎥 360° 동영상 → 자동 전경 분리 18프레임 VR 변환**: 업로드 영상에서 차량만 자동 누끼 처리해 18프레임 턴테이블 생성
+- **🎥 영상 변환 개선**: 걷는 속도가 일정하지 않은 영상의 각도 보정, 그래픽 가속(WebGPU)을 이용한 변환 시간 단축
 
 ---
 
@@ -198,9 +215,9 @@
 
 - **Full-Stack**: Next.js 16 (App Router, Turbopack) · React 19 · TypeScript (`strict`) · Tailwind CSS v4 · Zod
 - **Design System**: Pretendard 가변 폰트(로컬 번들) · 흰색과 짙은 회색 중심의 화면 · 주황색 선택 표시 (`src/app/globals.css`, `src/app/garage.css`)
-- **Graphics & Widget**: Three.js (WebGL 3D) · HTML5 Canvas 2D · macOS Swift (`NSStatusBar` + `NSTrackingArea`) · PWA Service Worker (`public/sw.js`)
+- **Graphics & Widget**: Three.js (WebGL 3D) · HTML5 Canvas 2D · ONNX Runtime Web (배경 제거) · macOS Swift (`NSStatusBar` + `NSTrackingArea`) · PWA Service Worker (`public/sw.js`)
 - **Open APIs**: Open-Meteo (기상·대기질) · NHTSA vPIC · OpenStreetMap Overpass & Nominatim · OSRM (도로 경로) · (선택) Kakao Local
-- **Verification**: Vitest (**160/160 PASS**) · Playwright E2E (**94/94 PASS**)
+- **Verification**: Vitest (**179/179 PASS**) · Playwright E2E (**98/98 PASS**)
 
 ```bash
 # 의존성 설치 및 로컬 실행
@@ -210,9 +227,9 @@ npm run dev         # http://localhost:3000
 # 5-Gate 하네스 전체 검증
 npm run typecheck   # tsc --noEmit (0 errors)
 npm run lint        # eslint src tests --max-warnings=0 (0 warnings)
-npm run test:run    # vitest run (160/160 PASS)
+npm run test:run    # vitest run (179/179 PASS)
 npm run build       # next build
-npm run test:e2e    # playwright test (94/94 PASS)
+npm run test:e2e    # playwright test (98/98 PASS)
 ```
 
 ### 🚀 Railway 배포 (Node.js 26.15.0 보안 패치 LTS)

@@ -16,10 +16,8 @@ import {
   ANGLE_ORDER,
   CarSilhouette360,
 } from '@/components/features/CarSilhouette360';
-import {
-  getVehicleColorPresets,
-  resolveVehicleColorPreset,
-} from '@/data/vehicle-colors';
+import { getVehicleColorPresets } from '@/data/vehicle-colors';
+import { resolveActiveColor, useUserTurntable } from '@/lib/user-turntable-registry';
 import {
   getClientGarageSnapshot,
   getClientGarageViewSnapshot,
@@ -91,8 +89,12 @@ export function MyCarToolbarWidget({
   );
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
 
-  const vehicleColors = getVehicleColorPresets(vehicle.id);
-  const selectedColor = resolveVehicleColorPreset(
+  const userTurntable = useUserTurntable(vehicle.id);
+  const vehicleColors = userTurntable
+    ? [userTurntable.color]
+    : getVehicleColorPresets(vehicle.id);
+  const selectedColor = resolveActiveColor(
+    userTurntable,
     vehicle.id,
     garageState.colorId,
   );
@@ -406,8 +408,10 @@ export function MyCarMiniWidget({
   );
   const [isExpanded, setIsExpanded] = useState(false);
   const [isTouched, setIsTouched] = useState(false);
+  const userTurntable = useUserTurntable(vehicle.id);
 
-  const selectedColor = resolveVehicleColorPreset(
+  const selectedColor = resolveActiveColor(
+    userTurntable,
     vehicle.id,
     garageState.colorId,
   );

@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ExternalLink } from 'lucide-react';
 import { CarSilhouette360 } from '@/components/features/CarSilhouette360';
-import { resolveVehicleColorPreset } from '@/data/vehicle-colors';
+import { resolveActiveColor, useCustomVehicles, useUserTurntable } from '@/lib/user-turntable-registry';
 import { VEHICLE_MODELS } from '@/data/vehicles';
 import {
   getClientGarageSnapshot,
@@ -58,8 +58,12 @@ function StandaloneWidgetContent() {
     broadcastVehicleId ?? queryVehicleId ?? VEHICLE_MODELS[0]!.id;
   const syncedMaterialId = broadcastMaterialId ?? queryMaterialId;
 
+  const customVehicles = useCustomVehicles();
   const vehicle =
-    VEHICLE_MODELS.find((v) => v.id === syncedVehicleId) ?? VEHICLE_MODELS[0]!;
+    [...VEHICLE_MODELS, ...customVehicles].find(
+      (v) => v.id === syncedVehicleId,
+    ) ?? VEHICLE_MODELS[0]!;
+  const userTurntable = useUserTurntable(vehicle.id);
 
   const garageState = useSyncExternalStore(
     subscribeGarageStore,
@@ -72,7 +76,8 @@ function StandaloneWidgetContent() {
     getServerGarageViewSnapshot,
   );
 
-  const selectedColor = resolveVehicleColorPreset(
+  const selectedColor = resolveActiveColor(
+    userTurntable,
     vehicle.id,
     garageState.colorId,
   );

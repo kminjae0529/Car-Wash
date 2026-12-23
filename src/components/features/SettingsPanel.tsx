@@ -41,6 +41,8 @@ import {
   createCleanDirtResult,
   resizeImageFileToDataUrl,
 } from '@/lib/dirt-analyzer';
+import { useUserTurntable } from '@/lib/user-turntable-registry';
+import { removeUserTurntable } from '@/lib/user-turntable-storage';
 import type { CarAngleId, SurfaceMaterialId, VehicleModel } from '@/types/wash';
 
 export interface SettingsPanelProps {
@@ -51,6 +53,8 @@ export interface SettingsPanelProps {
   isFloatingWidgetOpen: boolean;
   onToggleFloatingWidget: () => void;
   onOpenVehicleSelector?: () => void;
+  /** Called after a car registered from a video was deleted, with a similar catalog vehicle */
+  onCustomVehicleRemoved?: (referenceVehicleId: string) => void;
   widgetTools?: React.ReactNode;
 }
 
@@ -72,7 +76,9 @@ export function SettingsPanel({
   onToggleFloatingWidget,
   onOpenVehicleSelector,
   widgetTools,
+  onCustomVehicleRemoved,
 }: SettingsPanelProps) {
+  const userTurntable = useUserTurntable(vehicle.id);
   const garageState = useSyncExternalStore(
     subscribeGarageStore,
     () => getClientGarageSnapshot(vehicle.id),
@@ -154,7 +160,8 @@ export function SettingsPanel({
     );
   };
 
-  const handleResetVehicleData = () => {
+  const handleResetVehicleData = async () => {
+    const reference = userTurntable?.customVehicle?.referenceVehicleId;
     updateClientGarageState(vehicle.id, (prev) => ({
       ...prev,
       customName: undefined,
@@ -164,9 +171,20 @@ export function SettingsPanel({
       lastDirtPhotoPreview: undefined,
     }));
     setNicknameDraft('');
+    if (userTurntable) {
+      try {
+        await removeUserTurntable(vehicle.id);
+      } catch {
+        setStatusNotice(
+          '영상으로 만든 360° 차량을 지우지 못했습니다. 잠시 후 다시 시도해 주세요.',
+        );
+        return;
+      }
+    }
     setStatusNotice(
-      `${vehicle.modelNameKo}의 실차 사진·오염도·별명 데이터가 초기화되었습니다.`,
+      `${vehicle.modelNameKo}의 실차 사진·360° 영상·오염도·별명 데이터가 초기화되었습니다.`,
     );
+    if (reference) onCustomVehicleRemoved?.(reference);
   };
 
   const handleResetAllSettings = () => {
@@ -604,12 +622,12 @@ export function SettingsPanel({
           <div className="mt-4 space-y-2.5">
             <button
               type="button"
-              onClick={handleResetVehicleData}
+              onClick={() => void handleResetVehicleData()}
               data-testid="settings-reset-vehicle-btn"
               className="flex w-full items-center justify-between rounded-xl border border-rose-200 bg-rose-50/60 px-4 py-3 text-left text-xs font-bold text-rose-900 transition hover:bg-rose-100/80"
             >
               <span>
-                현재 차량 ({vehicle.modelNameKo}) 사진 · 오염도 · 별명 초기화
+                현재 차량 ({vehicle.modelNameKo}) 사진 · 360° 영상 · 오염도 · 별명 초기화
               </span>
               <Trash2 className="h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
             </button>

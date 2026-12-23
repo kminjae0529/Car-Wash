@@ -9,6 +9,7 @@ import {
   ExternalLink,
   RotateCw,
   Search,
+  Video,
   X,
 } from 'lucide-react';
 import { ResearchSourceList } from '@/components/features/ResearchSourceList';
@@ -16,7 +17,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { VEHICLE_SEGMENT_LABELS } from '@/components/ui/labels';
 import { useInteractive } from '@/components/ui/useInteractive';
-import { getVehicleTurntableData } from '@/data/vehicle-photos';
+import { getActiveTurntable, useCustomVehicles } from '@/lib/user-turntable-registry';
 import {
   buildNaverCarSearchUrl,
   getVehicleYearVariants,
@@ -64,6 +65,7 @@ export interface VehicleMaterialSelectorProps {
   onVehicleChange: (vehicleId: string) => void;
   onYearChange?: (variant: VehicleYearVariant) => void;
   onMaterialChange: (materialId: SurfaceMaterialId) => void;
+  onRegisterUnlisted?: () => void;
   isUpdating?: boolean;
   mode?: 'full' | 'vehicle-only' | 'materials-only';
 }
@@ -77,10 +79,13 @@ export function VehicleMaterialSelector({
   onVehicleChange,
   onYearChange,
   onMaterialChange,
+  onRegisterUnlisted,
   isUpdating = false,
   mode = 'full',
 }: VehicleMaterialSelectorProps) {
   const interactive = useInteractive();
+  // Re-renders the 360 badges once the cars made from videos are loaded
+  useCustomVehicles();
   const vehicleSelectId = useId();
   const vehicleHintId = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -435,7 +440,7 @@ export function VehicleMaterialSelector({
                   displayedVehicles.map((vehicle) => {
                     const isSelectedModel = vehicle.id === selectedVehicle.id;
                     const has360 =
-                      getVehicleTurntableData(vehicle.id).mode === 'vr360';
+                      getActiveTurntable(vehicle.id).mode === 'vr360';
                     return (
                       <button
                         key={vehicle.id}
@@ -480,6 +485,19 @@ export function VehicleMaterialSelector({
               </div>
             </div>
           </div>
+
+          {onRegisterUnlisted ? (
+            <button
+              type="button"
+              disabled={!interactive}
+              data-testid="register-unlisted-vehicle-btn"
+              onClick={onRegisterUnlisted}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 transition-colors hover:bg-slate-50"
+            >
+              <Video className="h-4 w-4 text-sky-700" aria-hidden="true" />
+              목록에 없는 차를 영상으로 등록하기
+            </button>
+          ) : null}
 
           {/* Step 3: Compact Year / Generation Bar + Accessible Full Dropdown */}
           <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/80 p-2.5">

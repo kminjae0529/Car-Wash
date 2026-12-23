@@ -23,7 +23,7 @@ import {
   getServerGarageSnapshot,
   subscribeGarageStore,
 } from '@/lib/car-garage-storage';
-import { resolveVehicleColorPreset } from '@/data/vehicle-colors';
+import { resolveActiveColor, useUserTurntable } from '@/lib/user-turntable-registry';
 import { cn } from '@/lib/cn';
 import {
   PRODUCT_CATEGORIES,
@@ -259,7 +259,9 @@ export function RecommendationSection({
     getServerGarageSnapshot,
   );
   const effectiveColorId = activeColorId ?? garageSnapshot.colorId;
-  const activeColorPreset = resolveVehicleColorPreset(
+  const userTurntable = useUserTurntable(storeVehicleId);
+  const activeColorPreset = resolveActiveColor(
+    userTurntable,
     storeVehicleId,
     effectiveColorId,
   );

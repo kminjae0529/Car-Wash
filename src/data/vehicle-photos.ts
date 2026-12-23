@@ -52,7 +52,7 @@ function computeCalibratedDegree(
   return normalizeDegree(raw);
 }
 
-function getAngleGroupForDegree(deg: number): CarAngleId {
+export function getAngleGroupForDegree(deg: number): CarAngleId {
   const norm = ((deg % 360) + 360) % 360;
   if (norm < 45 || norm >= 315) return 'front';
   if (norm < 135) return 'right';
@@ -60,7 +60,7 @@ function getAngleGroupForDegree(deg: number): CarAngleId {
   return 'left';
 }
 
-function getKoreanAngleLabel(deg: number): string {
+export function getKoreanAngleLabel(deg: number): string {
   const norm = ((deg % 360) + 360) % 360;
   if (norm === 0) return '전면 (0°)';
   if (norm === 90) return '우측면 (90°)';

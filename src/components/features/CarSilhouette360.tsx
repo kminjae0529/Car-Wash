@@ -32,6 +32,7 @@ import {
   selectCanonicalReferenceFrame,
   toCssFilter,
 } from '@/lib/car-frame-renderer';
+import { useUserTurntable } from '@/lib/user-turntable-registry';
 import type { CarColorPreset, CarPhotoMap } from '@/lib/car-garage-storage';
 import {
   getCachedRecoloredCanvas,
@@ -200,9 +201,9 @@ const PART_CAMERA_TARGETS: Readonly<
 };
 
 export function CarSilhouette360({
-  vehicleId,
+  vehicleId: catalogVehicleId,
   vehicleName,
-  color,
+  color: selectedColor,
   materialId,
   activeAngle,
   onAngleChange,
@@ -210,7 +211,7 @@ export function CarSilhouette360({
   photos,
   dirt,
   dirtSeed = 42,
-  overridePhotoSrc,
+  overridePhotoSrc: yearPhotoSrc,
   highlightedDirtKey = null,
   selectedPart = null,
   onSelectPart,
@@ -236,6 +237,11 @@ export function CarSilhouette360({
   washSequenceId = 0,
   interactive = true,
 }: CarSilhouette360Props) {
+  // A car made from the user's own video replaces the photos, the year photo and the paint
+  const userTurntable = useUserTurntable(catalogVehicleId);
+  const vehicleId = userTurntable?.renderId ?? catalogVehicleId;
+  const overridePhotoSrc = userTurntable ? undefined : yearPhotoSrc;
+  const color = userTurntable?.color ?? selectedColor;
   const dragStartXRef = useRef<number | null>(null);
   const pointerDownXRef = useRef<number | null>(null);
   const movedPixelsRef = useRef<number>(0);
@@ -256,8 +262,9 @@ export function CarSilhouette360({
   const [isDragging, setIsDragging] = useState(false);
 
   const turntable = useMemo(
-    () => getVehicleTurntableData(vehicleId),
-    [vehicleId],
+    () =>
+      userTurntable?.turntable ?? getVehicleTurntableData(catalogVehicleId),
+    [userTurntable, catalogVehicleId],
   );
   const isVr360 = resolveEffectiveVr360(turntable, overridePhotoSrc);
 
@@ -498,7 +505,8 @@ export function CarSilhouette360({
   };
 
   const isMatte =
-    materialId === 'matte-paint' || Boolean(color.isMatteDefault);
+    !userTurntable &&
+    (materialId === 'matte-paint' || Boolean(color.isMatteDefault));
 
   const activeFrame =
     turntable.frames[frameIndex] ?? turntable.frames[0] ?? null;

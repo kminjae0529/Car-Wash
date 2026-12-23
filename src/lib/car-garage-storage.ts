@@ -1,13 +1,11 @@
-import {
-  findFrameIndexForAngle,
-  getVehicleTurntableData,
-} from '@/data/vehicle-photos';
+import { findFrameIndexForAngle } from '@/data/vehicle-photos';
 import { VEHICLE_OEM_COLORS, getVehicleColorPresets } from '@/data/vehicle-colors';
 import {
   createCleanDirtResult,
   describeDirtStatus,
   getPartDirtLevels,
 } from '@/lib/dirt-analyzer';
+import { getActiveTurntable } from '@/lib/user-turntable-registry';
 import {
   CarPartIdSchema,
   DirtAnalysisResultSchema,
@@ -187,7 +185,7 @@ function saveGlobalDockPosition(pos: MiniWidgetDockPosition): void {
 }
 
 function loadVehicleGarageViewState(vehicleId: string): GarageViewState {
-  const turntable = getVehicleTurntableData(vehicleId);
+  const turntable = getActiveTurntable(vehicleId);
   const defaultFrame =
     turntable.frames[turntable.defaultFrameIndex] ?? turntable.frames[0];
   const baseState: GarageViewState = {
@@ -281,6 +279,18 @@ export function updateClientGarageViewState(
   notifyListeners();
 }
 
+/** Shows the default angle again after the vehicle's photos were replaced */
+export function resetGarageViewFrame(vehicleId: string): void {
+  const turntable = getActiveTurntable(vehicleId);
+  const frame = turntable.frames[turntable.defaultFrameIndex];
+  updateClientGarageViewState(vehicleId, (prev) => ({
+    ...prev,
+    activeAngle: frame?.angleGroup ?? 'front',
+    frameIndex: turntable.defaultFrameIndex,
+    studioTiltDeg: 0,
+  }));
+}
+
 const STUDIO_TILT_BY_ANGLE: Record<CarAngleId, number> = {
   front: 0,
   right: 12,
@@ -292,7 +302,7 @@ export function setGarageViewAngle(
   vehicleId: string,
   angle: CarAngleId,
 ): void {
-  const turntable = getVehicleTurntableData(vehicleId);
+  const turntable = getActiveTurntable(vehicleId);
   const isVr360 = turntable.mode === 'vr360' && turntable.frames.length > 1;
   const nextFrameIndex = isVr360
     ? findFrameIndexForAngle(turntable.frames, angle)

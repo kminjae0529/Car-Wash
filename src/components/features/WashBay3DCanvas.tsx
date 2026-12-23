@@ -12,6 +12,7 @@ import type {
 import {
   findNearestFrameIndexForDegree,
   getVehicleTurntableData,
+  type VehicleTurntableData,
 } from '@/data/vehicle-photos';
 import {
   getImageVehicleBounds,
@@ -41,6 +42,7 @@ import {
   getPartDirtLevels,
 } from '@/lib/dirt-analyzer';
 import { DirtMarkerBadge } from '@/components/features/DirtMarkerBadge';
+import { useUserTurntable } from '@/lib/user-turntable-registry';
 import { loadPhotoCarRig, type PhotoCarRig } from '@/lib/photo-car-rig';
 import type { CarColorPreset } from '@/lib/car-garage-storage';
 import { primeCanonicalBaseProfile } from '@/lib/car-paint-recolor';
@@ -339,10 +341,9 @@ function waitForIdle(): Promise<void> {
 }
 
 function resolveBayFrames(
-  vehicleId: string,
+  turntable: VehicleTurntableData,
   overridePhotoSrc: string | undefined,
 ): BayFrame[] {
-  const turntable = getVehicleTurntableData(vehicleId);
   if (overridePhotoSrc) {
     return [
       {
@@ -362,14 +363,14 @@ function resolveBayFrames(
 }
 
 export function WashBay3DCanvas({
-  vehicleId,
+  vehicleId: catalogVehicleId,
   vehicleName,
   segment,
-  color,
-  materialId,
+  color: selectedColor,
+  materialId: selectedMaterialId,
   dirt,
   dirtSeed,
-  overridePhotoSrc,
+  overridePhotoSrc: yearPhotoSrc,
   cameraFocusPart,
   showDirtMarkers,
   targetViewpointDeg,
@@ -378,6 +379,12 @@ export function WashBay3DCanvas({
   onClearCameraFocus,
   onCameraAngleChange,
 }: WashBay3DCanvasProps) {
+  // A car made from the user's own video replaces the photos, the year photo and the paint
+  const userTurntable = useUserTurntable(catalogVehicleId);
+  const vehicleId = userTurntable?.renderId ?? catalogVehicleId;
+  const overridePhotoSrc = userTurntable ? undefined : yearPhotoSrc;
+  const color = userTurntable?.color ?? selectedColor;
+  const materialId = userTurntable ? 'gloss-paint' : selectedMaterialId;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [hoveredPartLabel, setHoveredPartLabel] = useState<string | null>(null);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>(
@@ -621,8 +628,9 @@ export function WashBay3DCanvas({
     shadowPlane.position.set(0, 0.004, 0);
     scene.add(shadowPlane);
 
-    const frames = resolveBayFrames(vehicleId, overridePhotoSrc);
-    const turntable = getVehicleTurntableData(vehicleId);
+    const turntable =
+      userTurntable?.turntable ?? getVehicleTurntableData(vehicleId);
+    const frames = resolveBayFrames(turntable, overridePhotoSrc);
     const isVr360 = resolveEffectiveVr360(turntable, overridePhotoSrc);
     const canonicalProfileKey = resolveCanonicalProfileKey(
       vehicleId,
@@ -1174,7 +1182,7 @@ export function WashBay3DCanvas({
       renderer.dispose();
       refreshCarRef.current = () => {};
     };
-  }, [vehicleId, segment, overridePhotoSrc]);
+  }, [vehicleId, userTurntable, segment, overridePhotoSrc]);
 
   const partDirt = getPartDirtLevels(dirt);
 

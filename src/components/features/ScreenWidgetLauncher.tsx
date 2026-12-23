@@ -16,8 +16,8 @@ import {
 } from 'lucide-react';
 import { CarSilhouette360 } from '@/components/features/CarSilhouette360';
 import { Video360CaptureModal } from '@/components/features/Video360CaptureModal';
-import { resolveVehicleColorPreset } from '@/data/vehicle-colors';
 import { getVehicleTurntableData } from '@/data/vehicle-photos';
+import { resolveActiveColor, useUserTurntable } from '@/lib/user-turntable-registry';
 import {
   getClientGarageSnapshot,
   getClientGarageViewSnapshot,
@@ -85,14 +85,17 @@ export function ScreenWidgetLauncher({
   const [liveSnapshotUrl, setLiveSnapshotUrl] = useState<string | null>(null);
   const pillPreviewRef = useRef<HTMLDivElement | null>(null);
 
-  const selectedColor = resolveVehicleColorPreset(
+  const userTurntable = useUserTurntable(vehicle.id);
+  const selectedColor = resolveActiveColor(
+    userTurntable,
     vehicle.id,
     garageState.colorId,
   );
   const { dirt } = garageState;
-  const turntable = getVehicleTurntableData(vehicle.id);
+  const turntable =
+    userTurntable?.turntable ?? getVehicleTurntableData(vehicle.id);
   const primaryImageSrc =
-    overridePhotoSrc ??
+    (userTurntable ? undefined : overridePhotoSrc) ??
     turntable.frames[turntable.defaultFrameIndex]?.src ??
     turntable.frames[0]?.src ??
     '/favicon.ico';
@@ -543,7 +546,7 @@ Script.complete();`;
             className="tool-line"
           >
             <Video className="h-4 w-4 text-slate-500" aria-hidden="true" />
-            360° 영상 촬영 및 진단
+            360° 영상으로 내 차 만들기
           </button>
 
           <button

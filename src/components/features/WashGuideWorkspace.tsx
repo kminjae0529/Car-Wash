@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ArrowRight,
   ChevronUp,
@@ -16,6 +16,7 @@ import { RecommendationSection } from '@/components/features/RecommendationSecti
 import { ScreenWidgetLauncher } from '@/components/features/ScreenWidgetLauncher';
 import { SettingsPanel } from '@/components/features/SettingsPanel';
 import { UsageGuidePanel } from '@/components/features/UsageGuidePanel';
+import { Video360CaptureModal } from '@/components/features/Video360CaptureModal';
 import { VehicleMaterialSelector } from '@/components/features/VehicleMaterialSelector';
 import { CarCarePlannerCard } from '@/components/features/CarCarePlannerCard';
 import { WashLogPanel } from '@/components/features/WashLogPanel';
@@ -30,6 +31,12 @@ import {
   getServerGarageSnapshot,
   subscribeGarageStore,
 } from '@/lib/car-garage-storage';
+import {
+  getCustomVehicles,
+  subscribeUserTurntables,
+  toCatalogVehicleId,
+  useCustomVehicles,
+} from '@/lib/user-turntable-registry';
 import {
   ProductCategorySchema,
   ProductDetailResponseSchema,
@@ -177,8 +184,17 @@ export function WashGuideWorkspace({
   const productSeqRef = useRef(0);
   const productIntentEpochRef = useRef(0);
 
+  const customVehicles = useCustomVehicles();
+  const vehicles = useMemo(
+    () => [...catalog.vehicles, ...customVehicles],
+    [catalog.vehicles, customVehicles],
+  );
+  const [videoBuilderMode, setVideoBuilderMode] = useState<
+    'current' | 'unlisted' | null
+  >(null);
+
   const selectedVehicle: VehicleModel =
-    catalog.vehicles.find((v) => v.id === vehicleId) ??
+    vehicles.find((v) => v.id === vehicleId) ??
     recommendations.vehicle;
   const selectedMaterial =
     catalog.materials.find((m) => m.id === materialId) ??
@@ -205,7 +221,7 @@ export function WashGuideWorkspace({
 
       try {
         const query = new URLSearchParams({
-          vehicleId: nextVehicleId,
+          vehicleId: toCatalogVehicleId(nextVehicleId),
           materialId: nextMaterialId,
         });
         const response = await fetch(
@@ -262,7 +278,9 @@ export function WashGuideWorkspace({
       setErrorMessage(null);
 
       try {
-        const query = new URLSearchParams({ vehicleId: nextVehicleId });
+        const query = new URLSearchParams({
+          vehicleId: toCatalogVehicleId(nextVehicleId),
+        });
         if (nextCategory !== 'all') {
           query.set('category', nextCategory);
         }
@@ -389,7 +407,8 @@ export function WashGuideWorkspace({
 
         const rankingsToCheck =
           nextRankings ??
-          (latestRankingsRef.current.vehicle.id === nextVehicleId
+          (latestRankingsRef.current.vehicle.id ===
+          toCatalogVehicleId(nextVehicleId)
             ? latestRankingsRef.current
             : {
                 vehicle: nextRecs.vehicle,
@@ -457,7 +476,8 @@ export function WashGuideWorkspace({
           return;
         }
         const rankingsToCheck =
-          latestRankingsRef.current.vehicle.id === currentVehicleId
+          latestRankingsRef.current.vehicle.id ===
+          toCatalogVehicleId(currentVehicleId)
             ? latestRankingsRef.current
             : {
                 vehicle: nextRecs.vehicle,
@@ -555,7 +575,9 @@ export function WashGuideWorkspace({
 
       const nextVehicle =
         (rawVehicle
-          ? catalog.vehicles.find((v) => v.id === rawVehicle)
+          ? [...catalog.vehicles, ...getCustomVehicles()].find(
+              (v) => v.id === rawVehicle,
+            )
           : undefined) ?? fallbackVehicle;
 
       const parsedMat = SurfaceMaterialIdSchema.safeParse(
@@ -626,7 +648,8 @@ export function WashGuideWorkspace({
 
           const rankingsToCheck =
             nextRankings ??
-            (latestRankingsRef.current.vehicle.id === nextVehicle.id
+            (latestRankingsRef.current.vehicle.id ===
+            toCatalogVehicleId(nextVehicle.id)
               ? latestRankingsRef.current
               : {
                   vehicle: nextRecs.vehicle,
@@ -658,7 +681,21 @@ export function WashGuideWorkspace({
     };
 
     window.addEventListener('popstate', handlePopState);
+    // The server does not know cars registered in this browser: open the one in the
+    // address once the stored list has been read
+    const restoreCustomVehicle = () => {
+      const wanted = new URLSearchParams(window.location.search).get('vehicle');
+      if (
+        wanted !== latestVehicleIdRef.current &&
+        getCustomVehicles().some((v) => v.id === wanted)
+      ) {
+        handlePopState();
+      }
+    };
+    const unsubscribe = subscribeUserTurntables(restoreCustomVehicle);
+    restoreCustomVehicle();
     return () => {
+      unsubscribe();
       window.removeEventListener('popstate', handlePopState);
       recsAbortRef.current?.abort();
       rankingsAbortRef.current?.abort();
@@ -713,7 +750,7 @@ export function WashGuideWorkspace({
 
           <div className="ml-auto flex min-w-0 items-center md:order-last">
             <HeaderVehicleSelector
-              vehicles={catalog.vehicles}
+              vehicles={vehicles}
               materials={catalog.materials}
               selectedVehicle={selectedVehicle}
               selectedMaterialId={materialId}
@@ -726,6 +763,7 @@ export function WashGuideWorkspace({
                 }))
               }
               onMaterialChange={handleMaterialChange}
+              onRegisterUnlisted={() => setVideoBuilderMode('unlisted')}
               isUpdating={isUpdatingRecs || isUpdatingRankings}
             />
           </div>
@@ -794,6 +832,8 @@ export function WashGuideWorkspace({
             overridePhotoSrc={
               selectedYearByVehicle[selectedVehicle.id]?.overridePhotoSrc
             }
+            onOpenVideoBuilder={() => setVideoBuilderMode('current')}
+            onCustomVehicleRemoved={handleVehicleChange}
             isFloatingWidgetOpen={isFloatingWidgetOpen}
             onToggleFloatingWidget={() =>
               setIsFloatingWidgetOpen((prev) => !prev)
@@ -824,7 +864,7 @@ export function WashGuideWorkspace({
                 </button>
               </div>
               <VehicleMaterialSelector
-                vehicles={catalog.vehicles}
+                vehicles={vehicles}
                 materials={catalog.materials}
                 selectedVehicle={selectedVehicle}
                 selectedMaterialId={materialId}
@@ -837,6 +877,7 @@ export function WashGuideWorkspace({
                   }))
                 }
                 onMaterialChange={handleMaterialChange}
+              onRegisterUnlisted={() => setVideoBuilderMode('unlisted')}
                 isUpdating={isUpdatingRecs || isUpdatingRankings}
               />
             </div>
@@ -1003,7 +1044,7 @@ export function WashGuideWorkspace({
             </nav>
           </div>
           <VehicleMaterialSelector
-            vehicles={catalog.vehicles}
+            vehicles={vehicles}
             materials={catalog.materials}
             selectedVehicle={selectedVehicle}
             selectedMaterialId={materialId}
@@ -1016,6 +1057,7 @@ export function WashGuideWorkspace({
               }))
             }
             onMaterialChange={handleMaterialChange}
+              onRegisterUnlisted={() => setVideoBuilderMode('unlisted')}
             isUpdating={isUpdatingRecs || isUpdatingRankings}
             mode={activeTab === 'products' ? 'materials-only' : 'full'}
           />
@@ -1114,6 +1156,7 @@ export function WashGuideWorkspace({
                 }
               />
             }
+            onCustomVehicleRemoved={handleVehicleChange}
             onOpenVehicleSelector={() => {
               setActiveTab('home');
               setIsCarEditorOpen(false);
@@ -1122,6 +1165,23 @@ export function WashGuideWorkspace({
             }}
           />
         </div>
+      ) : null}
+
+      {videoBuilderMode ? (
+        <Video360CaptureModal
+          vehicle={selectedVehicle}
+          isOpen
+          onClose={() => setVideoBuilderMode(null)}
+          unlistedFrom={
+            videoBuilderMode === 'unlisted' ? catalog.vehicles : undefined
+          }
+          onSaved={(savedVehicleId) => {
+            if (savedVehicleId !== latestVehicleIdRef.current) {
+              handleVehicleChange(savedVehicleId);
+            }
+            handleReturnToMain();
+          }}
+        />
       ) : null}
 
       {/* Mobile Only (< 768px): Always-visible Floating Car Widget */}

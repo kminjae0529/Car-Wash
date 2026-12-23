@@ -16,6 +16,7 @@ import {
   RotateCw,
   Shuffle,
   Sparkles,
+  Video,
 } from 'lucide-react';
 import {
   ANGLE_ORDER,
@@ -60,10 +61,11 @@ import {
   getVehicleColorPresets,
   isLowFidelityRepaint,
   PHOTO_ORIGINAL_COLOR_ID,
-  resolveVehicleColorPreset,
 } from '@/data/vehicle-colors';
 import { getVehicleTurntableData } from '@/data/vehicle-photos';
 import { resolveEffectiveVr360 } from '@/lib/car-frame-renderer';
+import { resolveActiveColor, useUserTurntable } from '@/lib/user-turntable-registry';
+import { removeUserTurntable } from '@/lib/user-turntable-storage';
 import {
   getClientAppSettingsSnapshot,
   getServerAppSettingsSnapshot,
@@ -94,6 +96,9 @@ export interface MyCarGarageWidgetProps {
   materialId: SurfaceMaterialId;
   selectedYearLabel?: string;
   overridePhotoSrc?: string;
+  onOpenVideoBuilder?: () => void;
+  /** Called after a car registered from a video was deleted, with a similar catalog vehicle */
+  onCustomVehicleRemoved?: (referenceVehicleId: string) => void;
   isFloatingWidgetOpen?: boolean;
   onToggleFloatingWidget?: () => void;
   isEditorOpen?: boolean;
@@ -137,11 +142,15 @@ export function MyCarGarageWidget({
   vehicle,
   materialId,
   selectedYearLabel,
-  overridePhotoSrc,
+  overridePhotoSrc: yearPhotoSrc,
+  onOpenVideoBuilder,
+  onCustomVehicleRemoved,
   isEditorOpen: controlledEditorOpen,
   onToggleEditor,
   onRecommendMaterial,
 }: MyCarGarageWidgetProps) {
+  const userTurntable = useUserTurntable(vehicle.id);
+  const overridePhotoSrc = userTurntable ? undefined : yearPhotoSrc;
   const garageState = useSyncExternalStore(
     subscribeGarageStore,
     () => getClientGarageSnapshot(vehicle.id),
@@ -199,8 +208,11 @@ export function MyCarGarageWidget({
     updateClientGarageState(vehicle.id, updater);
   };
 
-  const vehicleColors = getVehicleColorPresets(vehicle.id);
-  const selectedColor = resolveVehicleColorPreset(
+  const vehicleColors = userTurntable
+    ? [userTurntable.color]
+    : getVehicleColorPresets(vehicle.id);
+  const selectedColor = resolveActiveColor(
+    userTurntable,
     vehicle.id,
     garageState.colorId,
   );
@@ -389,6 +401,7 @@ export function MyCarGarageWidget({
   const partDirt = getPartDirtLevels(dirt);
   const maxPartScore = Math.max(...Object.values(partDirt));
   const customCarName = garageState.customName?.trim() || '';
+  const [isRemoveConfirmOpen, setIsRemoveConfirmOpen] = useState(false);
   const [isEditingIdentityName, setIsEditingIdentityName] = useState(false);
   const [identityNameDraft, setIdentityNameDraft] = useState('');
   const [cameraFocusPart, setCameraFocusPart] = useState<CarPartId | null>(null);
@@ -416,7 +429,8 @@ export function MyCarGarageWidget({
     { id: 'front-left', label: '전측방(좌)', degree: 315 },
   ];
 
-  const turntable = getVehicleTurntableData(vehicle.id);
+  const turntable =
+    userTurntable?.turntable ?? getVehicleTurntableData(vehicle.id);
   const hasFullTurntable = resolveEffectiveVr360(turntable, overridePhotoSrc);
   const studioDegree = overridePhotoSrc
     ? 320
@@ -455,6 +469,22 @@ export function MyCarGarageWidget({
         ? '지금은 표시할 오염 부위가 없습니다. 오염도를 올리면 차량 위에 표시됩니다.'
         : null,
     );
+  };
+
+  const handleRemoveUserTurntable = async () => {
+    const reference = userTurntable?.customVehicle?.referenceVehicleId;
+    setIsRemoveConfirmOpen(false);
+    try {
+      await removeUserTurntable(vehicle.id);
+      setStatusNotice(
+        reference
+          ? '영상으로 등록한 차를 삭제했습니다.'
+          : '영상으로 만든 360° 차량을 지우고 원래 사진으로 되돌렸습니다.',
+      );
+      if (reference) onCustomVehicleRemoved?.(reference);
+    } catch {
+      setStatusNotice('삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    }
   };
 
   const handleEnterWashBay = (focusPart: CarPartId | null = null) => {
@@ -715,7 +745,7 @@ export function MyCarGarageWidget({
           <>
           <div className="relative z-10 mt-3 w-full">
             <WashBay3DCanvas
-              key={`${vehicle.id}:${overridePhotoSrc ?? ''}`}
+              key={`${userTurntable?.renderId ?? vehicle.id}:${overridePhotoSrc ?? ''}`}
               vehicleId={vehicle.id}
               vehicleName={`${vehicle.brand} ${customCarName || vehicle.modelNameKo}`}
               segment={vehicle.segment}
@@ -1033,8 +1063,63 @@ export function MyCarGarageWidget({
         </div>
       ) : null}
 
+      {!isEditorOpen && onOpenVideoBuilder ? (
+        <div
+          data-testid="home-video-turntable"
+          className="mx-auto mt-4 flex w-[min(90%,1240px)] flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+        >
+          <p className="min-w-0 flex-1 basis-64 text-sm font-medium text-slate-700">
+            {userTurntable
+              ? '직접 올린 영상으로 만든 360° 차량입니다. 이 브라우저에만 저장되어 있습니다.'
+              : hasFullTurntable
+                ? '제조사 사진 대신 직접 찍은 영상으로 내 차를 360° 표시할 수 있습니다.'
+                : '이 차종은 한 각도 사진만 있습니다. 차 주위를 한 바퀴 도는 영상을 올리면 드래그로 회전하는 360° 차량이 됩니다.'}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="home-video-turntable-btn"
+              onClick={onOpenVideoBuilder}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-900 transition hover:bg-slate-50"
+            >
+              <Video className="h-4 w-4 text-sky-700" aria-hidden="true" />
+              {userTurntable ? '새 영상으로 다시 만들기' : '영상으로 360° 만들기'}
+            </button>
+            {userTurntable && !isRemoveConfirmOpen ? (
+              <button
+                type="button"
+                data-testid="home-video-turntable-remove"
+                onClick={() => setIsRemoveConfirmOpen(true)}
+                className="min-h-10 rounded-xl px-3 text-xs font-bold text-slate-600 transition hover:bg-slate-100"
+              >
+                {userTurntable.customVehicle ? '등록한 차 삭제' : '원래 사진으로 되돌리기'}
+              </button>
+            ) : null}
+            {userTurntable && isRemoveConfirmOpen ? (
+              <>
+                <button
+                  type="button"
+                  data-testid="home-video-turntable-remove-confirm"
+                  onClick={() => void handleRemoveUserTurntable()}
+                  className="min-h-10 rounded-xl bg-rose-700 px-3 text-xs font-bold text-white transition hover:bg-rose-800"
+                >
+                  변환 결과 삭제
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsRemoveConfirmOpen(false)}
+                  className="min-h-10 rounded-xl border border-slate-300 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+                >
+                  유지
+                </button>
+              </>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       {/* Main Screen: OEM Pure Color Selection */}
-      {!isEditorOpen ? (
+      {!isEditorOpen && !userTurntable ? (
         <div
           data-testid="home-oem-color-picker"
           className="mx-auto mt-4 w-[min(90%,1240px)] rounded-2xl border border-slate-200 bg-slate-50/70 p-4"

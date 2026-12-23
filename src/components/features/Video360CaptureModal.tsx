@@ -13,6 +13,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
+import { Video360TurntableBuilder } from '@/components/features/Video360TurntableBuilder';
 import { updateClientGarageState } from '@/lib/car-garage-storage';
 import {
   analyzeUploaded360Video,
@@ -26,6 +27,9 @@ export interface Video360CaptureModalProps {
   vehicle: VehicleModel;
   isOpen: boolean;
   onClose: () => void;
+  /** Catalog vehicles. When set, the video registers a car that is not in the list */
+  unlistedFrom?: readonly VehicleModel[];
+  onSaved?: (vehicleId: string) => void;
 }
 
 const CAPTURE_RULES = [
@@ -67,12 +71,15 @@ export function Video360CaptureModal({
   vehicle,
   isOpen,
   onClose,
+  unlistedFrom,
+  onSaved,
 }: Video360CaptureModalProps) {
   const [step, setStep] = useState<'rules' | 'capture'>('rules');
   const [rulesChecked, setRulesChecked] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<Video360AnalysisResult | null>(null);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
   const [appliedNotice, setAppliedNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -99,11 +106,13 @@ export function Video360CaptureModal({
     if (!file) return;
 
     setIsAnalyzing(true);
+    setVideoFile(null);
     setErrorMsg(null);
     setAppliedNotice(null);
     try {
       const res = await analyzeUploaded360Video(file);
       setAnalysis(res);
+      setVideoFile(file);
     } catch (err) {
       setErrorMsg(
         err instanceof Error
@@ -116,6 +125,7 @@ export function Video360CaptureModal({
   };
 
   const handleRunSampleDemo = () => {
+    setVideoFile(null);
     setErrorMsg(null);
     setAppliedNotice(null);
     // Realistic sample: front/right/left are crisp & balanced, rear sector is too dark & fast
@@ -166,10 +176,12 @@ export function Video360CaptureModal({
               360° 영상 촬영 가이드
             </p>
             <h3 className="mt-1 text-base font-bold text-slate-950 sm:text-lg">
-              내 차 360° 동영상 촬영 &amp; 실시간 품질 분석 ({vehicle.modelNameKo})
+              {unlistedFrom
+                ? '목록에 없는 차를 영상으로 등록하기'
+                : `내 차 영상으로 360° 회전 차량 만들기 (${vehicle.modelNameKo})`}
             </h3>
             <p className="mt-0.5 text-xs text-slate-600">
-              공식 360° 이미지가 제한되는 단종·수입차도 직접 촬영한 영상의 밝기·채도·속도·누락 구간을 분석해 360°로 등록할 수 있습니다.
+              차 주위를 한 바퀴 도는 영상을 올리면 배경을 지우고 드래그로 회전하는 360° 차량으로 바꿔 드립니다.
             </p>
           </div>
           <button
@@ -259,7 +271,6 @@ export function Video360CaptureModal({
               ref={fileInputRef}
               type="file"
               accept="video/*"
-              capture="environment"
               aria-label="차량 360도 동영상 파일 선택"
               onChange={(e) => void handleVideoFileChange(e)}
               className="hidden"
@@ -308,6 +319,22 @@ export function Video360CaptureModal({
 
             {analysis ? (
               <div className="space-y-3" data-testid="video-analysis-report">
+                {videoFile ? (
+                  <Video360TurntableBuilder
+                    key={`${videoFile.name}:${videoFile.size}:${videoFile.lastModified}`}
+                    file={videoFile}
+                    durationSec={analysis.durationSec}
+                    vehicle={vehicle}
+                    unlistedFrom={unlistedFrom}
+                    onSaved={(vehicleId) => {
+                      setVideoFile(null);
+                      setAnalysis(null);
+                      onSaved?.(vehicleId);
+                      onClose();
+                    }}
+                  />
+                ) : null}
+
                 {/* 3 Core Metrics: Brightness / Saturation / Speed */}
                 <div className="grid gap-2.5 sm:grid-cols-3">
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
@@ -416,7 +443,8 @@ export function Video360CaptureModal({
                   >
                     ← 촬영 규칙 다시 보기
                   </button>
-                  {Object.keys(analysis.extractedPhotos).length > 0 ? (
+                  {!unlistedFrom &&
+                  Object.keys(analysis.extractedPhotos).length > 0 ? (
                     <button
                       type="button"
                       onClick={handleApplyExtractedPhotos}

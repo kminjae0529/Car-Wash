@@ -26,6 +26,15 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: '/models/u2netp/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
+      {
         source: '/products/:path*',
         headers: [
           {

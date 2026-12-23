@@ -25,6 +25,7 @@ export interface HeaderVehicleSelectorProps {
   onVehicleChange: (vehicleId: string) => void;
   onYearChange?: (variant: VehicleYearVariant) => void;
   onMaterialChange: (materialId: SurfaceMaterialId) => void;
+  onRegisterUnlisted?: () => void;
   isUpdating?: boolean;
 }
 
@@ -42,6 +43,7 @@ export function HeaderVehicleSelector({
   onVehicleChange,
   onYearChange,
   onMaterialChange,
+  onRegisterUnlisted,
   isUpdating = false,
 }: HeaderVehicleSelectorProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -141,6 +143,14 @@ export function HeaderVehicleSelector({
                   onVehicleChange={onVehicleChange}
                   onYearChange={onYearChange}
                   onMaterialChange={onMaterialChange}
+                  onRegisterUnlisted={
+                    onRegisterUnlisted
+                      ? () => {
+                          setIsOpen(false);
+                          onRegisterUnlisted();
+                        }
+                      : undefined
+                  }
                   isUpdating={isUpdating}
                   mode="vehicle-only"
                 />

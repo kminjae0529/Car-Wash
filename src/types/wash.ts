@@ -551,6 +551,47 @@ export const DirtAnalysisResultSchema = z.object({
 });
 export type DirtAnalysisResult = z.infer<typeof DirtAnalysisResultSchema>;
 
+/** 목록에 없어 사용자가 직접 등록한 차 */
+export const CustomVehicleSchema = z.object({
+  id: z.string().startsWith('my-car-'),
+  brand: z.string().trim().min(1).max(20),
+  modelNameKo: z.string().trim().min(1).max(24),
+  segment: VehicleSegmentSchema,
+  /** 세차용품 추천·인기 순위를 대신 조회할 같은 차급의 등록 차종 */
+  referenceVehicleId: z.string().trim().min(1),
+});
+export type CustomVehicle = z.infer<typeof CustomVehicleSchema>;
+
+const VideoPositionSchema = z.number().min(0).lt(1);
+
+/** 사용자가 올린 영상으로 만든 360° 차량. 브라우저 IndexedDB에만 저장한다 */
+export const UserTurntableRecordSchema = z
+  .object({
+    vehicleId: z.string().trim().min(1),
+    createdAt: z.string().datetime(),
+    /** 한 바퀴를 0..1로 봤을 때 차의 정면이 보이는 위치 */
+    frontPosition: VideoPositionSchema,
+    /** 1: 정면 → 우측 → 후면 순으로 촬영, -1: 정면 → 좌측 → 후면 순으로 촬영 */
+    spinDirection: z.union([z.literal(1), z.literal(-1)]),
+    paintHex: z.string().regex(/^#[0-9a-f]{6}$/),
+    frames: z
+      .array(
+        z.object({
+          position: VideoPositionSchema,
+          image: z.instanceof(Blob),
+        }),
+      )
+      .min(12)
+      .max(48),
+    customVehicle: CustomVehicleSchema.optional(),
+  })
+  .refine(
+    (record) =>
+      !record.customVehicle || record.customVehicle.id === record.vehicleId,
+    { message: 'customVehicle.id must match vehicleId', path: ['customVehicle'] },
+  );
+export type UserTurntableRecord = z.infer<typeof UserTurntableRecordSchema>;
+
 /** 360° 사진에서 복원한 차량 메시(`public/models/photo3d`)를 촬영한 카메라 값 */
 export const PhotoMeshCameraSchema = z.object({
   distance: z.number().positive(),
