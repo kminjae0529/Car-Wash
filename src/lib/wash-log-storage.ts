@@ -530,6 +530,14 @@ export function formatKoreanShortDate(iso: string): string {
   return `${y}.${m}.${day}`;
 }
 
+/** YYYY-MM-DD on the calendar of this device */
+export function toLocalDate(iso: string): string | null {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 export function getDaysRemaining(targetIso: string): number {
   const target = new Date(targetIso).getTime();
   if (Number.isNaN(target)) return 0;

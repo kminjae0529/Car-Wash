@@ -7,6 +7,7 @@ import {
   MapPin,
   Sparkles,
 } from 'lucide-react';
+import { CarBarSync } from '@/components/features/CarBarSync';
 import { HeaderVehicleSelector } from '@/components/features/HeaderVehicleSelector';
 import { MyCarGarageWidget } from '@/components/features/MyCarGarageWidget';
 import { MyCarMiniWidget } from '@/components/features/MyCarMiniWidget';
@@ -1198,6 +1199,7 @@ export function WashGuideWorkspace({
         onViewRecommendations={navigateToDirtRecommendations}
         isHomeTabActive={activeTab === 'home' || activeTab === 'all'}
       />
+      <CarBarSync vehicle={selectedVehicle} isHome={activeTab === 'home'} />
     </main>
     </>
   );

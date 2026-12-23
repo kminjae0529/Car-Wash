@@ -34,6 +34,14 @@ jobs:
           sleep 2
           screencapture -x menubar.png || true
           defaults read app.carwashguide.carbar lastPicture > /dev/null
+          # 최신 차만 받아들이고, 브라우저가 물으면 돌려준다
+          newer='{"modelNameKo":"새 차","dirtScore":40,"nextWashDate":"2030-01-01","tunedCarState":"{\"updatedAt\":20,\"widgetSubject\":\"tuned\"}"}'
+          older='{"modelNameKo":"옛날 차","tunedCarState":"{\"updatedAt\":10,\"widgetSubject\":\"tuned\"}"}'
+          test "$(send http://localhost:3000 "$newer")" = 204
+          test "$(send http://localhost:3000 "$older")" = 409
+          curl -s -H 'Origin: http://localhost:3000' http://127.0.0.1:17321/car | tee /dev/stderr | grep -q 'updatedAt.*20'
+          test "$(defaults read app.carwashguide.carbar nextWashDate)" = 2030-01-01
+          pgrep -x CarBar
           test "$(send http://localhost:3000 'broken')" = 400
           test "$(send https://example.com '{"modelNameKo":"테스트"}')" = 403
           defaults read app.carwashguide.carbar lastTitle

@@ -143,6 +143,34 @@ test.describe('keeping the tuned car in sight', () => {
       await expect(panel).toContainText('맥 상단바에');
       await expect(panel).toContainText('표시했습니다');
       expect(received.at(-1)).toContain('tunedCarState');
+
+      // Tuned inside the menu bar in the meantime: the browser takes the newer car over
+      await expect.poll(() => received.at(-1)).toContain('nextWashDate');
+      const own = JSON.parse(
+        await page.evaluate(() => localStorage.getItem('car_wash_tuned_car_v1') ?? '{}'),
+      ) as { updatedAt: number; car: Record<string, unknown> };
+      const newer = { ...own, updatedAt: own.updatedAt + 1000, car: { ...own.car, name: '상단바 번개호' } };
+      await page.route('http://127.0.0.1:17321/car', (route) =>
+        route.fulfill({
+          json: { tunedCarState: JSON.stringify(newer) },
+          headers: { 'Access-Control-Allow-Origin': '*' },
+        }),
+      );
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expect(page.getByTestId('tuning-name-input')).toHaveValue('상단바 번개호');
+      await expect.poll(() => received.at(-1)).toContain('상단바 번개호');
+
+      // Back to the car of the home screen, with its dirt
+      await page.keyboard.press('Escape');
+      await page.getByTestId('nav-tab-settings').click();
+      await page.getByTestId('mobile-lockscreen-widget-btn').click();
+      await page.getByTestId('widget-subject-vehicle').click();
+      await page.getByTestId('car-bar-connect-btn').click();
+      await expect(page.getByTestId('widget-setup-modal')).toContainText('상단바와 연결했습니다');
+      await expect
+        .poll(() => (JSON.parse(received.at(-1) ?? '{}') as { modelNameKo?: string }).modelNameKo)
+        .toBe('아이오닉 5');
+      expect(received.at(-1)).toContain('data:image/png');
     });
   });
 

@@ -18,5 +18,7 @@ codesign --force --sign - "$APP"
 echo "완성: $(pwd)/$APP"
 
 if [ "${1:-}" = "--open" ]; then
+  # 예전에 켜 둔 앱이 있으면 새 앱으로 바꾼다
+  pkill -x CarBar && sleep 1 || true
   open "$APP"
 fi

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { MonitorUp, X } from 'lucide-react';
 import { TuningStudio } from '@/components/features/TuningStudio';
 import { TuningWidgetPanel } from '@/components/features/TuningWidgetPanel';
-import { sendToCarBar } from '@/lib/mac-car-bar';
+import { describeTunedCar, sendToCarBar } from '@/lib/mac-car-bar';
 import { updateTunedCar } from '@/lib/tuned-car-storage';
 import { getWidgetTarget, type WidgetTarget } from '@/lib/widget-target';
 import { openTuningWidget } from '@/lib/widget-window';
@@ -29,7 +29,7 @@ export function TuningStudioModal({ currentVehicleId, onClose }: TuningStudioMod
       onClose();
       return;
     }
-    const isMacAppMissing = target === 'mac' && !(await sendToCarBar(state));
+    const isMacAppMissing = target === 'mac' && (await sendToCarBar(describeTunedCar(state))) === 'offline';
     setPanel({ target, isMacAppMissing });
   };
 

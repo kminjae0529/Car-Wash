@@ -14,6 +14,8 @@ import {
   X,
 } from 'lucide-react';
 import { CarSilhouette360 } from '@/components/features/CarSilhouette360';
+import { captureCarStage } from '@/lib/car-stage-snapshot';
+import { pullFromCarBar } from '@/lib/mac-car-bar';
 import { getTunedPaintLabel } from '@/lib/tuned-vehicle';
 import { TuningStudioModal } from '@/components/features/TuningStudioModal';
 import { IosWidgetSteps, MacBarSteps } from '@/components/features/WidgetGuides';
@@ -95,6 +97,7 @@ export function ScreenWidgetLauncher({
     null,
   );
   const [liveSnapshotUrl, setLiveSnapshotUrl] = useState<string | null>(null);
+  const [carBarState, setCarBarState] = useState<'idle' | 'on' | 'off'>('idle');
   const pillPreviewRef = useRef<HTMLDivElement | null>(null);
 
   const userTurntable = useUserTurntable(vehicle.id);
@@ -157,70 +160,8 @@ export function ScreenWidgetLauncher({
     setIsEditingName(false);
   };
 
-  const captureCompositeCarSnapshot = useCallback((): string | null => {
-    if (typeof document === 'undefined') return null;
-    const stageEl =
-      document.querySelector<HTMLElement>('[data-testid="car-360-stage"]') ??
-      pillPreviewRef.current;
-    if (!stageEl) return null;
-
-    const outW = 128;
-    const outH = 72;
-    const offscreen = document.createElement('canvas');
-    offscreen.width = outW;
-    offscreen.height = outH;
-    const ctx = offscreen.getContext('2d');
-    if (!ctx) return null;
-
-    const canvases = Array.from(stageEl.querySelectorAll('canvas'));
-    const paintCanvas =
-      stageEl.querySelector<HTMLCanvasElement>(
-        '[data-testid="car-360-canvas"], [data-testid="car-360-canvas-compact"]',
-      ) ?? canvases[0] ?? null;
-    const dirtCanvas =
-      canvases.find((c) => c !== paintCanvas && c.width > 0 && c.height > 0) ??
-      null;
-    const rawImg = stageEl.querySelector<HTMLImageElement>('img');
-
-    let drewBase = false;
-    if (paintCanvas && paintCanvas.width > 0 && paintCanvas.height > 0) {
-      const style = window.getComputedStyle(paintCanvas);
-      if (style.opacity !== '0' && style.display !== 'none') {
-        try {
-          ctx.drawImage(paintCanvas, 0, 0, outW, outH);
-          drewBase = true;
-        } catch {
-          drewBase = false;
-        }
-      }
-    }
-    if (!drewBase && rawImg && rawImg.complete && rawImg.naturalWidth > 0) {
-      try {
-        ctx.drawImage(rawImg, 0, 0, outW, outH);
-        drewBase = true;
-      } catch {
-        drewBase = false;
-      }
-    }
-    if (!drewBase) return null;
-
-    if (dirtCanvas) {
-      try {
-        ctx.drawImage(dirtCanvas, 0, 0, outW, outH);
-      } catch {
-        // Ignore dirt draw failure
-      }
-    }
-
-    try {
-      return offscreen.toDataURL('image/png');
-    } catch {
-      return null;
-    }
-  }, []);
-
   // 1) Broadcast live updates (including exact recolored + dirty car composite image)
-  // to standalone /widget windows, native macOS Menu Bar app, and Mobile Lock Screen
+  // to standalone /widget windows and the Mobile Lock Screen (the Mac menu bar: CarBarSync)
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -237,36 +178,13 @@ export function ScreenWidgetLauncher({
     }
 
     const syncTimer = window.setTimeout(() => {
-      const carSnapshot = captureCompositeCarSnapshot();
+      const carSnapshot = captureCarStage(
+        document.querySelector<HTMLElement>('[data-testid="car-360-stage"]') ?? pillPreviewRef.current,
+      );
       if (carSnapshot) {
         setLiveSnapshotUrl(carSnapshot);
       }
       const snapshotDataUrl = isTunedShown ? tuned.snapshot : carSnapshot;
-
-      // Push live telemetry + exact dirty/recolored PNG to native macOS Menu Bar app
-      // Use text/plain so Chrome/Safari sends a direct CORS simple request with zero preflight issues
-      // A tuned car is handed over by its own button, so an older copy never replaces it
-      if (window.location.port === '3000' && !isTunedShown) {
-        const payload = {
-          vehicleId: vehicle.id,
-          brand: vehicle.brand,
-          modelNameKo: displayName,
-          colorNameKo: sharedColorName,
-          colorHex: selectedColor.hex,
-          dirtScore: dirt.overallDirtScore,
-          statusText: sharedStatus,
-          imageSrc: primaryImageSrc,
-          snapshotDataUrl: snapshotDataUrl ?? undefined,
-        };
-        void fetch('http://127.0.0.1:17321/sync', {
-          method: 'POST',
-          mode: 'cors',
-          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-          body: JSON.stringify(payload),
-        }).catch(() => {
-          // Ignore silently when native macOS Menu Bar companion is closed
-        });
-      }
 
       // Update active Mobile Lock Screen notification with exact current car image
       if (
@@ -314,7 +232,6 @@ export function ScreenWidgetLauncher({
     statusText,
     primaryImageSrc,
     lockScreenEnabled,
-    captureCompositeCarSnapshot,
   ]);
 
   const handleOpenScreenWidget = useCallback(async () => {
@@ -620,6 +537,24 @@ export function ScreenWidgetLauncher({
                 </div>
 
                 <div className="mt-4 flex flex-col gap-2">
+                  <button
+                    type="button"
+                    data-testid="car-bar-connect-btn"
+                    onClick={() =>
+                      void pullFromCarBar().then((isOn) => setCarBarState(isOn ? 'on' : 'off'))
+                    }
+                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-sky-700 px-3 text-xs font-bold text-white hover:bg-sky-800"
+                  >
+                    <Laptop className="h-3.5 w-3.5" aria-hidden="true" />
+                    상단바에 표시하기
+                  </button>
+                  {carBarState !== 'idle' ? (
+                    <p role="status" className="text-xs font-semibold text-slate-800">
+                      {carBarState === 'on'
+                        ? '상단바와 연결했습니다. 이제 차와 세차 정보가 자동으로 맞춰집니다.'
+                        : '상단바 앱이 켜져 있지 않습니다. 위의 방법으로 앱을 켜 주세요.'}
+                    </p>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() =>

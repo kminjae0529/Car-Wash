@@ -656,5 +656,20 @@ export const TunedCarStateSchema = z.object({
   widgetSubject: z.enum(['vehicle', 'tuned']),
   /** 완성된 차의 그림 (PNG data URL). 아직 그려지지 않았으면 null */
   snapshot: z.string().startsWith('data:image/png').max(400_000).nullable(),
+  /** 차를 마지막으로 바꾼 시각(ms). 상단바와 웹 중 최신 차를 고르는 데 쓴다 */
+  updatedAt: z.number().int().nonnegative().default(0),
 });
 export type TunedCarState = z.infer<typeof TunedCarStateSchema>;
+
+/** 맥 상단바 앱(`macos/`)에 보내는 내용 */
+export const CarBarUpdateSchema = z.object({
+  modelNameKo: z.string().min(1).max(80),
+  statusText: z.string().max(80),
+  snapshotDataUrl: z.string().startsWith('data:image/png').max(400_000).optional(),
+  /** 나만의 자동차 저장 데이터(TunedCarState JSON). 상단바 안의 꾸미기 화면이 이어받는다 */
+  tunedCarState: z.string(),
+  dirtScore: z.number().int().min(0).max(100).optional(),
+  /** 다음 세차일(현지 날짜). 기록이 없으면 null, 보내지 않으면 앱이 가진 값을 유지한다 */
+  nextWashDate: z.string().date().nullable().optional(),
+});
+export type CarBarUpdate = z.infer<typeof CarBarUpdateSchema>;

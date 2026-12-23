@@ -6,7 +6,7 @@ import { TuningCarSelect, TuningCarShortcuts } from '@/components/features/Tunin
 import { applyTuningOption, randomizeTuning } from '@/data/tuning-options';
 import { isLowFidelityRepaint } from '@/data/vehicle-colors';
 import { VEHICLE_MODELS } from '@/data/vehicles';
-import { updateOwnCarBar } from '@/lib/mac-car-bar';
+import { isInsideCarBar, updateOwnCarBar } from '@/lib/mac-car-bar';
 import { TUNING_BODIES } from '@/lib/tuning-bodies';
 import { createStockCar, getTuningCategories } from '@/lib/tuned-vehicle';
 import {
@@ -110,11 +110,14 @@ export function TuningStudio({ currentVehicleId, className = '' }: TuningStudioP
 
   // Only does something inside the menu bar app
   useEffect(() => {
-    if (savedState.snapshot) updateOwnCarBar(savedState);
-  }, [savedState]);
+    // A car registered in another browser cannot be drawn here: keep the picture that came with it
+    const isDrawable = !savedState.car.vehicleId || Boolean(vehicle);
+    if (savedState.snapshot && isDrawable) updateOwnCarBar(savedState);
+  }, [savedState, vehicle]);
 
   const change = (next: TunedCar) => {
-    if (next !== car) updateTunedCar({ car: next });
+    if (next === car) return;
+    updateTunedCar(isInsideCarBar() ? { car: next, widgetSubject: 'tuned' } : { car: next });
   };
 
   const saveName = () => {

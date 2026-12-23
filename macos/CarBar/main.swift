@@ -2,6 +2,7 @@
 // 차를 누르면 바로 아래에 꾸미기 화면이 열리고, 그 안에서 차량 선택과 튜닝을 한다.
 import AppKit
 import Network
+import ServiceManagement
 import WebKit
 
 private let defaultSite = "http://localhost:3000"
@@ -11,16 +12,67 @@ private let maxRequestBytes = 1_000_000
 private enum Saved {
     static let site = "siteAddress"
     static let title = "lastTitle"
+    static let status = "lastStatus"
     static let picture = "lastPicture"
+    static let tunedCar = "lastTunedCar"
+    static let nextWash = "nextWashDate"
+    static let dirt = "dirtScore"
+    static let hidesWash = "hidesWashInfo"
+    static let askedLogin = "loginItemWasSet"
 }
 
-/// 웹 화면이 보내는 내용. `ScreenWidgetLauncher`의 자동 전송과 `widget-bridge.ts`가 같은 형식을 쓴다.
+/// 웹의 `CarBarUpdateSchema`(src/types/wash.ts)와 같은 형식
 private struct CarUpdate: Decodable {
     var modelNameKo: String
     var statusText: String?
     var snapshotDataUrl: String?
-    /// 브라우저에서 꾸민 차를 그대로 넘길 때만 들어 있는 저장 데이터
+    /// 나만의 자동차 저장 데이터(JSON)
     var tunedCarState: String?
+    var dirtScore: Int?
+    /// 오래된 값과 구분하도록, 보내지 않으면 바깥이 nil이고 기록이 없으면 안쪽이 nil이다
+    var nextWashDate: String??
+
+    private enum Key: String, CodingKey {
+        case modelNameKo, statusText, snapshotDataUrl, tunedCarState, dirtScore, nextWashDate
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: Key.self)
+        modelNameKo = try values.decode(String.self, forKey: .modelNameKo)
+        statusText = try values.decodeIfPresent(String.self, forKey: .statusText)
+        snapshotDataUrl = try values.decodeIfPresent(String.self, forKey: .snapshotDataUrl)
+        tunedCarState = try values.decodeIfPresent(String.self, forKey: .tunedCarState)
+        dirtScore = try values.decodeIfPresent(Int.self, forKey: .dirtScore)
+        nextWashDate = values.contains(.nextWashDate)
+            ? .some(try values.decodeIfPresent(String.self, forKey: .nextWashDate))
+            : nil
+    }
+}
+
+/// 상단바와 웹 중 어느 쪽 차가 최신인지 가리는 데 필요한 부분만 읽는다
+private struct TunedCarHead: Decodable {
+    var updatedAt: Double?
+    var widgetSubject: String?
+
+    init?(_ json: String?) {
+        guard let json, let head = try? JSONDecoder().decode(Self.self, from: Data(json.utf8)) else { return nil }
+        self = head
+    }
+}
+
+private struct CarAnswer: Encodable {
+    var tunedCarState: String?
+
+    private enum Key: String, CodingKey { case tunedCarState }
+
+    func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: Key.self)
+        try values.encode(tunedCarState, forKey: .tunedCarState)
+    }
+}
+
+private enum Receipt {
+    case accepted, stale, unreadable
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
@@ -29,10 +81,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     private var webView: WKWebView!
     private var listener: NWListener?
     private var isPageReady = false
-    private var pendingState: String?
+    private let defaults = UserDefaults.standard
 
     private var site: URL {
-        let saved = UserDefaults.standard.string(forKey: Saved.site) ?? defaultSite
+        let saved = defaults.string(forKey: Saved.site) ?? defaultSite
         return URL(string: saved) ?? URL(string: defaultSite)!
     }
 
@@ -42,6 +94,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         setUpStatusItem()
         startSyncServer()
         loadStudio()
+        startAtLoginOnFirstRun()
+        // 날짜가 바뀌거나 잠자기에서 깨면 남은 날을 다시 센다
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(refreshLater), name: .NSCalendarDayChanged, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(refreshLater), name: NSWorkspace.didWakeNotification, object: nil)
     }
 
     // MARK: 상단바
@@ -54,24 +112,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         button.action = #selector(handleClick)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         button.imagePosition = .imageLeft
-        let defaults = UserDefaults.standard
-        show(title: defaults.string(forKey: Saved.title) ?? "내 차",
-             status: nil,
-             picture: defaults.data(forKey: Saved.picture))
+        show(picture: defaults.data(forKey: Saved.picture))
     }
 
-    private func show(title: String, status: String?, picture: Data?) {
+    @objc private func refreshLater() {
+        DispatchQueue.main.async { [weak self] in self?.showTitle() }
+    }
+
+    /// 상단바에는 짧은 정보 하나만, 마우스를 올리면 전부 보여 준다
+    private func showTitle() {
+        let title = defaults.string(forKey: Saved.title) ?? "내 차"
+        let wash = daysUntilWash().map { $0 == 0 ? "세차 D-DAY" : $0 > 0 ? "세차 D-\($0)" : "세차 D+\(-$0)" }
+        let dirt = defaults.integer(forKey: Saved.dirt)
+        let short = defaults.bool(forKey: Saved.hidesWash) ? nil : wash ?? (dirt > 0 ? "오염 \(dirt)%" : nil)
+        statusItem.button?.title = " " + [String(title.prefix(12)), short].compactMap { $0 }.joined(separator: " · ")
+        statusItem.button?.toolTip = [title, defaults.string(forKey: Saved.status), wash]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private func daysUntilWash() -> Int? {
+        guard let text = defaults.string(forKey: Saved.nextWash) else { return nil }
+        let parts = text.split(separator: "-").compactMap { Int($0) }
+        let calendar = Calendar(identifier: .gregorian)
+        guard parts.count == 3,
+              let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+        else { return nil }
+        return calendar.dateComponents([.day], from: calendar.startOfDay(for: Date()), to: date).day
+    }
+
+    private func show(picture: Data?) {
+        showTitle()
         guard let button = statusItem.button else { return }
-        button.title = " " + String(title.prefix(12))
-        button.toolTip = [title, status].compactMap { $0 }.joined(separator: " · ")
-        UserDefaults.standard.set(title, forKey: Saved.title)
         if let picture, let car = Self.trimmed(picture) {
             let height: CGFloat = 18
             let width = height * CGFloat(car.width) / CGFloat(car.height)
             let image = NSImage(cgImage: car, size: NSSize(width: width, height: height))
             image.isTemplate = false
             button.image = image
-            UserDefaults.standard.set(picture, forKey: Saved.picture)
+            defaults.set(picture, forKey: Saved.picture)
         } else if button.image == nil {
             button.image = NSImage(systemSymbolName: "car.fill", accessibilityDescription: "내 차")
         }
@@ -123,11 +201,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         menu.addItem(withTitle: "새로고침", action: #selector(loadStudio), keyEquivalent: "").target = self
         menu.addItem(withTitle: "사이트 주소 바꾸기…", action: #selector(changeSite), keyEquivalent: "").target = self
         menu.addItem(.separator())
+        let wash = menu.addItem(withTitle: "세차 정보 표시", action: #selector(toggleWashInfo), keyEquivalent: "")
+        wash.target = self
+        wash.state = defaults.bool(forKey: Saved.hidesWash) ? .off : .on
+        if #available(macOS 13.0, *) {
+            let login = menu.addItem(withTitle: "맥을 켤 때 자동 실행", action: #selector(toggleLogin), keyEquivalent: "")
+            login.target = self
+            login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        }
+        menu.addItem(.separator())
         menu.addItem(withTitle: "종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         // 메뉴를 붙여 두면 왼쪽 클릭도 메뉴를 열기 때문에 한 번 쓰고 뗀다
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
         statusItem.menu = nil
+    }
+
+    @objc private func toggleWashInfo() {
+        defaults.set(!defaults.bool(forKey: Saved.hidesWash), forKey: Saved.hidesWash)
+        showTitle()
+    }
+
+    /// 처음 켰을 때만 자동 실행을 등록한다. 그 뒤에는 메뉴에서 고른 대로 둔다
+    private func startAtLoginOnFirstRun() {
+        guard #available(macOS 13.0, *), !defaults.bool(forKey: Saved.askedLogin) else { return }
+        defaults.set(true, forKey: Saved.askedLogin)
+        do { try SMAppService.mainApp.register() } catch { NSLog("CarBar: 자동 실행을 등록하지 못했습니다. %@", "\(error)") }
+    }
+
+    @available(macOS 13.0, *)
+    @objc private func toggleLogin() {
+        do {
+            if SMAppService.mainApp.status == .enabled {
+                try SMAppService.mainApp.unregister()
+            } else {
+                try SMAppService.mainApp.register()
+                if SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+            }
+        } catch {
+            NSApp.activate(ignoringOtherApps: true)
+            NSAlert(error: error).runModal()
+        }
     }
 
     @objc private func changeSite() {
@@ -144,7 +258,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
               let url = URL(string: field.stringValue.trimmingCharacters(in: .whitespaces)),
               ["http", "https"].contains(url.scheme ?? ""), url.host != nil
         else { return }
-        UserDefaults.standard.set(url.absoluteString, forKey: Saved.site)
+        defaults.set(url.absoluteString, forKey: Saved.site)
         loadStudio()
     }
 
@@ -187,10 +301,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         isPageReady = webView.url?.host == site.host
-        if isPageReady, let state = pendingState {
-            pendingState = nil
-            applyTunedCar(state)
-        }
+        shareTunedCarWithPage()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -214,17 +325,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let text = message.body as? String else { return }
-        _ = receive(Data(text.utf8))
+        _ = receive(Data(text.utf8), isOwnPage: true)
     }
 
-    private func applyTunedCar(_ state: String) {
-        guard isPageReady else {
-            pendingState = state
-            loadStudio()
-            return
-        }
+    /// 꾸미기 화면이 가진 차보다 최신일 때만 바꾼다
+    private func shareTunedCarWithPage() {
+        guard isPageReady, let state = defaults.string(forKey: Saved.tunedCar) else { return }
         webView.callAsyncJavaScript(
             """
+            let own = null;
+            try { own = JSON.parse(localStorage.getItem(key)); } catch {}
+            if ((own?.updatedAt ?? 0) >= (JSON.parse(state).updatedAt ?? 0)) return;
             localStorage.setItem(key, state);
             window.dispatchEvent(new StorageEvent('storage', { key }));
             """,
@@ -232,14 +343,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             in: nil, in: .page, completionHandler: nil)
     }
 
-    private func receive(_ body: Data) -> Bool {
-        guard let update = try? JSONDecoder().decode(CarUpdate.self, from: body) else { return false }
-        let picture = update.snapshotDataUrl
+    private func receive(_ body: Data, isOwnPage: Bool = false) -> Receipt {
+        guard let update = try? JSONDecoder().decode(CarUpdate.self, from: body) else { return .unreadable }
+        // 세차 정보는 어느 차가 최신인지와 관계없이 받는다
+        if let dirt = update.dirtScore { defaults.set(dirt, forKey: Saved.dirt) }
+        if let date = update.nextWashDate { defaults.set(date, forKey: Saved.nextWash) }
+
+        let head = TunedCarHead(update.tunedCarState)
+        let savedAt = TunedCarHead(defaults.string(forKey: Saved.tunedCar))?.updatedAt ?? 0
+        if let head, (head.updatedAt ?? 0) < savedAt {
+            showTitle()
+            return .stale
+        }
+        // 안쪽 화면은 켜지면서 저장된 차를 다시 그린다. 웹에서 "내 차"를 골라 둔 동안에는 무시한다
+        if isOwnPage && head?.widgetSubject != "tuned" { return .accepted }
+        if let state = update.tunedCarState, head != nil { defaults.set(state, forKey: Saved.tunedCar) }
+        defaults.set(update.modelNameKo, forKey: Saved.title)
+        defaults.set(update.statusText, forKey: Saved.status)
+        show(picture: update.snapshotDataUrl
             .flatMap { $0.hasPrefix("data:image/png;base64,") ? $0.split(separator: ",").last : nil }
-            .flatMap { Data(base64Encoded: String($0)) }
-        show(title: update.modelNameKo, status: update.statusText, picture: picture)
-        if let state = update.tunedCarState { applyTunedCar(state) }
-        return true
+            .flatMap { Data(base64Encoded: String($0)) })
+        if !isOwnPage { shareTunedCarWithPage() }
+        return .accepted
     }
 
     // MARK: 브라우저에서 보내는 차 받기 (이 맥 안에서만 접속 가능)
@@ -309,20 +434,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         if request.line.hasPrefix("OPTIONS ") {
             reply(connection, status: "204 No Content", origin: origin)
         } else if request.line.hasPrefix("POST /sync ") {
-            reply(connection, status: receive(request.body) ? "204 No Content" : "400 Bad Request", origin: origin)
+            switch receive(request.body) {
+            case .accepted: reply(connection, status: "204 No Content", origin: origin)
+            case .stale: reply(connection, status: "409 Conflict", origin: origin)
+            case .unreadable: reply(connection, status: "400 Bad Request", origin: origin)
+            }
+        } else if request.line.hasPrefix("GET /car ") {
+            let answer = CarAnswer(tunedCarState: defaults.string(forKey: Saved.tunedCar))
+            reply(connection, status: "200 OK", origin: origin, body: try? JSONEncoder().encode(answer))
         } else {
             reply(connection, status: "404 Not Found", origin: origin)
         }
     }
 
-    private func reply(_ connection: NWConnection, status: String, origin: String?) {
-        var head = "HTTP/1.1 \(status)\r\nContent-Length: 0\r\nConnection: close\r\n"
+    private func reply(_ connection: NWConnection, status: String, origin: String?, body: Data? = nil) {
+        var head = "HTTP/1.1 \(status)\r\nContent-Length: \(body?.count ?? 0)\r\nConnection: close\r\n"
+        if body != nil { head += "Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n" }
         if let origin {
             head += "Access-Control-Allow-Origin: \(origin)\r\nVary: Origin\r\n"
-            head += "Access-Control-Allow-Methods: POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\n"
+            head += "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\n"
             head += "Access-Control-Allow-Private-Network: true\r\n"
         }
-        connection.send(content: Data((head + "\r\n").utf8), completion: .contentProcessed { _ in
+        connection.send(content: Data((head + "\r\n").utf8) + (body ?? Data()), completion: .contentProcessed { _ in
             connection.cancel()
         })
     }

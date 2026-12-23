@@ -7,6 +7,7 @@ const DEFAULT_STATE: TunedCarState = Object.freeze({
   car: DEFAULT_TUNED_CAR,
   widgetSubject: 'vehicle',
   snapshot: null,
+  updatedAt: 0,
 });
 
 let cached: TunedCarState | null = null;
@@ -54,14 +55,37 @@ export function subscribeTunedCar(listener: () => void): () => void {
 
 export function updateTunedCar(patch: Partial<TunedCarState>): TunedCarState {
   const current = getClientTunedCarState();
-  const parsed = TunedCarStateSchema.safeParse({ ...current, ...patch });
-  if (!parsed.success) return current;
-  cached = parsed.data;
+  // A new picture of the same car does not make it a newer car
+  const isNewCar = Boolean(patch.car ?? patch.widgetSubject);
+  const parsed = TunedCarStateSchema.safeParse({
+    ...current,
+    ...(isNewCar ? { updatedAt: Date.now() } : {}),
+    ...patch,
+  });
+  return parsed.success ? save(parsed.data) : current;
+}
+
+/** Takes over a car saved elsewhere (JSON) if it was changed later than the one here */
+export function applyNewerTunedCar(raw: string): boolean {
+  try {
+    const parsed = TunedCarStateSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success || parsed.data.updatedAt <= getClientTunedCarState().updatedAt) {
+      return false;
+    }
+    save(parsed.data);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function save(state: TunedCarState): TunedCarState {
+  cached = state;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cached));
   } catch {
     // Private mode or full storage: the car still works until the window closes
   }
   notify();
-  return cached;
+  return state;
 }

@@ -9,7 +9,7 @@ import {
   showOnLockScreen,
   type LockScreenResult,
 } from '@/lib/lock-screen-widget';
-import { sendToCarBar } from '@/lib/mac-car-bar';
+import { describeTunedCar, sendToCarBar } from '@/lib/mac-car-bar';
 import {
   getClientTunedCarState,
   getServerTunedCarState,
@@ -79,7 +79,11 @@ export function TuningWidgetPanel({ target, isMacAppMissing, onClose }: TuningWi
             <button
               type="button"
               data-testid="car-bar-retry-btn"
-              onClick={() => void sendToCarBar(state).then((isSent) => setIsMissing(!isSent))}
+              onClick={() => 
+                void sendToCarBar(describeTunedCar(state)).then((result) =>
+                  setIsMissing(result === 'offline'),
+                )
+              }
               className={`${BUTTON} border border-slate-300 hover:bg-slate-50`}
             >
               상단바에 다시 보내기
