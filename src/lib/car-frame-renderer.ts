@@ -93,6 +93,19 @@ export function resolveCanonicalProfileKey(
     : vehicleId;
 }
 
+/** The photo already shows this paint: draw it untouched. Year-specific photos may differ. */
+export function isPhotoShownAsIs(
+  color: CarColorPreset,
+  isMatte: boolean,
+  canonicalProfileKey: string,
+): boolean {
+  return (
+    color.isPhotoNative === true &&
+    isMatte === Boolean(color.isMatteDefault) &&
+    !canonicalProfileKey.includes(':override:')
+  );
+}
+
 export function selectCanonicalReferenceFrame(
   turntable: VehicleTurntableData,
 ): TurntableFrame | null {
@@ -206,11 +219,13 @@ export function paintVehicleFrame(
   if (!getCanonicalBaseProfile(canonicalProfileKey)) {
     primeCanonicalBaseProfile(img, canonicalProfileKey);
   }
-  const needsRecolor = needsBodyPaintRecolorForImage(img, color.id, color.hex, {
-    isMatte,
-    canonicalProfileKey,
-    accentHex: color.accentHex,
-  });
+  const needsRecolor =
+    !isPhotoShownAsIs(color, isMatte, canonicalProfileKey) &&
+    needsBodyPaintRecolorForImage(img, color.id, color.hex, {
+      isMatte,
+      canonicalProfileKey,
+      accentHex: color.accentHex,
+    });
   if (needsRecolor) {
     const resultCanvas = recolorCarImageToCanvas(img, color.hex, renderStateKey, {
       isMatte,

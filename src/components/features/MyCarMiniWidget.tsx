@@ -294,6 +294,7 @@ export function MyCarToolbarWidget({
                   updateClientGarageState(vehicle.id, (prev) => ({
                     ...prev,
                     colorId: preset.id,
+                    isColorChosen: true,
                     viewMode: 'model',
                   }))
                 }

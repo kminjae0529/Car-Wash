@@ -58,6 +58,8 @@ import {
 } from '@/lib/car-garage-storage';
 import {
   getVehicleColorPresets,
+  isLowFidelityRepaint,
+  PHOTO_ORIGINAL_COLOR_ID,
   resolveVehicleColorPreset,
 } from '@/data/vehicle-colors';
 import { getVehicleTurntableData } from '@/data/vehicle-photos';
@@ -905,6 +907,7 @@ export function MyCarGarageWidget({
                         updateGarage((prev) => ({
                           ...prev,
                           colorId: preset.id,
+                          isColorChosen: true,
                         }))
                       }
                       className="studio-color-dot"
@@ -1042,7 +1045,12 @@ export function MyCarGarageWidget({
                 className="h-4 w-4 text-sky-700"
                 aria-hidden="true"
               />
-              {vehicle.modelNameKo} 출시 순정 색상 ({vehicleColors.length}종)
+              {vehicle.modelNameKo} 출시 순정 색상 (
+              {
+                vehicleColors.filter((c) => c.id !== PHOTO_ORIGINAL_COLOR_ID)
+                  .length
+              }
+              종)
             </h3>
             <span className="truncate text-xs font-semibold text-slate-600">
               {selectedColor.nameKo}
@@ -1061,6 +1069,7 @@ export function MyCarGarageWidget({
                     updateGarage((prev) => ({
                       ...prev,
                       colorId: preset.id,
+                      isColorChosen: true,
                       viewMode: 'model',
                     }))
                   }
@@ -1078,6 +1087,11 @@ export function MyCarGarageWidget({
                   <span className="line-clamp-1 text-[11px] font-bold text-slate-700">
                     {preset.nameKo}
                   </span>
+                  {preset.isPhotoNative ? (
+                    <span className="rounded bg-sky-100 px-1 text-[9px] font-bold text-sky-800">
+                      사진 원본
+                    </span>
+                  ) : null}
                   {preset.isMatteDefault ? (
                     <span className="rounded bg-slate-200 px-1 text-[9px] font-bold text-slate-700">
                       무광
@@ -1087,6 +1101,14 @@ export function MyCarGarageWidget({
               );
             })}
           </div>
+          {isLowFidelityRepaint(vehicle.id, selectedColor) ? (
+            <p
+              data-testid="low-fidelity-color-notice"
+              className="mt-3 text-xs font-medium text-slate-600"
+            >
+              이 차종은 어두운 색으로 촬영된 사진만 있어 밝은 색으로 바꾸면 얼룩져 보일 수 있습니다. 가장 선명한 색은 &lsquo;사진 원본&rsquo; 표시가 있는 색입니다.
+            </p>
+          ) : null}
         </div>
       ) : null}
 

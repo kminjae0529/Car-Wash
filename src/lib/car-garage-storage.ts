@@ -2,7 +2,7 @@ import {
   findFrameIndexForAngle,
   getVehicleTurntableData,
 } from '@/data/vehicle-photos';
-import { getVehicleColorPresets } from '@/data/vehicle-colors';
+import { VEHICLE_OEM_COLORS, getVehicleColorPresets } from '@/data/vehicle-colors';
 import {
   createCleanDirtResult,
   describeDirtStatus,
@@ -22,12 +22,16 @@ export interface CarColorPreset {
   hex: string;
   accentHex: string;
   isMatteDefault?: boolean;
+  /** Color of the car in the source photo: shown as is, without repainting */
+  isPhotoNative?: boolean;
 }
 
 export type CarPhotoMap = Partial<Record<CarAngleId, string>>;
 
 export interface VehicleGarageState {
   colorId: string;
+  /** Set once the user picks a color. Without it, colorId is only the default */
+  isColorChosen?: boolean;
   customName?: string;
   viewMode: 'model' | 'photos';
   photos: CarPhotoMap;
@@ -318,13 +322,19 @@ export function loadVehicleGarageState(vehicleId: string): VehicleGarageState {
   }
   try {
     const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${vehicleId}`);
-    if (!raw) {
-      return createDefaultGarageState();
-    }
-    const parsed = JSON.parse(raw) as Partial<VehicleGarageState>;
     const vehicleColors = getVehicleColorPresets(vehicleId);
     const defaultColorId = vehicleColors[0]?.id ?? 'atlas-white';
-    const validColor = vehicleColors.some((c) => c.id === parsed.colorId)
+    if (!raw) {
+      return { ...createDefaultGarageState(), colorId: defaultColorId };
+    }
+    const parsed = JSON.parse(raw) as Partial<VehicleGarageState>;
+    // Older versions saved the first OEM color as an automatic default: move it to the photo color
+    const isAutomaticColor =
+      parsed.isColorChosen !== true &&
+      (parsed.colorId === VEHICLE_OEM_COLORS[vehicleId]?.[0]?.id ||
+        parsed.colorId === 'atlas-white');
+    const validColor =
+      !isAutomaticColor && vehicleColors.some((c) => c.id === parsed.colorId)
       ? (parsed.colorId as string)
       : defaultColorId;
     const viewMode = parsed.viewMode === 'photos' ? 'photos' : 'model';
@@ -351,6 +361,7 @@ export function loadVehicleGarageState(vehicleId: string): VehicleGarageState {
 
     return {
       colorId: validColor,
+      ...(parsed.isColorChosen === true ? { isColorChosen: true } : {}),
       customName,
       viewMode,
       photos,

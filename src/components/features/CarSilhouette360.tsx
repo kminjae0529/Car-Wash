@@ -24,6 +24,7 @@ import {
   drawSourceToCanvas,
   getLoadedSharedCarImage,
   loadSharedCarImage,
+  isPhotoShownAsIs,
   paintVehicleFrame,
   resolveCanonicalProfileKey,
   resolveDirtPhotoFilter,
@@ -966,6 +967,7 @@ export function CarSilhouette360({
           if (cancelled) return;
           try {
             if (
+              !isPhotoShownAsIs(color, isMatte, canonicalProfileKey) &&
               needsBodyPaintRecolorForImage(img, color.id, color.hex, {
                 isMatte,
                 canonicalProfileKey,
@@ -1011,9 +1013,7 @@ export function CarSilhouette360({
     turntable.frames,
     frameIndex,
     vehicleId,
-    color.id,
-    color.hex,
-    color.accentHex,
+    color,
     isMatte,
     canonicalProfileKey,
     maxDimension,

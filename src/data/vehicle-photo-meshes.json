@@ -587,20 +587,6 @@
       "radius": 0.37
     }
   },
-  "kia-stinger": {
-    "distance": 9.0254,
-    "pitch": 0.03248,
-    "yawOffset": 0.02597,
-    "centerX": 0.50876,
-    "centerY": 0.50172,
-    "pixelsPerMeter": 0.165459,
-    "aspect": 2.13152,
-    "wheels": {
-      "frontZ": 1.45,
-      "rearZ": -1.25,
-      "radius": 0.4
-    }
-  },
   "renault-qm6": {
     "distance": 8.5448,
     "pitch": 0.02844,

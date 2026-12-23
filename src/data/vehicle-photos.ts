@@ -130,6 +130,25 @@ const STANDARD_VR18_IDS = new Set([
   'audi-a7',
 ]);
 
+// 640px sources enlarged 2x with Real-ESRGAN (scripts/upscale-car-photos.py). The PNG originals stay next to them.
+const UPSCALED_VR18_IDS = new Set([
+  'genesis-g70',
+  'genesis-g80',
+  'genesis-g90',
+  'genesis-gv60',
+  'genesis-gv70',
+  'genesis-gv80',
+  'hyundai-ioniq-5-n',
+  'kia-stinger',
+  'kia-mohave',
+  'kia-k9',
+  'kia-ev4',
+  'kgm-rexton',
+  'renault-qm6',
+  'audi-a4',
+  'audi-a7',
+]);
+
 // Vehicles with Naver Car official transparent PNGs
 const NAVER_STUDIO_MAP: Readonly<Record<string, string>> = {
   'renault-grand-koleos': '/cars/naver/renault-grand-koleos-2025.png',
@@ -531,6 +550,7 @@ export function getVehicleTurntableData(vehicleId: string): VehicleTurntableData
         spinDirection: 1 as const,
         defaultFrameIndex: 0,
       };
+    const extension = UPSCALED_VR18_IDS.has(vehicleId) ? 'webp' : 'png';
     const frames: TurntableFrame[] = Array.from({ length: 18 }, (_, idx) => {
       const deg = computeCalibratedDegree(idx, 18, calibration);
       return {
@@ -538,7 +558,7 @@ export function getVehicleTurntableData(vehicleId: string): VehicleTurntableData
         degree: deg,
         labelKo: getKoreanAngleLabel(deg),
         angleGroup: getAngleGroupForDegree(deg),
-        src: `/cars/${vehicleId}/vr18/${String(idx).padStart(2, '0')}.png`,
+        src: `/cars/${vehicleId}/vr18/${String(idx).padStart(2, '0')}.${extension}`,
         isCutout: true,
       };
     });

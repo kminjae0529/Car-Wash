@@ -8,6 +8,8 @@
  * and applies continuous clearcoat / metallic (`accentHex`) / diffuse matte tone-mapping.
  */
 
+import { VEHICLE_PHOTO_PAINT } from '@/data/vehicle-photo-paint';
+
 export type BasePaintType = 'white-silver' | 'dark-black' | 'chromatic';
 
 export type BasePaintSubType =
@@ -134,6 +136,36 @@ export function getCanonicalBaseProfile(
   return lruGet(canonicalProfileCache, key);
 }
 
+// Windows reflect a sky of the same hue as the paint, so matching by hue would paint the glass
+const SKY_REFLECTING_VEHICLE_IDS = new Set(['kia-k7']);
+
+/**
+ * Colored bodies with strong reflections or dark shading can be detected as neutral, which
+ * leaves the original color showing through. The paint measured per vehicle corrects that.
+ */
+function getMeasuredChromaticPaint(
+  vehicleId: string,
+  profile: BasePaintProfile | Omit<BasePaintProfile, 'bounds'>,
+): Partial<BasePaintProfile> {
+  const paint = VEHICLE_PHOTO_PAINT[vehicleId];
+  if (
+    !paint ||
+    profile.type === 'chromatic' ||
+    SKY_REFLECTING_VEHICLE_IDS.has(vehicleId)
+  ) {
+    return {};
+  }
+  const [r, g, b] = parseHexRgb(paint.hex);
+  const { sat, hueDeg } = rgbToHsvInfo(r, g, b);
+  if (sat < 0.32 || Math.max(r, g, b) - Math.min(r, g, b) < 28) return {};
+  return {
+    type: 'chromatic',
+    subType: 'chromatic',
+    dominantHueDeg: hueDeg,
+    dominantSat: sat,
+  };
+}
+
 export function setCanonicalBaseProfile(
   key: string,
   profile: BasePaintProfile | Omit<BasePaintProfile, 'bounds'>,
@@ -148,6 +180,7 @@ export function setCanonicalBaseProfile(
     dominantHueDeg: profile.dominantHueDeg,
     dominantSat: profile.dominantSat,
     medianChromaDelta: profile.medianChromaDelta,
+    ...getMeasuredChromaticPaint(key, profile),
   };
   lruSet(canonicalProfileCache, key, canonical, MAX_PROFILE_CACHE_ENTRIES);
 }
@@ -477,6 +510,40 @@ export function detectBasePaintProfile(
   };
 }
 
+/** Clears marked pixels whose surrounding square of `radius` is less than 20% marked */
+function keepWheelSizedClusters(
+  marked: Uint8Array,
+  width: number,
+  height: number,
+  radius: number,
+): void {
+  const stride = width + 1;
+  const sums = new Uint32Array(stride * (height + 1));
+  for (let y = 0; y < height; y += 1) {
+    let row = 0;
+    for (let x = 0; x < width; x += 1) {
+      row += marked[y * width + x] ?? 0;
+      sums[(y + 1) * stride + x + 1] = (sums[y * stride + x + 1] ?? 0) + row;
+    }
+  }
+  const minCount = (2 * radius + 1) ** 2 * 0.2;
+  for (let y = 0; y < height; y += 1) {
+    const top = Math.max(0, y - radius) * stride;
+    const bottom = Math.min(height, y + radius + 1) * stride;
+    for (let x = 0; x < width; x += 1) {
+      if (marked[y * width + x] !== 1) continue;
+      const left = Math.max(0, x - radius);
+      const right = Math.min(width, x + radius + 1);
+      const count =
+        (sums[bottom + right] ?? 0) -
+        (sums[top + right] ?? 0) -
+        (sums[bottom + left] ?? 0) +
+        (sums[top + left] ?? 0);
+      if (count < minCount) marked[y * width + x] = 0;
+    }
+  }
+}
+
 function computeBodyPaintMask(
   rgba: Uint8ClampedArray,
   width: number,
@@ -519,12 +586,17 @@ function computeBodyPaintMask(
   const rimBandStartY = Math.max(0, Math.floor(minY + boxH * 0.48));
   const rimBandEndY = Math.min(height - 1, Math.ceil(minY + boxH * 0.96));
 
+  // On a dark body every faint reflection is surrounded by dark pixels, so only bright
+  // spokes that fill a wheel-sized area count as a rim there
+  const isDarkBody = subType === 'dark-black' || subType === 'dark-grey';
+  const minRimLum = isDarkBody ? 0.3 : 0.15;
+
   for (let y = rimBandStartY; y <= rimBandEndY; y += 1) {
     const relY = (y - minY) / boxH;
     for (let x = minX; x <= maxX; x += 1) {
       const idx = y * width + x;
       const lum = lumMap[idx] ?? -1;
-      if (lum < 0.15) continue;
+      if (lum < minRimLum) continue;
       const o = idx * 4;
       const r = rgba[o] ?? 0;
       const g = rgba[o + 1] ?? 0;
@@ -579,6 +651,10 @@ function computeBodyPaintMask(
     }
   }
 
+  if (isDarkBody) {
+    keepWheelSizedClusters(isRimPixel, width, height, Math.round(boxH * 0.085));
+  }
+
   // Dilate detected alloy rim mask by 2px so high-saturation paints never bleed onto wheel lips
   const rimDilated = new Uint8Array(isRimPixel);
   for (let y = rimBandStartY + 2; y <= rimBandEndY - 2; y += 1) {
@@ -593,7 +669,10 @@ function computeBodyPaintMask(
     }
   }
 
-  const tireExpandRadius = clamp(Math.floor(boxH * 0.045), 4, 18);
+  // Covers the full tire width on dark bodies, where rubber and paint are equally dark
+  const tireExpandRadius = isDarkBody
+    ? clamp(Math.floor(boxH * 0.07), 4, 44)
+    : clamp(Math.floor(boxH * 0.045), 4, 18);
   const tireProbeStep = Math.max(2, Math.floor(tireExpandRadius / 3));
 
   // Pass 1: Compute per-pixel raw paint mask
