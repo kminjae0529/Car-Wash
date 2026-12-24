@@ -52,7 +52,7 @@ function computeCalibratedDegree(
   return normalizeDegree(raw);
 }
 
-function getAngleGroupForDegree(deg: number): CarAngleId {
+export function getAngleGroupForDegree(deg: number): CarAngleId {
   const norm = ((deg % 360) + 360) % 360;
   if (norm < 45 || norm >= 315) return 'front';
   if (norm < 135) return 'right';
@@ -60,7 +60,7 @@ function getAngleGroupForDegree(deg: number): CarAngleId {
   return 'left';
 }
 
-function getKoreanAngleLabel(deg: number): string {
+export function getKoreanAngleLabel(deg: number): string {
   const norm = ((deg % 360) + 360) % 360;
   if (norm === 0) return '전면 (0°)';
   if (norm === 90) return '우측면 (90°)';
@@ -126,6 +126,25 @@ const STANDARD_VR18_IDS = new Set([
   'genesis-gv80',
   'renault-qm6',
   'hyundai-ioniq-5-n',
+  'audi-a4',
+  'audi-a7',
+]);
+
+// 640px sources enlarged 2x with Real-ESRGAN (scripts/upscale-car-photos.py). The PNG originals stay next to them.
+const UPSCALED_VR18_IDS = new Set([
+  'genesis-g70',
+  'genesis-g80',
+  'genesis-g90',
+  'genesis-gv60',
+  'genesis-gv70',
+  'genesis-gv80',
+  'hyundai-ioniq-5-n',
+  'kia-stinger',
+  'kia-mohave',
+  'kia-k9',
+  'kia-ev4',
+  'kgm-rexton',
+  'renault-qm6',
   'audi-a4',
   'audi-a7',
 ]);
@@ -405,29 +424,6 @@ const SINGLE_STUDIO_DEGREE_OVERRIDES: Readonly<Record<string, number>> = {
   'genesis-gv80': 55,
 };
 
-export function getTurntableCalibration(
-  vehicleId: string,
-): TurntableCalibration | null {
-  if (HYUNDAI_VR20_IDS.has(vehicleId)) {
-    return (
-      HYUNDAI_CALIBRATION_OVERRIDES[vehicleId] ?? HYUNDAI_DEFAULT_CALIBRATION
-    );
-  }
-  if (KIA_VR18_IDS.has(vehicleId)) {
-    return KIA_VR18_CALIBRATION;
-  }
-  if (STANDARD_VR18_IDS.has(vehicleId)) {
-    return (
-      STANDARD_VR18_CALIBRATION_MAP[vehicleId] ?? {
-        zeroDegreeFrameIndex: 0,
-        spinDirection: 1,
-        defaultFrameIndex: 0,
-      }
-    );
-  }
-  return null;
-}
-
 export function findNearestFrameIndexForDegree(
   frames: readonly TurntableFrame[],
   targetDegree: number,
@@ -554,6 +550,7 @@ export function getVehicleTurntableData(vehicleId: string): VehicleTurntableData
         spinDirection: 1 as const,
         defaultFrameIndex: 0,
       };
+    const extension = UPSCALED_VR18_IDS.has(vehicleId) ? 'webp' : 'png';
     const frames: TurntableFrame[] = Array.from({ length: 18 }, (_, idx) => {
       const deg = computeCalibratedDegree(idx, 18, calibration);
       return {
@@ -561,7 +558,7 @@ export function getVehicleTurntableData(vehicleId: string): VehicleTurntableData
         degree: deg,
         labelKo: getKoreanAngleLabel(deg),
         angleGroup: getAngleGroupForDegree(deg),
-        src: `/cars/${vehicleId}/vr18/${String(idx).padStart(2, '0')}.png`,
+        src: `/cars/${vehicleId}/vr18/${String(idx).padStart(2, '0')}.${extension}`,
         isCutout: true,
       };
     });

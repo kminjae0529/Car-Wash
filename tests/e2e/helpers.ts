@@ -76,6 +76,11 @@ export interface RuntimeErrors {
   allowExpectedNotFoundPath: (pathname: string) => void;
 }
 
+const MAP_TILE_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN48+bNfwAIrgN/2e3rVwAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 export const test = base.extend<
   { runtimeHygiene: RuntimeErrors } & RuntimeHygieneOptions
 >({
@@ -84,6 +89,10 @@ export const test = base.extend<
   runtimeHygiene: [
     async ({ page, expectedNotFoundPaths }, applyFixture) => {
       installNoPaidApiGuard(page);
+      // Map tiles come from public OSM servers; stub them so results never depend on the network
+      await page.route('**/api/map-tiles/**', (route) =>
+        route.fulfill({ contentType: 'image/png', body: MAP_TILE_PNG }),
+      );
 
       const allowedPaths = new Set<string>();
       for (const rawPath of expectedNotFoundPaths) {
@@ -979,7 +988,7 @@ export async function gotoWorkspace(
   const params = new URLSearchParams({ tab: 'all', ...(query ?? {}) });
   const url = `/?${params.toString()}`;
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('main')).toBeVisible();
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
   await expect(page.getByRole('heading').first()).toBeVisible();
 }
 
@@ -1881,6 +1890,36 @@ export async function waitForSwatchChangeSettled(
   return finalSig;
 }
 
+/** 설정 탭의 '차량 · 연식 · 재질 변경'으로 홈 화면의 차량 선택 패널을 연다. */
+export async function openVehiclePicker(page: Page): Promise<void> {
+  await page.getByTestId('nav-tab-settings').click();
+  await page
+    .getByTestId('settings-panel')
+    .getByRole('button', { name: '차량 · 연식 · 재질 변경' })
+    .click();
+  await expect(page.getByTestId('brand-selector-group')).toBeVisible();
+}
+
+/** 홈 화면의 차량을 눌러 세차장 베이(오염도 수정 화면)로 들어간다. */
+export async function enterWashBay(page: Page): Promise<void> {
+  await page.getByTestId('car-360-stage').click();
+  await expect(page.getByTestId('car-state-editor-panel')).toBeVisible();
+}
+
+/** 베이에서 수정한 상태를 저장하고 홈 화면으로 돌아온다. */
+export async function completeWashBay(page: Page): Promise<void> {
+  await page.getByTestId('wash-bay-complete-btn').click();
+  await page.getByTestId('confirm-complete-btn').click();
+  await expect(page.getByTestId('car-360-stage')).toBeVisible();
+}
+
+/** 홈 화면 차량 제목. 이름 바로 뒤에 연식 괄호가 와야 하므로 비슷한 이름의 차종과 구분된다. */
+export function vehicleHeadingRegex(
+  vehicle: Pick<VehicleModelDto, 'brand' | 'modelNameKo'>,
+): RegExp {
+  return new RegExp(`${escapeRegex(`${vehicle.brand} ${vehicle.modelNameKo}`)}\\s*\\(`);
+}
+
 export async function selectVehicleViaQuickJump(
   page: Page,
   vehicleId: string,
@@ -1889,11 +1928,7 @@ export async function selectVehicleViaQuickJump(
   const isAlreadyVisible =
     (await quickJump.count()) > 0 && (await quickJump.isVisible());
   if (!isAlreadyVisible) {
-    const toggleBtn = page.getByTestId('home-toggle-vehicle-picker');
-    await expect(toggleBtn).toBeVisible();
-    if ((await toggleBtn.getAttribute('aria-expanded')) !== 'true') {
-      await toggleBtn.click();
-    }
+    await openVehiclePicker(page);
   }
   await expect(quickJump).toBeVisible();
   await quickJump.selectOption(vehicleId);

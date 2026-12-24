@@ -3,8 +3,9 @@
 import { Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ExternalLink } from 'lucide-react';
+import { TuningStudio } from '@/components/features/TuningStudio';
 import { CarSilhouette360 } from '@/components/features/CarSilhouette360';
-import { resolveVehicleColorPreset } from '@/data/vehicle-colors';
+import { resolveActiveColor, useCustomVehicles, useUserTurntable } from '@/lib/user-turntable-registry';
 import { VEHICLE_MODELS } from '@/data/vehicles';
 import {
   getClientGarageSnapshot,
@@ -16,6 +17,16 @@ import {
 } from '@/lib/car-garage-storage';
 import { getCarMoodReaction } from '@/lib/car-mood-reaction';
 import type { SurfaceMaterialId } from '@/types/wash';
+
+/** `/widget?mode=tuning` tunes "나만의 자동차" right inside the widget window */
+function WidgetContent() {
+  const isTuning = useSearchParams().get('mode') === 'tuning';
+  return isTuning ? (
+    <TuningStudio className="fixed inset-0 z-50" />
+  ) : (
+    <StandaloneWidgetContent />
+  );
+}
 
 /**
  * Pure View-Only Car Monitor Widget (/widget)
@@ -58,8 +69,12 @@ function StandaloneWidgetContent() {
     broadcastVehicleId ?? queryVehicleId ?? VEHICLE_MODELS[0]!.id;
   const syncedMaterialId = broadcastMaterialId ?? queryMaterialId;
 
+  const customVehicles = useCustomVehicles();
   const vehicle =
-    VEHICLE_MODELS.find((v) => v.id === syncedVehicleId) ?? VEHICLE_MODELS[0]!;
+    [...VEHICLE_MODELS, ...customVehicles].find(
+      (v) => v.id === syncedVehicleId,
+    ) ?? VEHICLE_MODELS[0]!;
+  const userTurntable = useUserTurntable(vehicle.id);
 
   const garageState = useSyncExternalStore(
     subscribeGarageStore,
@@ -72,7 +87,8 @@ function StandaloneWidgetContent() {
     getServerGarageViewSnapshot,
   );
 
-  const selectedColor = resolveVehicleColorPreset(
+  const selectedColor = resolveActiveColor(
+    userTurntable,
     vehicle.id,
     garageState.colorId,
   );
@@ -109,7 +125,7 @@ function StandaloneWidgetContent() {
           >
             {isTouched ? mood.hoverEmoji : mood.idleEmoji}
           </span>
-          <span className="truncate text-xs font-extrabold text-white">
+          <span className="truncate text-xs font-bold text-white">
             {displayName}
           </span>
         </div>
@@ -176,7 +192,7 @@ function StandaloneWidgetContent() {
         <button
           type="button"
           onClick={handleOpenMainAppToEdit}
-          className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-sky-500 px-2.5 py-1 text-[10px] font-extrabold text-slate-950 transition hover:bg-sky-400"
+          className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-sky-500 px-2.5 py-1 text-[10px] font-bold text-slate-950 transition hover:bg-sky-400"
         >
           웹/앱에서 수정
           <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -195,7 +211,7 @@ export default function StandaloneWidgetPage() {
         </div>
       }
     >
-      <StandaloneWidgetContent />
+      <WidgetContent />
     </Suspense>
   );
 }

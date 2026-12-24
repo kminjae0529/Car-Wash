@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   BellRing,
-  Check,
-  Copy,
   ExternalLink,
   Laptop,
   MonitorUp,
@@ -12,12 +10,18 @@ import {
   RotateCcw,
   Smartphone,
   Video,
+  Wrench,
   X,
 } from 'lucide-react';
 import { CarSilhouette360 } from '@/components/features/CarSilhouette360';
+import { captureCarStage } from '@/lib/car-stage-snapshot';
+import { pullFromCarBar } from '@/lib/mac-car-bar';
+import { getTunedPaintLabel } from '@/lib/tuned-vehicle';
+import { TuningStudioModal } from '@/components/features/TuningStudioModal';
+import { IosWidgetSteps, MacBarSteps } from '@/components/features/WidgetGuides';
 import { Video360CaptureModal } from '@/components/features/Video360CaptureModal';
-import { resolveVehicleColorPreset } from '@/data/vehicle-colors';
 import { getVehicleTurntableData } from '@/data/vehicle-photos';
+import { resolveActiveColor, useUserTurntable } from '@/lib/user-turntable-registry';
 import {
   getClientGarageSnapshot,
   getClientGarageViewSnapshot,
@@ -27,6 +31,18 @@ import {
   subscribeGarageStore,
   updateClientGarageState,
 } from '@/lib/car-garage-storage';
+import {
+  getClientTunedCarState,
+  getServerTunedCarState,
+  subscribeTunedCar,
+  updateTunedCar,
+} from '@/lib/tuned-car-storage';
+import { openTuningWidget, openWidgetWindow } from '@/lib/widget-window';
+import {
+  buildIosWidgetScript,
+  LOCK_SCREEN_MESSAGES,
+  showOnLockScreen,
+} from '@/lib/lock-screen-widget';
 import { getCarMoodReaction } from '@/lib/car-mood-reaction';
 import type { SurfaceMaterialId, VehicleModel } from '@/types/wash';
 
@@ -34,13 +50,6 @@ export interface ScreenWidgetLauncherProps {
   vehicle: VehicleModel;
   materialId: SurfaceMaterialId;
   overridePhotoSrc?: string;
-}
-
-interface DocumentPictureInPictureApi {
-  requestWindow: (options?: {
-    width?: number;
-    height?: number;
-  }) => Promise<Window>;
 }
 
 export function ScreenWidgetLauncher({
@@ -59,6 +68,12 @@ export function ScreenWidgetLauncher({
     getServerGarageViewSnapshot,
   );
 
+  const tuned = useSyncExternalStore(
+    subscribeTunedCar,
+    getClientTunedCarState,
+    getServerTunedCarState,
+  );
+  const [isTuningOpen, setIsTuningOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
@@ -81,18 +96,21 @@ export function ScreenWidgetLauncher({
   const [lockScreenFeedback, setLockScreenFeedback] = useState<string | null>(
     null,
   );
-  const [copiedScript, setCopiedScript] = useState(false);
   const [liveSnapshotUrl, setLiveSnapshotUrl] = useState<string | null>(null);
+  const [carBarState, setCarBarState] = useState<'idle' | 'on' | 'off'>('idle');
   const pillPreviewRef = useRef<HTMLDivElement | null>(null);
 
-  const selectedColor = resolveVehicleColorPreset(
+  const userTurntable = useUserTurntable(vehicle.id);
+  const selectedColor = resolveActiveColor(
+    userTurntable,
     vehicle.id,
     garageState.colorId,
   );
   const { dirt } = garageState;
-  const turntable = getVehicleTurntableData(vehicle.id);
+  const turntable =
+    userTurntable?.turntable ?? getVehicleTurntableData(vehicle.id);
   const primaryImageSrc =
-    overridePhotoSrc ??
+    (userTurntable ? undefined : overridePhotoSrc) ??
     turntable.frames[turntable.defaultFrameIndex]?.src ??
     turntable.frames[0]?.src ??
     '/favicon.ico';
@@ -104,6 +122,17 @@ export function ScreenWidgetLauncher({
   const customName = garageState.customName?.trim() || '';
   const displayName = customName || vehicle.modelNameKo;
   const mood = getCarMoodReaction(dirt.overallDirtScore);
+
+  // What the menu bar and lock screen show: the selected car, or the tuned 3D car
+  const isTunedShown = tuned.widgetSubject === 'tuned';
+  const sharedName = isTunedShown
+    ? tuned.car.name
+    : customName || `${vehicle.brand} ${vehicle.modelNameKo}`;
+  const sharedColorName = isTunedShown
+    ? getTunedPaintLabel(tuned.car)
+    : selectedColor.nameKo;
+  const sharedStatus = isTunedShown ? '튜닝 완료' : statusText;
+  const sharedImage = isTunedShown ? tuned.snapshot : liveSnapshotUrl;
 
   const handleOpenNameEditor = () => {
     setDraftName(customName || vehicle.modelNameKo);
@@ -131,70 +160,8 @@ export function ScreenWidgetLauncher({
     setIsEditingName(false);
   };
 
-  const captureCompositeCarSnapshot = useCallback((): string | null => {
-    if (typeof document === 'undefined') return null;
-    const stageEl =
-      document.querySelector<HTMLElement>('[data-testid="car-360-stage"]') ??
-      pillPreviewRef.current;
-    if (!stageEl) return null;
-
-    const outW = 128;
-    const outH = 72;
-    const offscreen = document.createElement('canvas');
-    offscreen.width = outW;
-    offscreen.height = outH;
-    const ctx = offscreen.getContext('2d');
-    if (!ctx) return null;
-
-    const canvases = Array.from(stageEl.querySelectorAll('canvas'));
-    const paintCanvas =
-      stageEl.querySelector<HTMLCanvasElement>(
-        '[data-testid="car-360-canvas"], [data-testid="car-360-canvas-compact"]',
-      ) ?? canvases[0] ?? null;
-    const dirtCanvas =
-      canvases.find((c) => c !== paintCanvas && c.width > 0 && c.height > 0) ??
-      null;
-    const rawImg = stageEl.querySelector<HTMLImageElement>('img');
-
-    let drewBase = false;
-    if (paintCanvas && paintCanvas.width > 0 && paintCanvas.height > 0) {
-      const style = window.getComputedStyle(paintCanvas);
-      if (style.opacity !== '0' && style.display !== 'none') {
-        try {
-          ctx.drawImage(paintCanvas, 0, 0, outW, outH);
-          drewBase = true;
-        } catch {
-          drewBase = false;
-        }
-      }
-    }
-    if (!drewBase && rawImg && rawImg.complete && rawImg.naturalWidth > 0) {
-      try {
-        ctx.drawImage(rawImg, 0, 0, outW, outH);
-        drewBase = true;
-      } catch {
-        drewBase = false;
-      }
-    }
-    if (!drewBase) return null;
-
-    if (dirtCanvas) {
-      try {
-        ctx.drawImage(dirtCanvas, 0, 0, outW, outH);
-      } catch {
-        // Ignore dirt draw failure
-      }
-    }
-
-    try {
-      return offscreen.toDataURL('image/png');
-    } catch {
-      return null;
-    }
-  }, []);
-
   // 1) Broadcast live updates (including exact recolored + dirty car composite image)
-  // to standalone /widget windows, native macOS Menu Bar app, and Mobile Lock Screen
+  // to standalone /widget windows and the Mobile Lock Screen (the Mac menu bar: CarBarSync)
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -211,34 +178,13 @@ export function ScreenWidgetLauncher({
     }
 
     const syncTimer = window.setTimeout(() => {
-      const snapshotDataUrl = captureCompositeCarSnapshot();
-      if (snapshotDataUrl) {
-        setLiveSnapshotUrl(snapshotDataUrl);
+      const carSnapshot = captureCarStage(
+        document.querySelector<HTMLElement>('[data-testid="car-360-stage"]') ?? pillPreviewRef.current,
+      );
+      if (carSnapshot) {
+        setLiveSnapshotUrl(carSnapshot);
       }
-
-      // Push live telemetry + exact dirty/recolored PNG to native macOS Menu Bar app
-      // Use text/plain so Chrome/Safari sends a direct CORS simple request with zero preflight issues
-      if (window.location.port === '3000') {
-        const payload = {
-          vehicleId: vehicle.id,
-          brand: vehicle.brand,
-          modelNameKo: displayName,
-          colorNameKo: selectedColor.nameKo,
-          colorHex: selectedColor.hex,
-          dirtScore: dirt.overallDirtScore,
-          statusText,
-          imageSrc: primaryImageSrc,
-          snapshotDataUrl: snapshotDataUrl ?? undefined,
-        };
-        void fetch('http://127.0.0.1:17321/sync', {
-          method: 'POST',
-          mode: 'cors',
-          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-          body: JSON.stringify(payload),
-        }).catch(() => {
-          // Ignore silently when native macOS Menu Bar companion is closed
-        });
-      }
+      const snapshotDataUrl = isTunedShown ? tuned.snapshot : carSnapshot;
 
       // Update active Mobile Lock Screen notification with exact current car image
       if (
@@ -252,8 +198,8 @@ export function ScreenWidgetLauncher({
             type: 'UPDATE_CAR_LOCKSCREEN_WIDGET',
             payload: {
               vehicleId: vehicle.id,
-              title: `${customName ? displayName : `${vehicle.brand} ${vehicle.modelNameKo}`} · ${statusText}`,
-              body: `${selectedColor.nameKo} · ${dirt.statusLabel} (터치하여 메인 화면 열기)`,
+              title: `${sharedName} · ${sharedStatus}`,
+              body: `${sharedColorName} (터치하여 메인 화면 열기)`,
               icon: snapshotDataUrl ?? primaryImageSrc,
             },
           });
@@ -266,11 +212,14 @@ export function ScreenWidgetLauncher({
     vehicle.id,
     vehicle.brand,
     vehicle.modelNameKo,
-    customName,
+    isTunedShown,
+    tuned,
+    sharedName,
+    sharedColorName,
+    sharedStatus,
     displayName,
     materialId,
     selectedColor.id,
-    selectedColor.nameKo,
     selectedColor.hex,
     dirt.overallDirtScore,
     dirt.dustLevel,
@@ -278,120 +227,36 @@ export function ScreenWidgetLauncher({
     dirt.waterSpotLevel,
     dirt.bugLevel,
     dirt.wheelDustLevel,
-    dirt.statusLabel,
     viewState.activeAngle,
     viewState.frameIndex,
     statusText,
     primaryImageSrc,
     lockScreenEnabled,
-    captureCompositeCarSnapshot,
   ]);
 
   const handleOpenScreenWidget = useCallback(async () => {
     if (typeof window === 'undefined') return;
     const widgetUrl = `/widget?vehicle=${encodeURIComponent(vehicle.id)}&material=${encodeURIComponent(materialId)}`;
 
-    const pipApi = (
-      window as Window & {
-        documentPictureInPicture?: DocumentPictureInPictureApi;
-      }
-    ).documentPictureInPicture;
-
-    if (pipApi) {
-      try {
-        const pipWin = await pipApi.requestWindow({ width: 320, height: 280 });
-        pipWin.document.body.style.margin = '0';
-        pipWin.document.body.style.background = '#020617';
-        const iframe = pipWin.document.createElement('iframe');
-        iframe.src = widgetUrl;
-        iframe.style.width = '100%';
-        iframe.style.height = '100vh';
-        iframe.style.border = '0';
-        pipWin.document.body.appendChild(iframe);
-        return;
-      } catch {
-        // Fall through to popup window
-      }
-    }
-
-    window.open(
-      widgetUrl,
-      'CarWashScreenWidget',
-      'width=320,height=290,menubar=no,toolbar=no,location=no,status=no,resizable=yes',
-    );
+    await openWidgetWindow(widgetUrl, { width: 320, height: 290 });
   }, [vehicle.id, materialId]);
 
-  const handleEnableMobileLockScreen = async () => {
-    if (
-      typeof window === 'undefined' ||
-      !('Notification' in window) ||
-      !('serviceWorker' in navigator)
-    ) {
-      setLockScreenFeedback(
-        '이 브라우저에서는 잠금화면 실시간 알림을 지원하지 않습니다. iOS Safari에서는 먼저 "홈 화면에 추가" 후 실행해 주세요.',
-      );
-      return;
-    }
-
-    try {
-      const reg = await navigator.serviceWorker.register('/sw.js');
-      const perm = await Notification.requestPermission();
-      if (perm !== 'granted') {
-        setLockScreenFeedback(
-          '알림 권한이 거부되었습니다. 휴대폰 설정에서 알림을 허용하면 잠금화면에 내 차 위젯이 상시 표시됩니다.',
-        );
-        return;
-      }
-      await navigator.serviceWorker.ready;
-      (reg.active ?? reg.installing ?? reg.waiting)?.postMessage({
-        type: 'UPDATE_CAR_LOCKSCREEN_WIDGET',
-        payload: {
-          vehicleId: vehicle.id,
-          title: `${vehicle.brand} ${vehicle.modelNameKo} · ${statusText}`,
-          body: `${selectedColor.nameKo} · ${dirt.statusLabel}`,
-          icon: primaryImageSrc,
-        },
-      });
-      setLockScreenEnabled(true);
-      setLockScreenFeedback(
-        '잠금화면 실시간 내 차 위젯이 활성화되었습니다! 이제 휴대폰 잠금화면에서 차량 상태와 청결도를 바로 확인할 수 있습니다.',
-      );
-    } catch {
-      setLockScreenFeedback(
-        '서비스 워커 등록 중 오류가 발생했습니다. HTTPS 또는 localhost 환경에서 다시 시도해 주세요.',
-      );
-    }
+  const lockScreenCar = {
+    name: sharedName,
+    status: sharedStatus,
+    colorName: sharedColorName,
+    picture: sharedImage,
   };
 
-  const iosScriptableCode = `// iOS 잠금화면 위젯 (무료 Scriptable 앱에 붙여넣기)
-const CAR_NAME = "${vehicle.brand} ${vehicle.modelNameKo}";
-const COLOR_NAME = "${selectedColor.nameKo}";
-const STATUS = "${statusText}";
-const w = new ListWidget();
-w.backgroundColor = new Color("#0f172a");
-const title = w.addText("🚗 " + CAR_NAME);
-title.font = Font.boldSystemFont(12);
-title.textColor = Color.white();
-w.addSpacer(2);
-const sub = w.addText(STATUS + " · " + COLOR_NAME);
-sub.font = Font.systemFont(11);
-sub.textColor = new Color("#34d399");
-Script.setWidget(w);
-Script.complete();`;
-
-  const handleCopyIosWidgetCode = async () => {
-    try {
-      await navigator.clipboard.writeText(iosScriptableCode);
-      setCopiedScript(true);
-      window.setTimeout(() => setCopiedScript(false), 2500);
-    } catch {
-      setCopiedScript(false);
-    }
+  const handleEnableMobileLockScreen = async () => {
+    const result = await showOnLockScreen(vehicle.id, lockScreenCar);
+    if (result === 'shown') setLockScreenEnabled(true);
+    setLockScreenFeedback(LOCK_SCREEN_MESSAGES[result]);
   };
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-white shadow-sm">
+      <div className="widget-settings">
         {/* Interactive Reactive Mood Car Pill (hover/touch triggers smiling emoji & blooming flowers!) */}
         <div
           onMouseEnter={() => setIsWidgetHovered(true)}
@@ -403,7 +268,7 @@ Script.complete();`;
           <div className="relative shrink-0">
             <div
               ref={pillPreviewRef}
-              className="pointer-events-none relative h-8 w-16 overflow-hidden rounded-full border border-white/20 bg-gradient-to-b from-slate-100 to-slate-200 transition-transform duration-200"
+              className="pointer-events-none relative h-9 w-[72px] overflow-hidden rounded-xl bg-slate-100 transition-transform duration-200"
               style={{
                 transform: isWidgetHovered ? 'scale(1.06)' : 'scale(1)',
               }}
@@ -467,13 +332,13 @@ Script.complete();`;
                   placeholder="내 차 애칭 입력"
                   aria-label="차량 커스텀 이름 입력"
                   data-testid="custom-car-name-input"
-                  className="w-full min-w-[120px] max-w-[180px] rounded-lg border border-sky-400 bg-slate-900 px-2 py-1 text-xs font-bold text-white outline-none sm:w-36"
+                  className="w-full min-w-[120px] max-w-[180px] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-900 outline-none focus:border-sky-500 sm:w-40"
                 />
                 <button
                   type="button"
                   onClick={handleSaveCustomName}
                   data-testid="save-custom-car-name-btn"
-                  className="rounded-lg bg-sky-500 px-2 py-0.5 text-[11px] font-extrabold text-slate-950 hover:bg-sky-400"
+                  className="rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-700"
                 >
                   변경
                 </button>
@@ -481,7 +346,7 @@ Script.complete();`;
                   type="button"
                   onClick={handleResetCustomName}
                   data-testid="reset-custom-car-name-btn"
-                  className="inline-flex items-center gap-0.5 rounded-lg border border-slate-600 bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-slate-200 hover:bg-slate-700"
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
                 >
                   <RotateCcw className="h-2.5 w-2.5" aria-hidden="true" />
                   초기화
@@ -500,12 +365,12 @@ Script.complete();`;
                 </span>
                 <span
                   data-testid="widget-display-car-name"
-                  className="truncate text-xs font-extrabold text-slate-100"
+                  className="truncate text-[15px] font-semibold text-slate-950"
                 >
                   {displayName}
                 </span>
                 {customName ? (
-                  <span className="text-[10px] font-semibold text-slate-400">
+                  <span className="text-xs text-slate-500">
                     ({vehicle.modelNameKo})
                   </span>
                 ) : null}
@@ -514,23 +379,23 @@ Script.complete();`;
                   onClick={handleOpenNameEditor}
                   data-testid="edit-custom-car-name-btn"
                   title="차량 이름(애칭) 변경 또는 초기화"
-                  className="inline-flex items-center gap-0.5 rounded-md border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 transition hover:border-sky-400 hover:text-white"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
                 >
                   <Pencil className="h-2.5 w-2.5" aria-hidden="true" />
                   이름 변경
                 </button>
                 <span
                   data-testid="screen-widget-dirt-badge"
-                  className={`font-mono text-[10px] font-bold tabular-nums ${mood.badgeTextClass}`}
+                  className={`text-xs font-semibold tabular-nums ${mood.badgeTextClass.replace('-300', '-700')}`}
                 >
                   {statusText}
                 </span>
               </div>
             )}
-            <p className="mt-0.5 truncate text-[11px] text-slate-400">
+            <p className="mt-0.5 truncate text-xs text-slate-500">
               {isWidgetHovered
                 ? `${mood.hoverEmoji} ${mood.hoverCaption}`
-                : '위젯에 마우스를 올리면 반응형 이모티콘이 나타납니다 · 상태 수정은 메인에서 진행'}
+                : '차량에 별명을 붙여보세요.'}
             </p>
           </div>
         </div>
@@ -540,33 +405,50 @@ Script.complete();`;
             type="button"
             onClick={() => setIsVideoModalOpen(true)}
             data-testid="open-video-360-capture-btn"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-400/15 px-3 py-1.5 text-xs font-extrabold text-amber-200 transition hover:bg-amber-400/25"
+            className="tool-line"
           >
-            <Video className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-            360° 동영상 촬영·진단
+            <Video className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            360° 영상으로 내 차 만들기
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsTuningOpen(true)}
+            data-testid="open-tuning-studio-btn"
+            className="tool-line"
+          >
+            <Wrench className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            나만의 자동차 만들기
           </button>
 
           <button
             type="button"
             onClick={() => void handleOpenScreenWidget()}
             data-testid="popout-screen-widget-btn"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-extrabold text-slate-950 transition hover:bg-sky-400"
+            className="tool-line"
           >
-            <MonitorUp className="h-3.5 w-3.5" aria-hidden="true" />
-            화면 위젯으로 빼기
+            <MonitorUp className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            화면 위젯 열기
           </button>
 
           <button
             type="button"
             onClick={() => setIsModalOpen(true)}
             data-testid="mobile-lockscreen-widget-btn"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-100 transition hover:border-slate-500 hover:bg-slate-800"
+            className="tool-line"
           >
-            <Smartphone className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-            맥북 상단바 · 휴대폰 잠금화면 위젯
+            <Smartphone className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            상단바 · 잠금화면 위젯
           </button>
         </div>
       </div>
+
+      {isTuningOpen ? (
+        <TuningStudioModal
+          currentVehicleId={vehicle.id}
+          onClose={() => setIsTuningOpen(false)}
+        />
+      ) : null}
 
       {isModalOpen ? (
         <div
@@ -579,11 +461,11 @@ Script.complete();`;
           <div className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-extrabold tracking-wider text-sky-700 uppercase">
-                  DESKTOP MENU BAR &amp; MOBILE LOCK SCREEN WIDGET
+                <p className="text-sm font-semibold text-sky-700">
+                  위젯 설정
                 </p>
-                <h3 className="mt-1 text-base font-extrabold text-slate-950 sm:text-lg">
-                  맥북 상단바(날짜·시간 옆) &amp; 휴대폰 잠금화면 위젯
+                <h3 className="mt-1 text-base font-bold text-slate-950 sm:text-lg">
+                  맥 상단바 &amp; 휴대폰 잠금화면 위젯
                 </h3>
               </div>
               <button
@@ -596,30 +478,90 @@ Script.complete();`;
               </button>
             </div>
 
+            <div
+              role="group"
+              aria-label="위젯에 표시할 차"
+              className="mt-4 flex flex-wrap items-center gap-2"
+            >
+              <span className="text-xs font-bold text-slate-700">
+                위젯에 표시할 차
+              </span>
+              {(
+                [
+                  { value: 'vehicle', label: vehicle.modelNameKo },
+                  { value: 'tuned', label: tuned.car.name },
+                ] as const
+              ).map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={tuned.widgetSubject === value}
+                  data-testid={`widget-subject-${value}`}
+                  onClick={() => {
+                    updateTunedCar({ widgetSubject: value });
+                    // The picture is drawn by the studio, so it has to run once
+                    if (value === 'tuned' && !tuned.snapshot) {
+                      setIsModalOpen(false);
+                      setIsTuningOpen(true);
+                    }
+                  }}
+                  className={`min-h-10 rounded-xl border px-3 text-xs font-bold ${
+                    tuned.widgetSubject === value
+                      ? 'border-sky-700 bg-sky-700 text-white'
+                      : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               {/* 1. MacBook Menu Bar & Desktop PIP */}
               <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 <div className="space-y-2">
                   <div className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
                     <Laptop className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                    MacBook 상단 메뉴바 (날짜·시간 옆)
+                    맥 상단바
                   </div>
-                  <p className="text-xs leading-relaxed text-slate-700">
-                    맥북 우측 상단 <strong>날짜·시간 왼쪽 메뉴바</strong>에{' '}
-                    <strong>{vehicle.modelNameKo} · {statusText}</strong> 미니 차량
-                    뷰 전용 위젯이 실시간 표시됩니다. 차량 상태 수정은 메인 웹/앱 화면에서
-                    진행합니다.
+                  <p className="text-sm leading-relaxed text-slate-700">
+                    상단바의 빈 공간에 <strong>{sharedName} · {sharedStatus}</strong>를 표시합니다.
+                    차를 누르면 그 안에서 차량을 고르고 꾸밀 수 있습니다.
                   </p>
-                  <p className="text-[11px] text-slate-500">
-                    웹 브라우저에서도 아래 버튼으로 항상 위에 떠 있는 독립 미니 위젯 창을
-                    바로 분리할 수 있습니다.
-                  </p>
+                  <details>
+                    <summary className="min-h-10 cursor-pointer py-2 text-sm font-bold text-slate-900">
+                      상단바 앱 켜는 방법
+                    </summary>
+                    <MacBarSteps />
+                  </details>
                 </div>
 
                 <div className="mt-4 flex flex-col gap-2">
                   <button
                     type="button"
-                    onClick={() => void handleOpenScreenWidget()}
+                    data-testid="car-bar-connect-btn"
+                    onClick={() =>
+                      void pullFromCarBar().then((isOn) => setCarBarState(isOn ? 'on' : 'off'))
+                    }
+                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-sky-700 px-3 text-xs font-bold text-white hover:bg-sky-800"
+                  >
+                    <Laptop className="h-3.5 w-3.5" aria-hidden="true" />
+                    상단바에 표시하기
+                  </button>
+                  {carBarState !== 'idle' ? (
+                    <p role="status" className="text-xs font-semibold text-slate-800">
+                      {carBarState === 'on'
+                        ? '상단바와 연결했습니다. 이제 차와 세차 정보가 자동으로 맞춰집니다.'
+                        : '상단바 앱이 켜져 있지 않습니다. 위의 방법으로 앱을 켜 주세요.'}
+                    </p>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void (isTunedShown
+                        ? openTuningWidget()
+                        : handleOpenScreenWidget())
+                    }
                     className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-950 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800"
                   >
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -641,7 +583,7 @@ Script.complete();`;
                     <p className="text-[10px] font-medium text-slate-300">
                       12월 7일 월요일
                     </p>
-                    <p className="font-sans text-3xl font-extrabold tracking-tight text-white">
+                    <p className="font-sans text-3xl font-bold tracking-tight text-white">
                       09:41
                     </p>
 
@@ -649,18 +591,18 @@ Script.complete();`;
                     <div className="mt-2.5 flex items-center gap-2.5 rounded-2xl border border-white/20 bg-white/10 px-3 py-2 text-left backdrop-blur-md">
                       <div
                         role="img"
-                        aria-label={vehicle.modelNameKo}
+                        aria-label={sharedName}
                         className="h-8 w-14 shrink-0 rounded-lg bg-white/90 bg-contain bg-center bg-no-repeat"
                         style={{
-                          backgroundImage: `url(${liveSnapshotUrl ?? primaryImageSrc})`,
+                          backgroundImage: `url(${sharedImage ?? primaryImageSrc})`,
                         }}
                       />
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-extrabold text-white">
-                          {vehicle.brand} {vehicle.modelNameKo}
+                        <p className="truncate text-xs font-bold text-white">
+                          {sharedName}
                         </p>
                         <p className="truncate text-[11px] font-bold text-emerald-300">
-                          {statusText} · {selectedColor.nameKo}
+                          {sharedStatus} · {sharedColorName}
                         </p>
                       </div>
                     </div>
@@ -671,31 +613,20 @@ Script.complete();`;
                   <button
                     type="button"
                     onClick={() => void handleEnableMobileLockScreen()}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-extrabold text-slate-950 transition hover:bg-emerald-400"
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
                   >
                     <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
                     {lockScreenEnabled
-                      ? '잠금화면 실시간 위젯 켜짐 (갱신하기)'
-                      : '휴대폰 잠금화면 실시간 위젯 켜기'}
+                      ? '잠금화면 알림 켜짐 (갱신하기)'
+                      : 'Android 잠금화면 알림 켜기'}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyIosWidgetCode()}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-slate-200 transition hover:bg-slate-800"
-                  >
-                    {copiedScript ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                        iOS 잠금화면 위젯 코드 복사됨!
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                        iOS 잠금화면 고정 위젯(Scriptable) 복사
-                      </>
-                    )}
-                  </button>
+                  <details>
+                    <summary className="min-h-10 cursor-pointer py-2 text-sm font-bold">
+                      iPhone 잠금화면 위젯 만드는 방법
+                    </summary>
+                    <IosWidgetSteps script={buildIosWidgetScript(lockScreenCar)} />
+                  </details>
                 </div>
               </div>
             </div>
@@ -703,7 +634,7 @@ Script.complete();`;
             {lockScreenFeedback ? (
               <p
                 role="status"
-                className="mt-3 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-950"
+                className="mt-3 rounded-xl border border-transparent bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-950"
               >
                 {lockScreenFeedback}
               </p>

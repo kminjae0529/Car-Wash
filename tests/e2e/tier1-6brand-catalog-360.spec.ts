@@ -10,6 +10,8 @@ import {
   waitForStageVisualReady,
   type Target6Brand,
   type VehicleModelDto,
+  openVehiclePicker,
+  vehicleHeadingRegex,
 } from './helpers';
 
 interface BrandCoverageExpectation {
@@ -120,7 +122,7 @@ test.describe('Tier 1 — 6-Brand Catalog Completeness, OEM Swatches & 360° Vie
     }
 
     await page.goto('/?tab=home', { waitUntil: 'networkidle' });
-    await page.getByTestId('home-toggle-vehicle-picker').click();
+    await openVehiclePicker(page);
 
     const brandGroup = page.getByTestId('brand-selector-group');
     await expect(brandGroup).toBeVisible();
@@ -148,8 +150,7 @@ test.describe('Tier 1 — 6-Brand Catalog Completeness, OEM Swatches & 360° Vie
     const catalog = await fetchCatalog(request);
 
     await page.goto('/?tab=home', { waitUntil: 'networkidle' });
-    await page.getByTestId('toggle-car-editor-btn').click();
-    await expect(page.getByTestId('car-state-editor-panel')).toBeVisible();
+    await expect(page.getByTestId('home-oem-color-picker')).toBeVisible();
 
     for (const brand of TARGET_6_BRANDS) {
       const brandVehicle = mustFirst(
@@ -160,15 +161,13 @@ test.describe('Tier 1 — 6-Brand Catalog Completeness, OEM Swatches & 360° Vie
       await expect(page.locator('select[name="vehicleId"]').first()).toHaveValue(
         brandVehicle.id,
       );
-      await expect(page.getByTestId('my-car-garage-widget').locator('h2')).toContainText(
-        `${brandVehicle.brand} ${brandVehicle.modelNameKo} (`,
-      );
-      await expect(page.getByTestId('car-state-editor-panel')).toContainText(
+      await expect(page.getByTestId('my-car-garage-widget').locator('h2')).toContainText(vehicleHeadingRegex(brandVehicle));
+      await expect(page.getByTestId('home-oem-color-picker')).toContainText(
         `${brandVehicle.modelNameKo} 출시 순정 색상 (`,
       );
 
       const swatches = page
-        .getByTestId('car-state-editor-panel')
+        .getByTestId('home-oem-color-picker')
         .locator('[data-testid^="color-swatch-"]');
       const swatchCount = await swatches.count();
       expect(
@@ -180,7 +179,7 @@ test.describe('Tier 1 — 6-Brand Catalog Completeness, OEM Swatches & 360° Vie
       expect(firstSample.nonTransparentCount).toBeGreaterThan(0);
 
       const unselected = page
-        .getByTestId('car-state-editor-panel')
+        .getByTestId('home-oem-color-picker')
         .locator('[data-testid^="color-swatch-"][aria-pressed="false"]')
         .first();
       const targetTestId = await unselected.getAttribute('data-testid');
@@ -203,7 +202,7 @@ test.describe('Tier 1 — 6-Brand Catalog Completeness, OEM Swatches & 360° Vie
   }) => {
     installNoPaidApiGuard(page);
     await page.goto('/?tab=home', { waitUntil: 'networkidle' });
-    await page.getByTestId('home-toggle-vehicle-picker').click();
+    await openVehiclePicker(page);
 
     // 1. Dynamically discover a vr360 model via the 360° badge in brand-models-group
     const brandButtons = page.locator(
@@ -283,7 +282,7 @@ test.describe('Tier 1 — 6-Brand Catalog Completeness, OEM Swatches & 360° Vie
     expect(foundStudio3d, 'Expected at least one studio3d model without 360° badge').toBe(true);
 
     await expect(scrubber).toHaveCount(0);
-    await expect(stage.getByText('좌우 드래그 3D 각도 보기')).toBeVisible();
+    await expect(stage.getByTestId('single-image-limit-badge')).toContainText('360° 미지원');
     await waitForStageVisualReady(page);
 
     await page.getByTestId('angle-btn-right').click();

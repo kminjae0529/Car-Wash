@@ -16,6 +16,8 @@ import {
   waitForStageVisualReady,
   waitForSwatchChangeSettled,
   type StageVisualSignature,
+  openVehiclePicker,
+  vehicleHeadingRegex,
 } from './helpers';
 
 test.describe('Tier 2 — Recolor Boundaries, Studio3D/VR360 Switching, Search & API Validation', () => {
@@ -24,9 +26,8 @@ test.describe('Tier 2 — Recolor Boundaries, Studio3D/VR360 Switching, Search &
   }) => {
     const guard = installNoPaidApiGuard(page);
     await page.goto('/?vehicle=hyundai-ioniq-5&tab=home', { waitUntil: 'domcontentloaded' });
-    await page.getByTestId('toggle-car-editor-btn').click();
 
-    const panel = page.getByTestId('car-state-editor-panel');
+    const panel = page.getByTestId('home-oem-color-picker');
     await expect(panel).toBeVisible();
 
     const swatches = panel.locator('[data-testid^="color-swatch-"]');
@@ -288,7 +289,7 @@ test.describe('Tier 2 — Recolor Boundaries, Studio3D/VR360 Switching, Search &
     const catalog = await fetchCatalog(request);
 
     await page.goto('/?tab=home', { waitUntil: 'domcontentloaded' });
-    await page.getByTestId('home-toggle-vehicle-picker').click();
+    await openVehiclePicker(page);
 
     const brandButtons = page.locator(
       '[data-testid="brand-selector-group"] [data-testid^="brand-btn-"]',
@@ -364,7 +365,8 @@ test.describe('Tier 2 — Recolor Boundaries, Studio3D/VR360 Switching, Search &
       await overrideYearBtn.click();
       await expect(overrideYearBtn).toHaveAttribute('aria-pressed', 'true');
       await expect(scrubber).toHaveCount(0);
-      await expect(stage).toContainText('연식 스튜디오 뷰');
+      await expect(stage).toHaveAttribute('aria-label', /연식 스튜디오 뷰/);
+      await expect(stage).toContainText('단면 이미지 · 좌우 반전');
       if (hasBackingImg) {
         await expect(stageImg).not.toHaveAttribute('src', beforeOverrideSrc ?? '');
       }
@@ -410,8 +412,7 @@ test.describe('Tier 2 — Recolor Boundaries, Studio3D/VR360 Switching, Search &
     );
 
     await page.goto('/?tab=home', { waitUntil: 'domcontentloaded' });
-    await page.getByTestId('home-toggle-vehicle-picker').click();
-    await page.getByTestId('toggle-car-editor-btn').click();
+    await openVehiclePicker(page);
 
     const quickJump = page.locator('select[name="vehicleId"]').first();
     for (const model of pickedModels) {
@@ -423,15 +424,13 @@ test.describe('Tier 2 — Recolor Boundaries, Studio3D/VR360 Switching, Search &
     if (!finalModel) return;
 
     await expect(quickJump).toHaveValue(finalModel.id);
-    await expect(page.getByTestId('my-car-garage-widget').locator('h2')).toContainText(
-      `${finalModel.brand} ${finalModel.modelNameKo} (`,
-    );
-    await expect(page.getByTestId('car-state-editor-panel')).toContainText(
+    await expect(page.getByTestId('my-car-garage-widget').locator('h2')).toContainText(vehicleHeadingRegex(finalModel));
+    await expect(page.getByTestId('home-oem-color-picker')).toContainText(
       `${finalModel.modelNameKo} 출시 순정 색상 (`,
     );
 
     const swatches = page
-      .getByTestId('car-state-editor-panel')
+      .getByTestId('home-oem-color-picker')
       .locator('[data-testid^="color-swatch-"]');
     const swatchCount = await swatches.count();
     expect(swatchCount).toBeGreaterThanOrEqual(2);
@@ -458,7 +457,7 @@ test.describe('Tier 2 — Recolor Boundaries, Studio3D/VR360 Switching, Search &
   }) => {
     const guard = installNoPaidApiGuard(page);
     await page.goto('/?tab=home', { waitUntil: 'domcontentloaded' });
-    await page.getByTestId('home-toggle-vehicle-picker').click();
+    await openVehiclePicker(page);
 
     const domesticBtn = page.getByTestId('origin-filter-domestic');
     const importBtn = page.getByTestId('origin-filter-import');

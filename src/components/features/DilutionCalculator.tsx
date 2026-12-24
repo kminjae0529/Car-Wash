@@ -262,7 +262,7 @@ export function DilutionCalculator({ product }: DilutionCalculatorProps) {
                 )}
               >
                 <span className="block">{ratio.method}</span>
-                <span className="mt-0.5 block text-[11px] font-medium text-slate-600">
+                <span className="mt-0.5 block text-xs font-medium text-slate-600">
                   {ratio.ratioText}
                 </span>
               </button>
@@ -274,7 +274,7 @@ export function DilutionCalculator({ product }: DilutionCalculatorProps) {
       {activeRatio.type === 'rtu' ? (
         <div
           role="note"
-          className="mt-3 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950"
+          className="mt-3 flex items-start gap-2 rounded-xl border border-transparent bg-amber-50 p-3 text-xs leading-relaxed text-amber-950"
         >
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div>
@@ -392,13 +392,13 @@ export function DilutionCalculator({ product }: DilutionCalculatorProps) {
             <p className="text-xs font-semibold text-slate-600">
               계산된 필요 원액량
             </p>
-            <p className="mt-0.5 text-xl font-extrabold text-sky-900">
+            <p className="mt-0.5 text-xl font-bold text-sky-900">
               {calculation.productMl} mL
             </p>
             {calculation.productMl > 0 ? (
               <p
                 data-testid="dilution-cap-hint"
-                className="mt-0.5 text-[11px] font-semibold text-slate-500"
+                className="mt-0.5 text-xs font-semibold text-slate-500"
               >
                 {formatCapEquivalent(calculation.productMl)}
               </p>

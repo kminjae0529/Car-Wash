@@ -324,6 +324,22 @@ describe('car-paint-recolor: Base Paint Classification & Sky-Reflection Immunity
     expect(prof.subType).toBe('silver-grey');
   });
 
+  it('repaints the lower doors of a dark car instead of mistaking them for wheels', async () => {
+    const { rgba, width, height } = await decodePngRgba('naver/volvo-s60.png');
+    const { minX, maxX, minY, maxY } = computeForegroundBounds(rgba, width, height);
+    const out = applyBodyPaintRecolor(rgba, width, height, '#f3f5f8');
+    let painted = 0;
+    let total = 0;
+    for (let y = Math.round(minY + (maxY - minY) * 0.52); y < minY + (maxY - minY) * 0.66; y += 2) {
+      for (let x = Math.round(minX + (maxX - minX) * 0.48); x < minX + (maxX - minX) * 0.7; x += 2) {
+        const o = (y * width + x) * 4;
+        total += 1;
+        if ((out[o] ?? 0) > (rgba[o] ?? 0) + 60) painted += 1;
+      }
+    }
+    expect(painted / total).toBeGreaterThan(0.9);
+  });
+
   it('classifies real public/cars/* studio & naver neutral/sky-reflection models as non-chromatic', async () => {
     const nonChromaticAssets = [
       'audi-a6/studio_framed.png',

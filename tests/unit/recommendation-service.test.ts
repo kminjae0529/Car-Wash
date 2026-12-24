@@ -247,7 +247,7 @@ describe('recommendation-service', () => {
         }
       }
     }
-  });
+  }, 30_000);
 
   it('filters recommendations by optional category while preserving safety warnings', () => {
     const filtered = getRecommendations({

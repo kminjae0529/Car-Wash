@@ -414,6 +414,20 @@ describe('7. OEM Color & Local PNG Turntable Integrity', () => {
     0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
   ]);
 
+  // Upscaled frames are lossy WebP in the extended (VP8X) container, which stores the alpha flag
+  function assertValidTransparentWebp(diskPath: string, src: string): void {
+    expect(fs.existsSync(diskPath), `Missing WebP file for ${src}: ${diskPath}`).toBe(
+      true
+    );
+    const buf = fs.readFileSync(diskPath);
+    expect(buf.subarray(0, 4).toString('ascii'), src).toBe('RIFF');
+    expect(buf.readUInt32LE(4) + 8, `Truncated WebP ${src}`).toBe(buf.length);
+    expect(buf.subarray(8, 16).toString('ascii'), src).toBe('WEBPVP8X');
+    expect(buf.readUInt8(20) & 0x10, `WebP lacks alpha for ${src}`).toBe(0x10);
+    expect(buf.readUIntLE(24, 3) + 1, `WebP not upscaled for ${src}`).toBe(1280);
+    expect(buf.readUIntLE(27, 3) + 1, `Invalid WebP height in ${src}`).toBe(600);
+  }
+
   function assertValidTransparentPng(diskPath: string, src: string): void {
     expect(fs.existsSync(diskPath), `Missing PNG file for ${src}: ${diskPath}`).toBe(
       true
@@ -518,7 +532,7 @@ describe('7. OEM Color & Local PNG Turntable Integrity', () => {
     }
   });
 
-  it('verifies 100% of VEHICLE_MODELS map to existing transparent PNG turntable frames on disk', () => {
+  it('verifies 100% of VEHICLE_MODELS map to existing transparent PNG/WebP turntable frames on disk', () => {
     const verifiedPaths = new Set<string>();
 
     for (const vehicle of VEHICLE_MODELS) {
@@ -546,7 +560,11 @@ describe('7. OEM Color & Local PNG Turntable Integrity', () => {
           'public',
           frame.src.replace(/^\/+/, '')
         );
-        assertValidTransparentPng(diskPath, frame.src);
+        if (frame.src.endsWith('.webp')) {
+          assertValidTransparentWebp(diskPath, frame.src);
+        } else {
+          assertValidTransparentPng(diskPath, frame.src);
+        }
       }
     }
 

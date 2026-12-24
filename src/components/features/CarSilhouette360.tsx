@@ -1,14 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, MoveHorizontal, RotateCw } from 'lucide-react';
 import { CarWashEffectCanvas } from '@/components/features/CarWashEffectCanvas';
+import type { DrawCarOnScreen } from '@/lib/wash-effect-renderer';
 import {
   angleIdToFrameIndex,
   findFrameIndexForAngle,
   getVehicleTurntableData,
-  type TurntableFrame,
-  type VehicleTurntableData,
 } from '@/data/vehicle-photos';
 import {
   getImageVehicleBounds,
@@ -16,6 +15,25 @@ import {
   renderProceduralDirtCanvas,
   type NormalizedBounds,
 } from '@/lib/car-dirt-renderer';
+import {
+  isPartMarkerVisible,
+  projectPartMarkerToPhoto,
+} from '@/lib/car-part-markers';
+import { loadCarMesh, type CarMesh } from '@/lib/car-surface';
+import {
+  buildRenderStateKey,
+  drawSourceToCanvas,
+  getLoadedSharedCarImage,
+  loadSharedCarImage,
+  isPhotoShownAsIs,
+  paintVehicleFrame,
+  resolveCanonicalProfileKey,
+  resolveDirtPhotoFilter,
+  resolveEffectiveVr360,
+  selectCanonicalReferenceFrame,
+  toCssFilter,
+} from '@/lib/car-frame-renderer';
+import { useUserTurntable } from '@/lib/user-turntable-registry';
 import type { CarColorPreset, CarPhotoMap } from '@/lib/car-garage-storage';
 import {
   getCachedRecoloredCanvas,
@@ -25,7 +43,12 @@ import {
   recolorCarImageToCanvas,
 } from '@/lib/car-paint-recolor';
 import { cn } from '@/lib/cn';
-import { CAR_PART_META, getPartDirtLevels } from '@/lib/dirt-analyzer';
+import {
+  CAR_PART_META,
+  DIRT_MARKER_MIN_SCORE,
+  getPartDirtLevels,
+} from '@/lib/dirt-analyzer';
+import { DirtMarkerBadge } from '@/components/features/DirtMarkerBadge';
 import type {
   CarAngleId,
   CarPartId,
@@ -33,6 +56,13 @@ import type {
   SurfaceMaterialId,
   VehicleSegment,
 } from '@/types/wash';
+
+export {
+  buildRenderStateKey,
+  resolveCanonicalProfileKey,
+  resolveEffectiveVr360,
+  selectCanonicalReferenceFrame,
+};
 
 export const ANGLE_ORDER: readonly CarAngleId[] = [
   'front',
@@ -55,77 +85,6 @@ export type DirtMetricKey =
   | 'bugLevel'
   | 'wheelDustLevel';
 
-export interface DirtZoneMeta {
-  key: DirtMetricKey;
-  zoneKo: string;
-  shortLabel: string;
-  preferredAngle: CarAngleId;
-  coords: Record<CarAngleId, { x: number; y: number }>;
-}
-
-export const DIRT_ZONE_METAS: readonly DirtZoneMeta[] = [
-  {
-    key: 'bugLevel',
-    zoneKo: '전면 범퍼 · 그릴',
-    shortLabel: '벌레자국',
-    preferredAngle: 'front',
-    coords: {
-      front: { x: 46, y: 62 },
-      right: { x: 24, y: 58 },
-      rear: { x: 50, y: 56 },
-      left: { x: 76, y: 58 },
-    },
-  },
-  {
-    key: 'mudLevel',
-    zoneKo: '하단 도어 · 스커트',
-    shortLabel: '진흙 튐',
-    preferredAngle: 'right',
-    coords: {
-      front: { x: 28, y: 71 },
-      right: { x: 50, y: 69 },
-      rear: { x: 72, y: 71 },
-      left: { x: 50, y: 69 },
-    },
-  },
-  {
-    key: 'wheelDustLevel',
-    zoneKo: '휠 · 타이어',
-    shortLabel: '휠 분진',
-    preferredAngle: 'right',
-    coords: {
-      front: { x: 72, y: 70 },
-      right: { x: 72, y: 70 },
-      rear: { x: 28, y: 70 },
-      left: { x: 28, y: 70 },
-    },
-  },
-  {
-    key: 'waterSpotLevel',
-    zoneKo: '유리 · 루프',
-    shortLabel: '물때',
-    preferredAngle: 'front',
-    coords: {
-      front: { x: 50, y: 34 },
-      right: { x: 48, y: 34 },
-      rear: { x: 50, y: 35 },
-      left: { x: 52, y: 34 },
-    },
-  },
-  {
-    key: 'dustLevel',
-    zoneKo: '보닛 · 도장 전체',
-    shortLabel: '먼지',
-    preferredAngle: 'front',
-    coords: {
-      front: { x: 55, y: 48 },
-      right: { x: 36, y: 49 },
-      rear: { x: 50, y: 48 },
-      left: { x: 64, y: 49 },
-    },
-  },
-] as const;
-
 const LEGACY_PART_MARKER_TEST_IDS: Partial<Record<CarPartId, string>> = {
   hood: 'dirt-zone-marker-dustLevel',
   door: 'dirt-zone-marker-mudLevel',
@@ -140,142 +99,6 @@ const DEFAULT_STAGE_BOUNDS: NormalizedBounds = {
   minY: 0.2,
   maxY: 0.82,
 };
-
-const MAX_SHARED_IMAGE_CACHE = 96;
-const loadedImageCache = new Map<string, HTMLImageElement>();
-const inflightImageLoads = new Map<string, Promise<HTMLImageElement>>();
-
-function getLoadedSharedCarImage(src: string): HTMLImageElement | undefined {
-  const cached = loadedImageCache.get(src);
-  if (cached && cached.complete && cached.naturalWidth > 0) {
-    loadedImageCache.delete(src);
-    loadedImageCache.set(src, cached);
-    return cached;
-  }
-  return undefined;
-}
-
-function loadSharedCarImage(
-  src: string,
-  priority: 'high' | 'low' | 'auto' = 'auto',
-): Promise<HTMLImageElement> {
-  const ready = getLoadedSharedCarImage(src);
-  if (ready) {
-    return Promise.resolve(ready);
-  }
-  const existingPromise = inflightImageLoads.get(src);
-  if (existingPromise) {
-    return existingPromise;
-  }
-  const promise = new Promise<HTMLImageElement>((resolve, reject) => {
-    const img = new window.Image();
-    img.crossOrigin = 'anonymous';
-    img.decoding = 'async';
-    if ('fetchPriority' in img) {
-      img.fetchPriority = priority;
-    }
-    img.onload = () => {
-      inflightImageLoads.delete(src);
-      if (loadedImageCache.size >= MAX_SHARED_IMAGE_CACHE) {
-        const oldestKey = loadedImageCache.keys().next().value;
-        if (oldestKey !== undefined) {
-          loadedImageCache.delete(oldestKey);
-        }
-      }
-      loadedImageCache.set(src, img);
-      resolve(img);
-    };
-    img.onerror = () => {
-      inflightImageLoads.delete(src);
-      reject(new Error(`Failed to load vehicle image: ${src}`));
-    };
-    img.src = src;
-  });
-  inflightImageLoads.set(src, promise);
-  return promise;
-}
-
-export function resolveEffectiveVr360(
-  turntable: VehicleTurntableData,
-  overridePhotoSrc?: string,
-): boolean {
-  return (
-    !overridePhotoSrc &&
-    turntable.mode === 'vr360' &&
-    turntable.frames.length > 1
-  );
-}
-
-export function resolveCanonicalProfileKey(
-  vehicleId: string,
-  overridePhotoSrc?: string,
-): string {
-  return overridePhotoSrc
-    ? `${vehicleId}:override:${overridePhotoSrc}`
-    : vehicleId;
-}
-
-export function selectCanonicalReferenceFrame(
-  turntable: VehicleTurntableData,
-): TurntableFrame | null {
-  if (turntable.frames.length === 0) {
-    return null;
-  }
-  let bestSideFrame: TurntableFrame | null = null;
-  let bestSideScore = Number.POSITIVE_INFINITY;
-  for (const frame of turntable.frames) {
-    const norm = ((frame.degree % 360) + 360) % 360;
-    const inRightBand = norm >= 60 && norm <= 110;
-    const inLeftBand = norm >= 250 && norm <= 300;
-    if (inRightBand || inLeftBand) {
-      const score = Math.min(Math.abs(norm - 75), Math.abs(norm - 285));
-      if (score < bestSideScore) {
-        bestSideScore = score;
-        bestSideFrame = frame;
-      }
-    }
-  }
-  if (bestSideFrame) {
-    return bestSideFrame;
-  }
-  const defaultFrame =
-    turntable.frames[turntable.defaultFrameIndex] ?? turntable.frames[0] ?? null;
-  if (defaultFrame && turntable.frames.length > 1) {
-    const deg = ((defaultFrame.degree % 360) + 360) % 360;
-    const nearFrontOrRear =
-      deg <= 20 || deg >= 340 || Math.abs(deg - 180) <= 20;
-    if (nearFrontOrRear) {
-      const nonEndFrame = turntable.frames.find((frame) => {
-        const d = ((frame.degree % 360) + 360) % 360;
-        return d > 20 && d < 340 && Math.abs(d - 180) > 20;
-      });
-      if (nonEndFrame) {
-        return nonEndFrame;
-      }
-    }
-  }
-  return defaultFrame;
-}
-
-export function buildRenderStateKey(params: {
-  vehicleId: string;
-  rawImageSrc: string;
-  colorId: string;
-  targetHex: string;
-  accentHex?: string;
-  isMatte: boolean;
-  maxDimension?: number;
-}): string {
-  return [
-    params.vehicleId,
-    params.rawImageSrc,
-    params.colorId,
-    params.targetHex.toLowerCase(),
-    (params.accentHex ?? '').toLowerCase(),
-    params.isMatte ? 'm' : 'g',
-    String(params.maxDimension ?? 0),
-  ].join('|');
-}
 
 export function canReuseRenderedBuffer(
   renderedMeta: { vehicleId: string; rawImageSrc: string } | null | undefined,
@@ -321,42 +144,10 @@ export function resolveStageContainerClass(options: {
   );
 }
 
-function drawSourceToCanvas(
-  canvas: HTMLCanvasElement,
-  source: HTMLCanvasElement | HTMLImageElement,
-  targetW: number,
-  targetH: number,
-): void {
-  if (canvas.width !== targetW || canvas.height !== targetH) {
-    canvas.width = targetW;
-    canvas.height = targetH;
-  }
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  ctx.clearRect(0, 0, targetW, targetH);
-  ctx.drawImage(source, 0, 0, targetW, targetH);
-}
-
 function clearCanvas(canvas: HTMLCanvasElement | null): void {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   ctx?.clearRect(0, 0, canvas.width, canvas.height);
-}
-
-function computeBoundedSize(
-  natW: number,
-  natH: number,
-  maxDimension: number,
-): { width: number; height: number } {
-  const longest = Math.max(natW, natH);
-  if (longest <= maxDimension || maxDimension <= 0) {
-    return { width: natW, height: natH };
-  }
-  const scale = maxDimension / longest;
-  return {
-    width: Math.max(1, Math.round(natW * scale)),
-    height: Math.max(1, Math.round(natH * scale)),
-  };
 }
 
 export interface CarSilhouette360Props {
@@ -381,6 +172,9 @@ export interface CarSilhouette360Props {
   onCarTap?: () => void;
   onQuickUploadPhoto?: () => void;
   isEditorOpen?: boolean;
+  disableDragRotation?: boolean;
+  cameraFocusPart?: CarPartId | null;
+  onClearCameraFocus?: () => void;
   compact?: boolean;
   className?: string;
   autoSpin?: boolean;
@@ -391,14 +185,31 @@ export interface CarSilhouette360Props {
   stageTestId?: string;
   dirtBadgeTestId?: string;
   isWashing?: boolean;
+  /** True once the foam hides the car, so the old dirt can go */
+  isDirtWashedOff?: boolean;
   washSequenceId?: number;
+  /** Dirt score before the wash */
+  washDirtScore?: number;
+  onWashSkip?: () => void;
   interactive?: boolean;
 }
 
+const PART_CAMERA_TARGETS: Readonly<
+  Record<CarPartId, { originX: string; originY: string; scale: number; label: string }>
+> = {
+  hood: { originX: '50%', originY: '52%', scale: 1.72, label: '본넷 확대 포커스' },
+  bumper: { originX: '50%', originY: '72%', scale: 1.78, label: '전면 범퍼 확대 포커스' },
+  wheel: { originX: '56%', originY: '74%', scale: 1.88, label: '휠 확대 포커스' },
+  tire: { originX: '60%', originY: '78%', scale: 1.9, label: '타이어 확대 포커스' },
+  door: { originX: '58%', originY: '58%', scale: 1.72, label: '도어 확대 포커스' },
+  glass: { originX: '50%', originY: '36%', scale: 1.76, label: '유리 확대 포커스' },
+  roof: { originX: '50%', originY: '26%', scale: 1.72, label: '루프·트렁크 확대 포커스' },
+};
+
 export function CarSilhouette360({
-  vehicleId,
+  vehicleId: catalogVehicleId,
   vehicleName,
-  color,
+  color: selectedColor,
   materialId,
   activeAngle,
   onAngleChange,
@@ -406,7 +217,7 @@ export function CarSilhouette360({
   photos,
   dirt,
   dirtSeed = 42,
-  overridePhotoSrc,
+  overridePhotoSrc: yearPhotoSrc,
   highlightedDirtKey = null,
   selectedPart = null,
   onSelectPart,
@@ -416,6 +227,9 @@ export function CarSilhouette360({
   onCarTap,
   onQuickUploadPhoto,
   isEditorOpen = false,
+  disableDragRotation = false,
+  cameraFocusPart = null,
+  onClearCameraFocus,
   compact = false,
   className,
   autoSpin = false,
@@ -426,9 +240,17 @@ export function CarSilhouette360({
   stageTestId,
   dirtBadgeTestId,
   isWashing = false,
+  isDirtWashedOff = false,
   washSequenceId = 0,
+  washDirtScore = 0,
+  onWashSkip,
   interactive = true,
 }: CarSilhouette360Props) {
+  // A car made from the user's own video replaces the photos, the year photo and the paint
+  const userTurntable = useUserTurntable(catalogVehicleId);
+  const vehicleId = userTurntable?.renderId ?? catalogVehicleId;
+  const overridePhotoSrc = userTurntable ? undefined : yearPhotoSrc;
+  const color = userTurntable?.color ?? selectedColor;
   const dragStartXRef = useRef<number | null>(null);
   const pointerDownXRef = useRef<number | null>(null);
   const movedPixelsRef = useRef<number>(0);
@@ -442,11 +264,16 @@ export function CarSilhouette360({
   } | null>(null);
   const spinDirRef = useRef<1 | -1>(1);
   const spinCallbackRef = useRef<() => void>(() => {});
+  const [loadedMesh, setLoadedMesh] = useState<{
+    vehicleId: string;
+    mesh: CarMesh | null;
+  } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
   const turntable = useMemo(
-    () => getVehicleTurntableData(vehicleId),
-    [vehicleId],
+    () =>
+      userTurntable?.turntable ?? getVehicleTurntableData(catalogVehicleId),
+    [userTurntable, catalogVehicleId],
   );
   const isVr360 = resolveEffectiveVr360(turntable, overridePhotoSrc);
 
@@ -623,6 +450,9 @@ export function CarSilhouette360({
   }, [autoSpin, viewMode, isVr360]);
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (disableDragRotation) {
+      return;
+    }
     dragStartXRef.current = event.clientX;
     pointerDownXRef.current = event.clientX;
     movedPixelsRef.current = 0;
@@ -631,7 +461,7 @@ export function CarSilhouette360({
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (dragStartXRef.current === null) {
+    if (disableDragRotation || dragStartXRef.current === null) {
       return;
     }
     if (pointerDownXRef.current !== null) {
@@ -684,7 +514,8 @@ export function CarSilhouette360({
   };
 
   const isMatte =
-    materialId === 'matte-paint' || Boolean(color.isMatteDefault);
+    !userTurntable &&
+    (materialId === 'matte-paint' || Boolean(color.isMatteDefault));
 
   const activeFrame =
     turntable.frames[frameIndex] ?? turntable.frames[0] ?? null;
@@ -805,49 +636,13 @@ export function CarSilhouette360({
     const paintFromImage = (img: HTMLImageElement) => {
       const canvas = paintCanvasRef.current;
       if (!canvas) return;
-      if (!getCanonicalBaseProfile(canonicalProfileKey)) {
-        primeCanonicalBaseProfile(img, canonicalProfileKey);
-      }
-      const needsRecolor = needsBodyPaintRecolorForImage(
-        img,
-        color.id,
-        color.hex,
-        {
-          isMatte,
-          canonicalProfileKey,
-          accentHex: color.accentHex,
-        },
-      );
-      if (needsRecolor) {
-        const resultCanvas = recolorCarImageToCanvas(
-          img,
-          color.hex,
-          renderStateKey,
-          {
-            isMatte,
-            accentHex: color.accentHex,
-            canonicalProfileKey,
-            maxDimension,
-          },
-        );
-        if (resultCanvas.width > 0 && resultCanvas.height > 0) {
-          drawSourceToCanvas(
-            canvas,
-            resultCanvas,
-            resultCanvas.width,
-            resultCanvas.height,
-          );
-        }
-      } else {
-        const natW = img.naturalWidth || img.width || 940;
-        const natH = img.naturalHeight || img.height || 515;
-        const { width: tw, height: th } = computeBoundedSize(
-          natW,
-          natH,
-          maxDimension,
-        );
-        drawSourceToCanvas(canvas, img, tw, th);
-      }
+      const needsRecolor = paintVehicleFrame(canvas, img, {
+        color,
+        isMatte,
+        renderStateKey,
+        canonicalProfileKey,
+        maxDimension,
+      });
       renderedMetaRef.current = {
         vehicleId,
         rawImageSrc,
@@ -974,9 +769,7 @@ export function CarSilhouette360({
     rawImageSrc,
     renderStateKey,
     vehicleId,
-    color.id,
-    color.hex,
-    color.accentHex,
+    color,
     isMatte,
     canonicalProfileKey,
     canonicalRefFrame,
@@ -999,7 +792,8 @@ export function CarSilhouette360({
     }
 
     let cancelled = false;
-    const renderDirtWithImg = (maskImg: HTMLImageElement) => {
+    const renderDirtWithImg = async (maskImg: HTMLImageElement) => {
+      const dirtMesh = isVr360 ? await loadCarMesh(vehicleId) : null;
       if (cancelled) return;
       const targetW = maskImg.naturalWidth || 940;
       const targetH = maskImg.naturalHeight || 515;
@@ -1031,13 +825,14 @@ export function CarSilhouette360({
         {
           partDirt,
           tiltDeg: effectiveTiltDeg,
+          mesh: dirtMesh,
         },
       );
     };
 
     const cachedImg = getLoadedSharedCarImage(rawImageSrc);
     if (cachedImg) {
-      renderDirtWithImg(cachedImg);
+      void renderDirtWithImg(cachedImg);
       return () => {
         cancelled = true;
       };
@@ -1045,9 +840,7 @@ export function CarSilhouette360({
 
     clearCanvas(canvas);
     void loadSharedCarImage(rawImageSrc, 'high')
-      .then((maskImg) => {
-        renderDirtWithImg(maskImg);
-      })
+      .then(renderDirtWithImg)
       .catch(() => {});
 
     return () => {
@@ -1063,6 +856,92 @@ export function CarSilhouette360({
     activeDegree,
     frameIndex,
     effectiveTiltDeg,
+    dirtSeed,
+    isVr360,
+    vehicleId,
+  ]);
+
+  const washOverlayRef = useRef<HTMLDivElement | null>(null);
+  const drawCarForWash = useCallback<DrawCarOnScreen>((ctx, width, height) => {
+    const overlay = washOverlayRef.current?.getBoundingClientRect();
+    if (!overlay || overlay.width === 0) return false;
+    const scaleX = width / overlay.width;
+    const scaleY = height / overlay.height;
+    const paint = paintCanvasRef.current;
+    if (!paint || paint.width === 0) {
+      // A photo of the real car fills the stage and has no outline
+      ctx.beginPath();
+      ctx.roundRect(width * 0.12, height * 0.2, width * 0.76, height * 0.62, height * 0.2);
+      ctx.fill();
+      return true;
+    }
+    const rect = paint.getBoundingClientRect();
+    const fit = Math.min(rect.width / paint.width, rect.height / paint.height);
+    const drawnWidth = paint.width * fit;
+    const drawnHeight = paint.height * fit;
+    ctx.drawImage(
+      paint,
+      (rect.left - overlay.left + (rect.width - drawnWidth) / 2) * scaleX,
+      (rect.top - overlay.top + (rect.height - drawnHeight) / 2) * scaleY,
+      drawnWidth * scaleX,
+      drawnHeight * scaleY,
+    );
+    return true;
+  }, []);
+
+  const frameIndexRef = useRef(frameIndex);
+  useEffect(() => {
+    frameIndexRef.current = frameIndex;
+  }, [frameIndex]);
+
+  // Paint the dirt of the other angles while idle so rotating the car stays smooth
+  useEffect(() => {
+    if (!isCutoutMode || !isVr360 || !hasAnyDirt || isWashing) return;
+    let cancelled = false;
+    let timerId = 0;
+    const total = turntable.frames.length;
+    const start = frameIndexRef.current;
+    const scratch = document.createElement('canvas');
+    const paintNext = async (step: number) => {
+      if (step >= total) return;
+      // Nearest angles first: +1, -1, +2, -2, ...
+      const offset = (step % 2 === 1 ? 1 : -1) * Math.ceil(step / 2);
+      const frame =
+        turntable.frames[(((start + offset) % total) + total) % total];
+      if (frame) {
+        const [img, mesh] = await Promise.all([
+          loadSharedCarImage(frame.src),
+          loadCarMesh(vehicleId),
+        ]);
+        if (cancelled) return;
+        scratch.width = img.naturalWidth || 940;
+        scratch.height = img.naturalHeight || 515;
+        renderProceduralDirtCanvas(scratch, img, dirt, frame.degree, dirtSeed, {
+          partDirt,
+          mesh,
+        });
+      }
+      schedule(step + 1, 60);
+    };
+    const schedule = (step: number, delay: number) => {
+      timerId = window.setTimeout(() => {
+        void paintNext(step).catch(() => {});
+      }, delay);
+    };
+    schedule(1, 700);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
+  }, [
+    isCutoutMode,
+    isVr360,
+    hasAnyDirt,
+    isWashing,
+    turntable.frames,
+    vehicleId,
+    dirt,
+    partDirt,
     dirtSeed,
   ]);
 
@@ -1133,6 +1012,7 @@ export function CarSilhouette360({
           if (cancelled) return;
           try {
             if (
+              !isPhotoShownAsIs(color, isMatte, canonicalProfileKey) &&
               needsBodyPaintRecolorForImage(img, color.id, color.hex, {
                 isMatte,
                 canonicalProfileKey,
@@ -1178,9 +1058,7 @@ export function CarSilhouette360({
     turntable.frames,
     frameIndex,
     vehicleId,
-    color.id,
-    color.hex,
-    color.accentHex,
+    color,
     isMatte,
     canonicalProfileKey,
     maxDimension,
@@ -1194,16 +1072,7 @@ export function CarSilhouette360({
         : (activeFrame?.labelKo ?? ANGLE_LABELS_KO[activeAngle]);
 
   // Real-time dirtiness filter only (matte is handled genuinely on body paint pixels!)
-  const photoFilters: string[] = [];
-  if (dirt.overallDirtScore > 5) {
-    const sat = Math.max(0.45, 1 - (dirt.dustLevel / 100) * 0.5);
-    const con = Math.max(0.8, 1 - (dirt.dustLevel / 100) * 0.2);
-    const sep = ((dirt.mudLevel / 100) * 0.3).toFixed(2);
-    const bri = Math.max(0.8, 1 - (dirt.overallDirtScore / 100) * 0.16);
-    photoFilters.push(
-      `saturate(${sat.toFixed(2)}) contrast(${con.toFixed(2)}) sepia(${sep}) brightness(${bri.toFixed(2)})`,
-    );
-  }
+  const photoFilter = toCssFilter(resolveDirtPhotoFilter(dirt));
 
   const studio3dTransform: React.CSSProperties | undefined =
     isCutoutMode && !isVr360
@@ -1247,6 +1116,24 @@ export function CarSilhouette360({
     imageStageMeta?.naturalHeight,
   ]);
 
+  // The model-year photos are shot from the front-left, like the 320 degree frame
+  const markerDegree = overridePhotoSrc ? 320 : activeDegree;
+  const wantsMarkers = !compact && showDirtMarkers && isVr360;
+  useEffect(() => {
+    if (!wantsMarkers) return;
+    let cancelled = false;
+    void loadCarMesh(vehicleId).then((mesh) => {
+      if (!cancelled) setLoadedMesh({ vehicleId, mesh });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [wantsMarkers, vehicleId]);
+  const markerMesh =
+    wantsMarkers && loadedMesh?.vehicleId === vehicleId
+      ? loadedMesh.mesh
+      : null;
+
   const activeBounds =
     imageStageMeta && imageStageMeta.src === rawImageSrc
       ? imageStageMeta.bounds
@@ -1284,11 +1171,12 @@ export function CarSilhouette360({
       data-active-angle={activeAngle}
       data-turntable-degree={activeDegree}
       className={containerClassName}
+      data-view={isCutoutMode ? 'cutout' : 'photo'}
     >
       {/* Top-left Angle & Dirt Status Badges */}
       {showStatusBadges ? (
         <div
-          className={`pointer-events-none absolute z-30 flex flex-wrap items-center gap-1 ${
+          className={`stage-caption pointer-events-none absolute z-30 flex flex-wrap items-center gap-1 ${
             compact ? 'top-1.5 left-1.5' : 'top-3 left-3 gap-1.5'
           }`}
         >
@@ -1343,7 +1231,7 @@ export function CarSilhouette360({
       ) : null}
 
       {/* Studio Turntable Floor Ring */}
-      {isCutoutMode ? (
+      {isCutoutMode && compact ? (
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute inset-x-0 z-0 flex flex-col items-center ${
@@ -1372,11 +1260,11 @@ export function CarSilhouette360({
         </div>
       ) : null}
 
-      {/* Main Cutout Car Canvas or User Photo */}
+      {/* Main Cutout Car Canvas or User Photo (with smooth camera gaze-tracking zoom) */}
       {rawImageSrc ? (
         <div
           ref={stageViewportRef}
-          className={`relative z-10 flex h-full w-full items-center justify-center ${
+          className={`camera-gaze-stage relative z-10 flex h-full w-full items-center justify-center ${
             isCutoutMode
               ? isCompactThumbnail
                 ? 'px-1 py-0.5'
@@ -1385,14 +1273,48 @@ export function CarSilhouette360({
                   : 'px-4 pt-6 pb-8'
               : ''
           }`}
+          style={(() => {
+            if (compact || !cameraFocusPart) {
+              return {
+                transformOrigin: '50% 50%',
+                transform: 'translate3d(0, 0, 0) scale(1)',
+              };
+            }
+            const target = PART_CAMERA_TARGETS[cameraFocusPart];
+            const projected = projectVehiclePartToScreen(
+              cameraFocusPart,
+              activeDegree,
+              activeBounds,
+              effectiveTiltDeg,
+            );
+            const ox = projected.visible
+              ? Math.max(18, Math.min(82, projected.xPercent))
+              : Number.parseFloat(target.originX);
+            const oy = projected.visible
+              ? Math.max(18, Math.min(82, projected.yPercent))
+              : Number.parseFloat(target.originY);
+            const panX = Math.max(-14, Math.min(14, (50 - ox) * 0.42));
+            const panY = Math.max(-14, Math.min(14, (50 - oy) * 0.42));
+            return {
+              transformOrigin: `${ox.toFixed(1)}% ${oy.toFixed(1)}%`,
+              transform: `translate3d(${panX.toFixed(1)}%, ${panY.toFixed(1)}%, 0) scale(${target.scale})`,
+            };
+          })()}
         >
           <div
-            className="relative flex h-full w-full shrink-0 items-center justify-center"
+            className={`relative flex h-full w-full shrink-0 items-center justify-center ${
+              isEditorOpen && !compact && isCutoutMode
+                ? 'wash-bay-car-grounded'
+                : ''
+            }`}
             style={{
               ...fittedStageStyle,
               ...studio3dTransform,
             }}
           >
+            {isEditorOpen && !compact && isCutoutMode ? (
+              <div className="wash-bay-tire-shadow" aria-hidden="true" />
+            ) : null}
             {isCutoutMode ? (
               <>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1412,13 +1334,14 @@ export function CarSilhouette360({
                   data-testid={
                     compact ? 'car-360-canvas-compact' : 'car-360-canvas'
                   }
-                  className="relative z-10 h-full w-full object-contain drop-shadow-[0_12px_18px_rgba(15,23,42,0.20)]"
-                  style={{
-                    filter:
-                      photoFilters.length > 0
-                        ? photoFilters.join(' ')
-                        : undefined,
-                  }}
+                  className={`relative z-10 h-full w-full object-contain transition-transform duration-300 ease-out will-change-transform ${
+                    compact
+                      ? 'drop-shadow-[0_12px_18px_rgba(15,23,42,0.20)]'
+                      : isEditorOpen
+                        ? 'cursor-grab active:cursor-grabbing drop-shadow-[0_18px_24px_rgba(2,6,18,0.45)]'
+                        : 'cursor-pointer drop-shadow-[0_12px_18px_rgba(15,23,42,0.20)] hover:scale-[1.02] active:scale-[0.985]'
+                  }`}
+                  style={{ filter: photoFilter }}
                 />
               </>
             ) : (
@@ -1431,12 +1354,7 @@ export function CarSilhouette360({
                 decoding="async"
                 fetchPriority={compact ? 'auto' : 'high'}
                 className="h-full w-full object-cover object-center"
-                style={{
-                  filter:
-                    photoFilters.length > 0
-                      ? photoFilters.join(' ')
-                      : undefined,
-                }}
+                style={{ filter: photoFilter }}
               />
             )}
 
@@ -1445,8 +1363,8 @@ export function CarSilhouette360({
               <canvas
                 ref={dirtCanvasRef}
                 aria-hidden="true"
-                className={`pointer-events-none absolute inset-0 z-20 h-full w-full ${
-                  isWashing ? 'animate-carwash-dirt-wipe' : ''
+                className={`pointer-events-none absolute inset-0 z-20 h-full w-full transition-opacity duration-300 ${
+                  isWashing && isDirtWashedOff ? 'opacity-0' : ''
                 }`}
               />
             ) : null}
@@ -1474,31 +1392,26 @@ export function CarSilhouette360({
                   const isHighlighted = selectedPart
                     ? selectedPart === partMeta.id
                     : highlightedDirtKey === partMeta.legacyMetricKey;
-                  if (value < 15 && !isHighlighted) {
+                  if (!isEditorOpen && value < DIRT_MARKER_MIN_SCORE) {
                     return null;
                   }
 
-                  const projected = projectVehiclePartToScreen(
+                  if (!isPartMarkerVisible(partMeta.id, markerDegree)) {
+                    return null;
+                  }
+                  const point = projectPartMarkerToPhoto(
                     partMeta.id,
-                    activeDegree,
+                    markerDegree,
                     activeBounds,
-                    effectiveTiltDeg,
+                    markerMesh,
                   );
-                  if (!projected.visible && !isHighlighted) {
-                    return null;
-                  }
-
-                  const isSevere = value >= 60;
-                  const markerOpacity = projected.visible
-                    ? projected.opacity
-                    : 0.42;
-                  const legacyTestId = LEGACY_PART_MARKER_TEST_IDS[partMeta.id];
 
                   return (
                     <button
                       key={partMeta.id}
                       type="button"
                       data-testid={`dirt-part-marker-${partMeta.id}`}
+                      data-clean={value === 0}
                       data-highlighted={isHighlighted ? 'true' : 'false'}
                       aria-label={`${partMeta.labelKo} 오염도 ${value}% 선택`}
                       onPointerDown={(e) => e.stopPropagation()}
@@ -1508,45 +1421,21 @@ export function CarSilhouette360({
                         onSelectDirtZone?.(partMeta.legacyMetricKey);
                       }}
                       style={{
-                        left: `${projected.xPercent.toFixed(2)}%`,
-                        top: `${projected.yPercent.toFixed(2)}%`,
-                        opacity: markerOpacity,
+                        left: `${(point.x * 100).toFixed(2)}%`,
+                        top: `${(point.y * 100).toFixed(2)}%`,
                       }}
-                      className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 transition-transform ${
+                      className={`pointer-events-auto absolute -translate-x-[7px] -translate-y-1/2 transition-transform ${
                         isHighlighted
                           ? 'z-30 scale-110'
                           : 'z-20 hover:scale-105'
                       }`}
                     >
-                      <span className="relative flex items-center gap-1">
-                        <span
-                          className={`relative flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border-2 border-white shadow-md ${
-                            isHighlighted
-                              ? 'bg-rose-600'
-                              : isSevere
-                                ? 'bg-amber-600'
-                                : 'bg-amber-500'
-                          }`}
-                        >
-                          <span
-                            className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-70 ${
-                              isHighlighted ? 'bg-rose-500' : 'bg-amber-500'
-                            }`}
-                          />
-                        </span>
-                        <span
-                          data-testid={legacyTestId}
-                          className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-extrabold shadow-sm backdrop-blur-xs ${
-                            isHighlighted
-                              ? 'border-rose-500 bg-rose-600 text-white'
-                              : isSevere
-                                ? 'border-amber-700/80 bg-amber-900/90 text-amber-50'
-                                : 'border-amber-300 bg-white/95 text-amber-950'
-                          }`}
-                        >
-                          {partMeta.shortLabelKo} · {value}%
-                        </span>
-                      </span>
+                      <DirtMarkerBadge
+                        label={partMeta.shortLabelKo}
+                        value={value}
+                        isHighlighted={isHighlighted}
+                        labelTestId={LEGACY_PART_MARKER_TEST_IDS[partMeta.id]}
+                      />
                     </button>
                   );
                 })}
@@ -1559,7 +1448,7 @@ export function CarSilhouette360({
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
             <Camera className="h-6 w-6" aria-hidden="true" />
           </div>
-          <p className="text-xs font-extrabold text-slate-900 sm:text-sm">
+          <p className="text-xs font-bold text-slate-900 sm:text-sm">
             {viewMode === 'photos'
               ? `${ANGLE_LABELS_KO[activeAngle]} 본인 차량 사진이 아직 등록되지 않았습니다.`
               : `${vehicleName} — 공식 360° 이미지 미제공 모델`}
@@ -1583,25 +1472,30 @@ export function CarSilhouette360({
         </div>
       )}
 
-      {/* Organic Waterfall, Snow-Foam Bubbles, Splash Droplets & Diamond Sparkle Canvas */}
+      {/* Pressure rinse, snow foam and drying, shaped by the car on this stage */}
       {isWashing && !compact ? (
         <div
           key={`carwash-overlay-${washSequenceId}`}
-          aria-hidden="true"
+          ref={washOverlayRef}
           data-testid="car-wash-animation-overlay"
-          className="pointer-events-none absolute inset-0 z-35 overflow-hidden rounded-2xl"
+          onPointerDown={(e) => e.stopPropagation()}
+          onPointerUp={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          className="absolute inset-0 z-35 cursor-default overflow-hidden rounded-2xl"
         >
-          <CarWashEffectCanvas sequenceId={washSequenceId} durationMs={2500} />
-
-          {/* Post-rinse diagonal clearcoat gloss sweep */}
-          <div className="animate-carwash-shine absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/75 to-transparent opacity-0" />
+          <CarWashEffectCanvas
+            drawCar={drawCarForWash}
+            dirtScore={washDirtScore}
+            isLightRoom
+            onSkip={() => onWashSkip?.()}
+          />
         </div>
       ) : null}
 
       {/* Tap-to-edit floating hint badge on top-right */}
       {!compact && onCarTap ? (
-        <div className="pointer-events-none absolute top-3 right-3 z-30">
-          <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-white/92 px-2.5 py-1 text-[11px] font-bold text-sky-900 shadow-xs backdrop-blur-xs">
+        <div className="sr-only">
+          <span>
             {isEditorOpen
               ? '상태 수정 닫기 (터치)'
               : '차량 터치 → 내 차 상태 수정'}
@@ -1609,13 +1503,34 @@ export function CarSilhouette360({
         </div>
       ) : null}
 
+      {/* Camera Zoom Reset Pill when focusing on a specific car part */}
+      {!compact && cameraFocusPart && onClearCameraFocus ? (
+        <div className="absolute top-3 left-3 z-40 flex items-center gap-1.5">
+          <span className="rounded-full bg-[#FF5A1F] px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
+            {PART_CAMERA_TARGETS[cameraFocusPart].label}
+          </span>
+          <button
+            type="button"
+            data-testid="camera-zoom-reset-btn"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onClearCameraFocus();
+            }}
+            className="rounded-full border border-white/25 bg-black/75 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm backdrop-blur-xs transition hover:bg-black"
+          >
+            전체 보기
+          </button>
+        </div>
+      ) : null}
+
       {/* Interactive 360° Free-Rotation Scrubber Bar */}
-      {!compact && viewMode === 'model' && isVr360 ? (
+      {!compact && viewMode === 'model' && isVr360 && !isWashing ? (
         <div
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute inset-x-3 bottom-2 z-30 flex items-center gap-2.5 rounded-full border border-slate-200/90 bg-white/92 px-3 py-1 shadow-xs backdrop-blur-xs"
+          className="rotation-bar"
         >
-          <span className="shrink-0 text-[11px] font-bold text-slate-700">
+          <span className="shrink-0 text-sm font-semibold">
             360° 회전
           </span>
           <input
@@ -1634,13 +1549,13 @@ export function CarSilhouette360({
               }
               updateFrameIndex(nextIdx);
             }}
-            className="h-1.5 flex-1 cursor-pointer accent-sky-600"
+            className="h-6 min-w-0 flex-1 cursor-pointer"
           />
-          <span className="w-10 shrink-0 text-right text-[11px] font-extrabold text-sky-800">
+          <span className="w-10 shrink-0 text-right text-sm font-bold tabular-nums">
             {activeDegree}°
           </span>
         </div>
-      ) : !compact ? (
+      ) : !compact && !isWashing ? (
         <div className="pointer-events-none absolute inset-x-3 bottom-2.5 z-30 flex items-center justify-between text-[11px] font-semibold">
           <span
             className={isCutoutMode ? 'text-slate-600' : 'text-slate-200/90'}

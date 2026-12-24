@@ -22,13 +22,13 @@ export function SectionHeading({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           {eyebrow ? (
-            <p className="text-xs font-bold tracking-wider text-sky-800 uppercase">
+            <p className="mb-1 text-sm font-semibold text-sky-700">
               {eyebrow}
             </p>
           ) : null}
           <h2
             id={id}
-            className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl"
+            className="text-xl font-bold tracking-tight text-slate-950 sm:text-[26px] sm:leading-tight"
           >
             {title}
           </h2>
@@ -36,7 +36,7 @@ export function SectionHeading({
         {badge ? <div className="shrink-0">{badge}</div> : null}
       </div>
       {description ? (
-        <p className="text-sm leading-relaxed text-slate-700">{description}</p>
+        <p className="text-[15px] leading-relaxed text-slate-500">{description}</p>
       ) : null}
     </div>
   );

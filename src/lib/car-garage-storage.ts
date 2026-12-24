@@ -1,13 +1,11 @@
-import {
-  findFrameIndexForAngle,
-  getVehicleTurntableData,
-} from '@/data/vehicle-photos';
-import { getVehicleColorPresets } from '@/data/vehicle-colors';
+import { findFrameIndexForAngle } from '@/data/vehicle-photos';
+import { VEHICLE_OEM_COLORS, getVehicleColorPresets } from '@/data/vehicle-colors';
 import {
   createCleanDirtResult,
   describeDirtStatus,
   getPartDirtLevels,
 } from '@/lib/dirt-analyzer';
+import { getActiveTurntable } from '@/lib/user-turntable-registry';
 import {
   CarPartIdSchema,
   DirtAnalysisResultSchema,
@@ -22,29 +20,16 @@ export interface CarColorPreset {
   hex: string;
   accentHex: string;
   isMatteDefault?: boolean;
+  /** Color of the car in the source photo: shown as is, without repainting */
+  isPhotoNative?: boolean;
 }
-
-export const CAR_COLOR_PRESETS: readonly CarColorPreset[] = [
-  { id: 'atlas-white', nameKo: '아틀라스 화이트 (순정)', hex: '#f1f5f9', accentHex: '#cbd5e1' },
-  { id: 'abyss-black', nameKo: '어비스 블랙 펄', hex: '#1e242c', accentHex: '#0f1318' },
-  {
-    id: 'gravity-gold-matte',
-    nameKo: '그래비티 골드 매트',
-    hex: '#a89b86',
-    accentHex: '#7d715f',
-    isMatteDefault: true,
-  },
-  { id: 'ceramic-silver', nameKo: '사이버 그레이', hex: '#9aa3ae', accentHex: '#6c7580' },
-  { id: 'metallic-grey', nameKo: '녹턴 그레이 메탈릭', hex: '#4b525c', accentHex: '#2f353d' },
-  { id: 'deep-blue', nameKo: '미드나잇 블루 펄', hex: '#233d63', accentHex: '#152742' },
-  { id: 'soul-red', nameKo: '버건디 크림슨 펄', hex: '#75252d', accentHex: '#4a151b' },
-  { id: 'sage-green', nameKo: '포레스트 세이지 그린', hex: '#355248', accentHex: '#20362e' },
-] as const;
 
 export type CarPhotoMap = Partial<Record<CarAngleId, string>>;
 
 export interface VehicleGarageState {
   colorId: string;
+  /** Set once the user picks a color. Without it, colorId is only the default */
+  isColorChosen?: boolean;
   customName?: string;
   viewMode: 'model' | 'photos';
   photos: CarPhotoMap;
@@ -200,7 +185,7 @@ function saveGlobalDockPosition(pos: MiniWidgetDockPosition): void {
 }
 
 function loadVehicleGarageViewState(vehicleId: string): GarageViewState {
-  const turntable = getVehicleTurntableData(vehicleId);
+  const turntable = getActiveTurntable(vehicleId);
   const defaultFrame =
     turntable.frames[turntable.defaultFrameIndex] ?? turntable.frames[0];
   const baseState: GarageViewState = {
@@ -294,6 +279,18 @@ export function updateClientGarageViewState(
   notifyListeners();
 }
 
+/** Shows the default angle again after the vehicle's photos were replaced */
+export function resetGarageViewFrame(vehicleId: string): void {
+  const turntable = getActiveTurntable(vehicleId);
+  const frame = turntable.frames[turntable.defaultFrameIndex];
+  updateClientGarageViewState(vehicleId, (prev) => ({
+    ...prev,
+    activeAngle: frame?.angleGroup ?? 'front',
+    frameIndex: turntable.defaultFrameIndex,
+    studioTiltDeg: 0,
+  }));
+}
+
 const STUDIO_TILT_BY_ANGLE: Record<CarAngleId, number> = {
   front: 0,
   right: 12,
@@ -305,7 +302,7 @@ export function setGarageViewAngle(
   vehicleId: string,
   angle: CarAngleId,
 ): void {
-  const turntable = getVehicleTurntableData(vehicleId);
+  const turntable = getActiveTurntable(vehicleId);
   const isVr360 = turntable.mode === 'vr360' && turntable.frames.length > 1;
   const nextFrameIndex = isVr360
     ? findFrameIndexForAngle(turntable.frames, angle)
@@ -335,13 +332,19 @@ export function loadVehicleGarageState(vehicleId: string): VehicleGarageState {
   }
   try {
     const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${vehicleId}`);
-    if (!raw) {
-      return createDefaultGarageState();
-    }
-    const parsed = JSON.parse(raw) as Partial<VehicleGarageState>;
     const vehicleColors = getVehicleColorPresets(vehicleId);
     const defaultColorId = vehicleColors[0]?.id ?? 'atlas-white';
-    const validColor = vehicleColors.some((c) => c.id === parsed.colorId)
+    if (!raw) {
+      return { ...createDefaultGarageState(), colorId: defaultColorId };
+    }
+    const parsed = JSON.parse(raw) as Partial<VehicleGarageState>;
+    // Older versions saved the first OEM color as an automatic default: move it to the photo color
+    const isAutomaticColor =
+      parsed.isColorChosen !== true &&
+      (parsed.colorId === VEHICLE_OEM_COLORS[vehicleId]?.[0]?.id ||
+        parsed.colorId === 'atlas-white');
+    const validColor =
+      !isAutomaticColor && vehicleColors.some((c) => c.id === parsed.colorId)
       ? (parsed.colorId as string)
       : defaultColorId;
     const viewMode = parsed.viewMode === 'photos' ? 'photos' : 'model';
@@ -368,6 +371,7 @@ export function loadVehicleGarageState(vehicleId: string): VehicleGarageState {
 
     return {
       colorId: validColor,
+      ...(parsed.isColorChosen === true ? { isColorChosen: true } : {}),
       customName,
       viewMode,
       photos,

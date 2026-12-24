@@ -297,11 +297,10 @@ export function WashLogPanel({
   };
 
   return (
-    <Card className="space-y-4" data-testid="wash-log-panel">
+    <Card className="space-y-4 border-0 p-0 sm:p-0" data-testid="wash-log-panel">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="info">MY GARAGE &amp; WASH LOG</Badge>
             {isCurrentSaved ? (
               <Badge variant="success">내 차고 저장됨</Badge>
             ) : null}
@@ -324,7 +323,7 @@ export function WashLogPanel({
               </Badge>
             ) : null}
           </div>
-          <h3 className="mt-2 flex items-center gap-1.5 text-base font-extrabold text-slate-950">
+          <h3 className="mt-2 flex items-center gap-1.5 text-base font-bold text-slate-950">
             <CalendarClock className="h-4 w-4 text-sky-700" aria-hidden="true" />
             내 차고 저장 &amp; 세차 일지
           </h3>
@@ -338,7 +337,7 @@ export function WashLogPanel({
             type="button"
             onClick={handleSaveMyGarage}
             data-testid="save-my-garage-btn"
-            className="inline-flex items-center gap-1 rounded-xl border border-sky-300 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-950 transition hover:bg-sky-100"
+            className="inline-flex items-center gap-1 rounded-xl border border-transparent bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-950 transition hover:bg-sky-100"
           >
             <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
             내 차고로 고정 저장
@@ -384,7 +383,7 @@ export function WashLogPanel({
       {notice ? (
         <div
           role="status"
-          className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-950"
+          className="rounded-xl border border-transparent bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-950"
         >
           {notice}
         </div>
@@ -393,44 +392,44 @@ export function WashLogPanel({
       {/* Summary Stats Row */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-          <p className="text-[11px] font-bold text-slate-500">마지막 세차일</p>
-          <p className="mt-0.5 text-sm font-extrabold text-slate-950">
+          <p className="text-xs font-bold text-slate-500">마지막 세차일</p>
+          <p className="mt-0.5 text-sm font-bold text-slate-950">
             {latestLog ? formatKoreanShortDate(latestLog.washedAt) : '기록 없음'}
           </p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-          <p className="text-[11px] font-bold text-slate-500">코팅 지속 · 만료일</p>
+          <p className="text-xs font-bold text-slate-500">코팅 지속 · 만료일</p>
           {activeCoating ? (
             <>
-              <p className="mt-0.5 text-sm font-extrabold text-emerald-800">
+              <p className="mt-0.5 text-sm font-bold text-emerald-800">
                 {formatKoreanShortDate(activeCoating.coatingExpiresAt)}
               </p>
-              <p className="mt-0.5 truncate text-[10px] font-semibold text-slate-500">
+              <p className="mt-0.5 truncate text-[11px] font-semibold text-slate-500">
                 {activeCoating.coatingProductName} ({activeCoating.coatingDurationDays}일)
               </p>
             </>
           ) : (
-            <p className="mt-0.5 text-sm font-extrabold text-slate-400">
+            <p className="mt-0.5 text-sm font-bold text-slate-400">
               코팅 미시공
             </p>
           )}
         </div>
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-          <p className="text-[11px] font-bold text-slate-500">다음 세차 추천일</p>
-          <p className="mt-0.5 text-sm font-extrabold text-sky-800">
+          <p className="text-xs font-bold text-slate-500">다음 세차 추천일</p>
+          <p className="mt-0.5 text-sm font-bold text-sky-800">
             {latestLog
               ? formatKoreanShortDate(latestLog.nextRecommendedAt)
               : '세차 후 자동 계산'}
           </p>
           {latestLog?.nextWashRule ? (
-            <p className="mt-0.5 truncate text-[10px] font-semibold text-slate-500">
+            <p className="mt-0.5 truncate text-[11px] font-semibold text-slate-500">
               {NEXT_WASH_RULE_LABELS[latestLog.nextWashRule]}
             </p>
           ) : null}
         </div>
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-          <p className="text-[11px] font-bold text-slate-500">누적 세차 횟수</p>
-          <p className="mt-0.5 text-sm font-extrabold text-slate-950">
+          <p className="text-xs font-bold text-slate-500">누적 세차 횟수</p>
+          <p className="mt-0.5 text-sm font-bold text-slate-950">
             {vehicleLogs.length}회
           </p>
         </div>
@@ -444,7 +443,7 @@ export function WashLogPanel({
           className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5"
         >
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-extrabold text-slate-700">세차 방식:</span>
+            <span className="text-xs font-bold text-slate-700">세차 방식:</span>
             {(['self', 'hand', 'auto'] as const).map((t) => (
               <button
                 key={t}
@@ -463,7 +462,7 @@ export function WashLogPanel({
 
           {quickProducts.length > 0 ? (
             <div>
-              <p className="text-xs font-extrabold text-slate-700">
+              <p className="text-xs font-bold text-slate-700">
                 사용한 세차용품 선택 (복수 가능):
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -474,7 +473,7 @@ export function WashLogPanel({
                       key={p.id}
                       type="button"
                       onClick={() => handleToggleQuickProduct(p.nameKo)}
-                      className={`rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
+                      className={`rounded-lg border px-2 py-1 text-xs font-bold transition ${
                         active
                           ? 'border-sky-600 bg-sky-600 text-white'
                           : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
@@ -491,7 +490,7 @@ export function WashLogPanel({
           {/* Coating Product & Duration Settings */}
           <div className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
+              <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
                 코팅 시공 &amp; 지속주기 설정
               </span>
@@ -500,7 +499,7 @@ export function WashLogPanel({
                   type="button"
                   data-testid="coating-applied-no"
                   onClick={() => setCoatingApplied(false)}
-                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                  className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
                     !coatingApplied
                       ? 'border-slate-900 bg-slate-900 text-white'
                       : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
@@ -512,7 +511,7 @@ export function WashLogPanel({
                   type="button"
                   data-testid="coating-applied-yes"
                   onClick={() => setCoatingApplied(true)}
-                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                  className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
                     coatingApplied
                       ? 'border-emerald-600 bg-emerald-600 text-white'
                       : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
@@ -528,7 +527,7 @@ export function WashLogPanel({
                 <div className="sm:col-span-2">
                   <label
                     htmlFor="coating-product-select"
-                    className="block text-[11px] font-bold text-slate-600"
+                    className="block text-xs font-bold text-slate-600"
                   >
                     사용 코팅 제품
                   </label>
@@ -551,7 +550,7 @@ export function WashLogPanel({
                 <div>
                   <label
                     htmlFor="coating-duration-input"
-                    className="block text-[11px] font-bold text-slate-600"
+                    className="block text-xs font-bold text-slate-600"
                   >
                     코팅 지속일수 (일)
                   </label>
@@ -586,7 +585,7 @@ export function WashLogPanel({
                 ) : null}
               </div>
             ) : (
-              <p className="text-[11px] leading-relaxed text-slate-500">
+              <p className="text-xs leading-relaxed text-slate-500">
                 코팅을 하지 않고 일반 세차만 기록하면, 코팅 만료일과 다음 세차 추천일은{' '}
                 <strong className="text-slate-700">이전 세차 기준</strong>으로 그대로 카운팅됩니다.
               </p>
@@ -597,7 +596,7 @@ export function WashLogPanel({
               <div className="flex flex-wrap items-center gap-2">
                 <label
                   htmlFor="custom-next-wash-date"
-                  className="text-[11px] font-bold text-slate-600"
+                  className="text-xs font-bold text-slate-600"
                 >
                   다음 세차일 직접 지정 (선택):
                 </label>
@@ -613,7 +612,7 @@ export function WashLogPanel({
                   <button
                     type="button"
                     onClick={() => setCustomNextWashDate('')}
-                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-100"
+                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-600 hover:bg-slate-100"
                   >
                     자동(D-14)으로 초기화
                   </button>
@@ -624,7 +623,7 @@ export function WashLogPanel({
             {/* Live Schedule Calculation Preview */}
             <div
               data-testid="wash-schedule-preview"
-              className="rounded-lg bg-sky-50/80 px-2.5 py-2 text-[11px] font-semibold text-sky-950"
+              className="rounded-lg bg-sky-50/80 px-2.5 py-2 text-xs font-semibold text-sky-950"
             >
               {schedulePreview.nextWashRule === 'custom' ? (
                 <span>
@@ -694,41 +693,41 @@ export function WashLogPanel({
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-extrabold text-slate-950">
+                  <span className="font-bold text-slate-950">
                     {formatKoreanShortDate(entry.washedAt)}
                   </span>
                   <Badge variant="neutral">{WASH_TYPE_LABELS[entry.washType]}</Badge>
-                  <span className="text-[11px] font-semibold text-slate-500">
+                  <span className="text-xs font-semibold text-slate-500">
                     세차 전 오염도 {entry.preWashDirtScore}%
                   </span>
                 </div>
                 {entry.coatingApplied && entry.coatingExpiresAt ? (
-                  <p className="text-[11px] font-bold text-emerald-700">
+                  <p className="text-xs font-bold text-emerald-700">
                     코팅 시공: {entry.coatingProductName ?? '코팅제'} (
                     {entry.coatingDurationDays ?? 30}일 · 만료{' '}
                     {formatKoreanShortDate(entry.coatingExpiresAt)})
                   </p>
                 ) : entry.coatingApplied === false ? (
-                  <p className="text-[11px] font-semibold text-slate-500">
+                  <p className="text-xs font-semibold text-slate-500">
                     코팅 미시공
                     {entry.nextWashRule === 'inherited_previous'
                       ? ' · 이전 세차 기준 유지'
                       : ''}
                   </p>
                 ) : null}
-                <p className="text-[11px] font-semibold text-slate-600">
+                <p className="text-xs font-semibold text-slate-600">
                   다음 세차: {formatKoreanShortDate(entry.nextRecommendedAt)}
                   {entry.nextWashRule
                     ? ` (${NEXT_WASH_RULE_LABELS[entry.nextWashRule]})`
                     : ''}
                 </p>
                 {entry.productsUsed.length > 0 ? (
-                  <p className="text-[11px] font-semibold text-sky-800">
+                  <p className="text-xs font-semibold text-sky-800">
                     사용 용품: {entry.productsUsed.join(', ')}
                   </p>
                 ) : null}
                 {entry.note ? (
-                  <p className="text-[11px] text-slate-600">{entry.note}</p>
+                  <p className="text-xs text-slate-600">{entry.note}</p>
                 ) : null}
               </div>
               <button
@@ -757,10 +756,10 @@ export function WashLogPanel({
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
         >
           <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl">
-            <p className="text-xs font-extrabold tracking-wider text-emerald-700 uppercase">
-              WASH LOG SAVED
+            <p className="text-sm font-semibold text-emerald-700">
+              저장 완료
             </p>
-            <h4 className="mt-1 text-base font-extrabold text-slate-950">
+            <h4 className="mt-1 text-base font-bold text-slate-950">
               세차일지 작성이 완료되었습니다.
             </h4>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
@@ -778,7 +777,7 @@ export function WashLogPanel({
                 type="button"
                 onClick={handleGoCheckSavedLog}
                 data-testid="wash-log-confirm-go-btn"
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-emerald-700"
+                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
               >
                 확인하러 가기
               </button>

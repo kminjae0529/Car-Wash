@@ -6,6 +6,7 @@ export interface ResearchSourceListProps {
   sources: readonly ResearchSource[];
   heading?: string;
   compact?: boolean;
+  inline?: boolean;
 }
 
 export function isSafeHttpsUrl(url: string): boolean {
@@ -25,6 +26,7 @@ export function ResearchSourceList({
   sources,
   heading = '리서치 출처 및 근거',
   compact = false,
+  inline = false,
 }: ResearchSourceListProps) {
   const safeSources = sources.filter((source) => isSafeHttpsUrl(source.url));
 
@@ -32,39 +34,55 @@ export function ResearchSourceList({
     return null;
   }
 
+  if (inline) {
+    return (
+      <div className="source-links">
+        <span>{heading}</span>
+        {safeSources.map((source, index) => (
+          <a
+            key={source.id}
+            href={source.url.trim()}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={`${source.title} · ${SOURCE_TYPE_LABELS[source.sourceType]} · ${source.verifiedAt}`}
+          >
+            {index + 1}. {source.publisher}
+            <ExternalLink className="ml-1 inline h-3 w-3" aria-hidden="true" />
+          </a>
+        ))}
+      </div>
+    );
+  }
+
   return (
-    <div className="min-w-0 space-y-2">
-      <p className="text-xs font-bold tracking-wide text-slate-700">
-        {heading} ({safeSources.length})
+    <div className="min-w-0 rounded-xl bg-slate-50 px-3.5 py-3">
+      <p className="text-xs font-semibold text-slate-500">
+        {heading} <span className="font-normal text-slate-400">{safeSources.length}</span>
       </p>
       <ul
         role="list"
-        className={compact ? 'space-y-1.5' : 'grid gap-2.5 sm:grid-cols-2'}
+        className={`mt-1.5 ${compact ? 'space-y-1.5' : 'grid gap-x-4 gap-y-2 sm:grid-cols-2'}`}
       >
         {safeSources.map((source) => (
-          <li
-            key={source.id}
-            className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs leading-relaxed text-slate-700"
-          >
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-600">
-              <span className="rounded bg-white px-1.5 py-0.5 text-slate-700 ring-1 ring-slate-200">
-                {SOURCE_TYPE_LABELS[source.sourceType]}
-              </span>
-              <span>{source.publisher}</span>
-              <span aria-hidden="true">·</span>
-              <time dateTime={source.verifiedAt}>{source.verifiedAt}</time>
-            </div>
+          <li key={source.id} className="min-w-0 text-[13px] leading-relaxed text-slate-600">
             <a
               href={source.url.trim()}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-1 inline-flex min-h-11 max-w-full items-center gap-1.5 break-words font-semibold text-sky-800 underline decoration-sky-400/70 underline-offset-2 hover:text-sky-950"
+              className="inline-flex max-w-full items-center gap-1 break-words font-medium text-slate-800 hover:text-sky-700 hover:underline"
             >
               <span className="min-w-0 break-words">{source.title}</span>
-              <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
             </a>
+            <div className="flex flex-wrap items-center gap-1 text-xs text-slate-500">
+              <span>{SOURCE_TYPE_LABELS[source.sourceType]}</span>
+              <span aria-hidden="true">·</span>
+              <span>{source.publisher}</span>
+              <span aria-hidden="true">·</span>
+              <time dateTime={source.verifiedAt}>{source.verifiedAt}</time>
+            </div>
             {!compact ? (
-              <p className="mt-1 break-words text-slate-600">{source.excerpt}</p>
+              <p className="mt-0.5 break-words text-xs text-slate-500">{source.excerpt}</p>
             ) : null}
           </li>
         ))}

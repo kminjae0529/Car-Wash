@@ -550,3 +550,126 @@ export const DirtAnalysisResultSchema = z.object({
   analyzedAt: z.string().trim().min(1),
 });
 export type DirtAnalysisResult = z.infer<typeof DirtAnalysisResultSchema>;
+
+/** 목록에 없어 사용자가 직접 등록한 차 */
+export const CustomVehicleSchema = z.object({
+  id: z.string().startsWith('my-car-'),
+  brand: z.string().trim().min(1).max(20),
+  modelNameKo: z.string().trim().min(1).max(24),
+  segment: VehicleSegmentSchema,
+  /** 세차용품 추천·인기 순위를 대신 조회할 같은 차급의 등록 차종 */
+  referenceVehicleId: z.string().trim().min(1),
+});
+export type CustomVehicle = z.infer<typeof CustomVehicleSchema>;
+
+const VideoPositionSchema = z.number().min(0).lt(1);
+
+/** 사용자가 올린 영상으로 만든 360° 차량. 브라우저 IndexedDB에만 저장한다 */
+export const UserTurntableRecordSchema = z
+  .object({
+    vehicleId: z.string().trim().min(1),
+    createdAt: z.string().datetime(),
+    /** 한 바퀴를 0..1로 봤을 때 차의 정면이 보이는 위치 */
+    frontPosition: VideoPositionSchema,
+    /** 1: 정면 → 우측 → 후면 순으로 촬영, -1: 정면 → 좌측 → 후면 순으로 촬영 */
+    spinDirection: z.union([z.literal(1), z.literal(-1)]),
+    paintHex: z.string().regex(/^#[0-9a-f]{6}$/),
+    frames: z
+      .array(
+        z.object({
+          position: VideoPositionSchema,
+          image: z.instanceof(Blob),
+        }),
+      )
+      .min(12)
+      .max(48),
+    customVehicle: CustomVehicleSchema.optional(),
+  })
+  .refine(
+    (record) =>
+      !record.customVehicle || record.customVehicle.id === record.vehicleId,
+    { message: 'customVehicle.id must match vehicleId', path: ['customVehicle'] },
+  );
+export type UserTurntableRecord = z.infer<typeof UserTurntableRecordSchema>;
+
+/** 360° 사진에서 복원한 차량 메시(`public/models/photo3d`)를 촬영한 카메라 값 */
+export const PhotoMeshCameraSchema = z.object({
+  distance: z.number().positive(),
+  pitch: z.number(),
+  yawOffset: z.number(),
+  /** 턴테이블 축의 화면 위치 (이미지 폭·높이 기준 0..1) */
+  centerX: z.number().min(0).max(1),
+  centerY: z.number().min(0).max(1),
+  /** 축 깊이에서 1m가 차지하는 폭 (이미지 폭 기준) */
+  pixelsPerMeter: z.number().positive(),
+  aspect: z.number().positive(),
+  /** 메시 좌표계(m)에서 앞·뒤 휠 중심과 타이어 반지름 */
+  wheels: z.object({
+    frontZ: z.number(),
+    rearZ: z.number(),
+    radius: z.number().positive(),
+  }),
+});
+export type PhotoMeshCamera = z.infer<typeof PhotoMeshCameraSchema>;
+
+const HexColorSchema = z.string().regex(/^#[0-9a-f]{6}$/);
+
+/** 차량 사진 한 장에 보이는 휠의 금속 부분(림) 타원. 길이는 모두 사진 폭 기준 0..1 */
+export const PhotoWheelSchema = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  /** 타원의 긴 반지름 */
+  radius: z.number().positive().max(0.2),
+  /** 짧은 반지름 / 긴 반지름. 1이면 정측면 */
+  ratio: z.number().min(0.1).max(1),
+  /** 긴 축이 수직에서 기운 각도 (rad, 화면 시계 방향 +) */
+  tilt: z.number().min(-0.8).max(0.8),
+  /** 휠 바깥면이 향하는 화면 쪽: 1 = 오른쪽, -1 = 왼쪽 */
+  facing: z.union([z.literal(1), z.literal(-1)]),
+});
+export type PhotoWheel = z.infer<typeof PhotoWheelSchema>;
+
+/** "나만의 자동차": 3D 모델 위에 고른 튜닝 부품. 이 브라우저에만 저장한다 */
+export const TunedCarSchema = z.object({
+  /** 실차 사진으로 꾸미는 차종. null이면 baseId의 3D 차체를 쓴다 */
+  vehicleId: z.string().min(1).max(80).nullable().default(null),
+  baseId: z.enum(['suv', 'large-suv', 'wagon', 'sports']),
+  name: z.string().trim().min(1).max(20),
+  paintHex: HexColorSchema,
+  finish: z.enum(['gloss', 'metallic', 'matte']),
+  roof: z.enum(['body', 'black', 'white']),
+  decal: z.enum(['none', 'twin', 'side']),
+  wheelDesign: z.enum(['stock', 'five', 'multi', 'mesh', 'turbine', 'disc']),
+  wheelHex: HexColorSchema,
+  caliperHex: HexColorSchema,
+  tint: z.enum(['clear', 'light', 'medium', 'dark']),
+  rideHeight: z.enum(['low', 'sport', 'stock', 'lift']),
+  spoiler: z.enum(['none', 'lip', 'wing']),
+  glowHex: HexColorSchema.nullable(),
+  lights: z.enum(['off', 'on']),
+});
+export type TunedCar = z.infer<typeof TunedCarSchema>;
+
+export const TunedCarStateSchema = z.object({
+  car: TunedCarSchema,
+  /** 상단바·잠금화면 위젯에 보여 줄 차: 선택한 내 차 또는 나만의 자동차 */
+  widgetSubject: z.enum(['vehicle', 'tuned']),
+  /** 완성된 차의 그림 (PNG data URL). 아직 그려지지 않았으면 null */
+  snapshot: z.string().startsWith('data:image/png').max(400_000).nullable(),
+  /** 차를 마지막으로 바꾼 시각(ms). 상단바와 웹 중 최신 차를 고르는 데 쓴다 */
+  updatedAt: z.number().int().nonnegative().default(0),
+});
+export type TunedCarState = z.infer<typeof TunedCarStateSchema>;
+
+/** 맥 상단바 앱(`macos/`)에 보내는 내용 */
+export const CarBarUpdateSchema = z.object({
+  modelNameKo: z.string().min(1).max(80),
+  statusText: z.string().max(80),
+  snapshotDataUrl: z.string().startsWith('data:image/png').max(400_000).optional(),
+  /** 나만의 자동차 저장 데이터(TunedCarState JSON). 상단바 안의 꾸미기 화면이 이어받는다 */
+  tunedCarState: z.string(),
+  dirtScore: z.number().int().min(0).max(100).optional(),
+  /** 다음 세차일(현지 날짜). 기록이 없으면 null, 보내지 않으면 앱이 가진 값을 유지한다 */
+  nextWashDate: z.string().date().nullable().optional(),
+});
+export type CarBarUpdate = z.infer<typeof CarBarUpdateSchema>;

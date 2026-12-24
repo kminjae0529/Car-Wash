@@ -6,6 +6,7 @@ test.describe('Tier 6: Coating D-14 Wash Log, Nickname, Reactive Widget, Video G
   }) => {
     await page.goto('/', { waitUntil: 'networkidle' });
 
+    await page.getByTestId('nav-tab-washlog').click();
     const washPanel = page.getByTestId('wash-log-panel');
     await washPanel.scrollIntoViewIfNeeded();
     await expect(washPanel).toBeVisible();
@@ -68,6 +69,7 @@ test.describe('Tier 6: Coating D-14 Wash Log, Nickname, Reactive Widget, Video G
   }) => {
     await page.goto('/', { waitUntil: 'networkidle' });
 
+    await page.getByTestId('nav-tab-settings').click();
     const displayName = page.getByTestId('widget-display-car-name');
     const originalName = (await displayName.textContent()) ?? '';
     expect(originalName.trim().length).toBeGreaterThan(0);
@@ -94,6 +96,7 @@ test.describe('Tier 6: Coating D-14 Wash Log, Nickname, Reactive Widget, Video G
   }) => {
     await page.goto('/', { waitUntil: 'networkidle' });
 
+    await page.getByTestId('nav-tab-settings').click();
     await page.getByTestId('open-video-360-capture-btn').click();
     const modal = page.getByTestId('video-360-capture-modal');
     await expect(modal).toBeVisible();
@@ -141,6 +144,7 @@ test.describe('Tier 6: Coating D-14 Wash Log, Nickname, Reactive Widget, Video G
   }) => {
     await page.goto('/', { waitUntil: 'networkidle' });
 
+    await page.getByTestId('nav-tab-settings').click();
     // 1) Video 360 modal closes on Escape
     await page.getByTestId('open-video-360-capture-btn').click();
     await expect(page.getByTestId('video-360-capture-modal')).toBeVisible();
@@ -154,6 +158,7 @@ test.describe('Tier 6: Coating D-14 Wash Log, Nickname, Reactive Widget, Video G
     await expect(page.getByTestId('widget-setup-modal')).toBeHidden();
 
     // 3) Wash log form inputs have accessible names (no orphaned inputs)
+    await page.getByTestId('nav-tab-washlog').click();
     await page.getByTestId('toggle-wash-log-form-btn').click();
     await expect(page.getByLabel('세차 일지 메모')).toBeVisible();
   });
@@ -163,7 +168,8 @@ test.describe('Tier 6: Coating D-14 Wash Log, Nickname, Reactive Widget, Video G
   }) => {
     await page.goto('/', { waitUntil: 'networkidle' });
 
-    // 1) Home tab: paint weather condition strip (clean streak + dust + coating work)
+    // 1) Weather tab: paint weather condition strip (clean streak + dust + coating work)
+    await page.getByTestId('nav-tab-washlog').click();
     await expect(page.getByTestId('paint-weather-condition-strip')).toBeVisible();
 
     // 2) Products tab: starter kit builder, coating self-check, and dilution cap hint

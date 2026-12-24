@@ -74,21 +74,21 @@ export default async function ProductDetailPage({
         </Link>
       </div>
 
-      <Card as="section" className="space-y-4">
+      <Card as="section" className="space-y-7 border-0 p-0 sm:p-0">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
           <ProductImage
             src={product.imageUrl}
             alt={`${product.brand} ${product.nameKo} 제품 사진`}
             category={product.category}
-            className="h-48 w-full shrink-0 sm:h-48 sm:w-48"
-            sizes="(max-width: 640px) 100vw, 192px"
+            className="h-64 w-full shrink-0 sm:h-72 sm:w-72"
+            sizes="(max-width: 640px) 100vw, 288px"
             priority
           />
 
           <div className="min-w-0 flex-1 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="info">{product.categoryLabelKo}</Badge>
-              <Badge variant="neutral">pH {product.phLevel}</Badge>
+              <Badge variant="neutral">{product.phLevel}</Badge>
               <Badge variant="accent">
                 세차 순서 #{product.usageSummary.sequenceOrder} (
                 {product.usageSummary.washStage})
@@ -102,7 +102,7 @@ export default async function ProductDetailPage({
 
             <div className="min-w-0">
               <p className="text-sm font-bold text-slate-600">{product.brand}</p>
-              <h1 className="mt-1 break-words text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+              <h1 className="mt-1 break-words text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
                 {product.nameKo}
               </h1>
               <p className="mt-1 break-words text-sm font-medium text-slate-600">
@@ -111,7 +111,7 @@ export default async function ProductDetailPage({
             </div>
 
             {product.paintMatchReason ? (
-              <p className="rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-sky-950 break-words sm:text-sm">
+              <p className="rounded-xl border border-transparent bg-sky-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-sky-950 break-words sm:text-sm">
                 <span className="font-bold">도장면 맞춤 추천 포인트: </span>
                 {product.paintMatchReason}
               </p>
@@ -201,7 +201,7 @@ export default async function ProductDetailPage({
               </h3>
             </div>
             {product.incompatibleMaterials.length === 0 ? (
-              <p className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs leading-relaxed text-emerald-950">
+              <p className="rounded-xl border border-transparent bg-emerald-50/70 p-3 text-xs leading-relaxed text-emerald-950">
                 현재 분류된 8개 주요 재질 중 별도 금지 경고가 등록된 재질이
                 없습니다. 그래도 사용 전 희석 비율과 표면 온도를 확인해 주세요.
               </p>
@@ -213,8 +213,8 @@ export default async function ProductDetailPage({
                     className={cn(
                       'rounded-xl border p-3 text-xs leading-relaxed',
                       entry.severity === 'critical'
-                        ? 'border-rose-300 bg-rose-50/90 text-rose-950'
-                        : 'border-amber-300 bg-amber-50/80 text-amber-950',
+                        ? 'border-transparent bg-rose-50/90 text-rose-950'
+                        : 'border-transparent bg-amber-50/80 text-amber-950',
                     )}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -268,7 +268,7 @@ export default async function ProductDetailPage({
             </ol>
           </Card>
 
-          <Card className="space-y-3 border-amber-300 bg-amber-50/70">
+          <Card className="space-y-3 border-transparent bg-amber-50/70">
             <div className="flex items-center gap-2 text-amber-950">
               <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
               <h3 className="text-base font-bold">핵심 주의사항</h3>

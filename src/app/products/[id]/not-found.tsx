@@ -12,7 +12,7 @@ export default function ProductNotFoundPage() {
         <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-700">
           <SearchX className="h-6 w-6" aria-hidden="true" />
         </div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-950">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-950">
           요청하신 세차용품을 찾을 수 없습니다
         </h1>
         <p className="mx-auto max-w-lg text-sm leading-relaxed text-slate-600">

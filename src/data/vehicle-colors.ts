@@ -1,4 +1,5 @@
 import type { CarColorPreset } from '@/lib/car-garage-storage';
+import { VEHICLE_PHOTO_PAINT } from '@/data/vehicle-photo-paint';
 
 /**
  * OEM Factory Exterior Paint Colors per Vehicle Model.
@@ -544,13 +545,65 @@ const DEFAULT_FALLBACK_COLORS: readonly CarColorPreset[] = [
   C.lucidBlue,
 ];
 
+export const PHOTO_ORIGINAL_COLOR_ID = 'photo-original';
+
+const orderedPresetCache = new Map<string, readonly CarColorPreset[]>();
+
+function darkenHex(hex: string, factor: number): string {
+  const channels = [1, 3, 5].map((start) =>
+    Math.round(Number.parseInt(hex.slice(start, start + 2), 16) * factor)
+      .toString(16)
+      .padStart(2, '0'),
+  );
+  return `#${channels.join('')}`;
+}
+
+function buildVehicleColorPresets(vehicleId: string): readonly CarColorPreset[] {
+  const oem = VEHICLE_OEM_COLORS[vehicleId] ?? DEFAULT_FALLBACK_COLORS;
+  const paint = VEHICLE_PHOTO_PAINT[vehicleId];
+  if (!paint) return oem;
+  const match = oem.find((preset) => preset.id === paint.colorId);
+  const native: CarColorPreset = match
+    ? { ...match, isPhotoNative: true }
+    : {
+        id: PHOTO_ORIGINAL_COLOR_ID,
+        nameKo: '사진 원본 색상',
+        hex: paint.hex,
+        accentHex: darkenHex(paint.hex, 0.65),
+        isPhotoNative: true,
+      };
+  return [native, ...oem.filter((preset) => preset !== match)];
+}
+
 /**
- * Returns the OEM exterior paint colors actually offered for the given vehicle.
+ * Returns the OEM exterior paint colors offered for the given vehicle. The color of the
+ * car in the source photo always comes first, so it is also the default.
  */
 export function getVehicleColorPresets(
   vehicleId: string,
 ): readonly CarColorPreset[] {
-  return VEHICLE_OEM_COLORS[vehicleId] ?? DEFAULT_FALLBACK_COLORS;
+  let presets = orderedPresetCache.get(vehicleId);
+  if (!presets) {
+    presets = buildVehicleColorPresets(vehicleId);
+    orderedPresetCache.set(vehicleId, presets);
+  }
+  return presets;
+}
+
+function hexLuminance(hex: string): number {
+  const channel = (start: number) =>
+    Number.parseInt(hex.slice(start, start + 2), 16) / 255;
+  return 0.299 * channel(1) + 0.587 * channel(3) + 0.114 * channel(5);
+}
+
+/** True when the photo is much darker than the requested paint, so repainting looks blotchy */
+export function isLowFidelityRepaint(
+  vehicleId: string,
+  color: Pick<CarColorPreset, 'hex' | 'isPhotoNative'>,
+): boolean {
+  const paint = VEHICLE_PHOTO_PAINT[vehicleId];
+  if (!paint || color.isPhotoNative) return false;
+  return hexLuminance(color.hex) - hexLuminance(paint.hex) > 0.3;
 }
 
 /**

@@ -9,14 +9,15 @@ import {
   ExternalLink,
   RotateCw,
   Search,
-  ShieldCheck,
+  Video,
   X,
 } from 'lucide-react';
 import { ResearchSourceList } from '@/components/features/ResearchSourceList';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { VEHICLE_SEGMENT_LABELS } from '@/components/ui/labels';
-import { getVehicleTurntableData } from '@/data/vehicle-photos';
+import { useInteractive } from '@/components/ui/useInteractive';
+import { getActiveTurntable, useCustomVehicles } from '@/lib/user-turntable-registry';
 import {
   buildNaverCarSearchUrl,
   getVehicleYearVariants,
@@ -64,6 +65,7 @@ export interface VehicleMaterialSelectorProps {
   onVehicleChange: (vehicleId: string) => void;
   onYearChange?: (variant: VehicleYearVariant) => void;
   onMaterialChange: (materialId: SurfaceMaterialId) => void;
+  onRegisterUnlisted?: () => void;
   isUpdating?: boolean;
   mode?: 'full' | 'vehicle-only' | 'materials-only';
 }
@@ -77,9 +79,13 @@ export function VehicleMaterialSelector({
   onVehicleChange,
   onYearChange,
   onMaterialChange,
+  onRegisterUnlisted,
   isUpdating = false,
   mode = 'full',
 }: VehicleMaterialSelectorProps) {
+  const interactive = useInteractive();
+  // Re-renders the 360 badges once the cars made from videos are loaded
+  useCustomVehicles();
   const vehicleSelectId = useId();
   const vehicleHintId = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -251,7 +257,7 @@ export function VehicleMaterialSelector({
   const showMaterialSection = mode === 'full' || mode === 'materials-only';
 
   return (
-    <Card className="space-y-6">
+    <Card className={mode === 'materials-only' ? 'materials space-y-4' : 'space-y-6'}>
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left: Clean Category-based Brand → Model → Year Selector */}
         {showVehicleSection ? (
@@ -390,7 +396,7 @@ export function VehicleMaterialSelector({
                     <span className="flex shrink-0 items-center gap-1">
                       <span
                         className={cn(
-                          'rounded-full px-1.5 py-0.5 text-[10px] font-bold',
+                          'rounded-full px-1.5 py-0.5 text-[11px] font-bold',
                           isActiveBrand
                             ? 'bg-white/15 text-sky-200'
                             : 'bg-slate-200/80 text-slate-600',
@@ -414,12 +420,12 @@ export function VehicleMaterialSelector({
             {/* Right Column: Models in Selected Brand (or Search Results) */}
             <div className="flex flex-col sm:col-span-8">
               <div className="flex items-center justify-between border-b border-slate-100 bg-white px-3 py-2">
-                <span className="text-[11px] font-extrabold text-slate-600">
+                <span className="text-xs font-bold text-slate-600">
                   {trimmedQuery.length > 0
                     ? `'${searchQuery.trim()}' 검색 결과 (${displayedVehicles.length}종)`
                     : `${selectedBrand} 차종 (${displayedVehicles.length}종)`}
                 </span>
-                <span className="text-[10px] font-semibold text-slate-400">
+                <span className="text-[11px] font-semibold text-slate-400">
                   360° 배지 = 공식 어라운드 뷰 지원
                 </span>
               </div>
@@ -434,7 +440,7 @@ export function VehicleMaterialSelector({
                   displayedVehicles.map((vehicle) => {
                     const isSelectedModel = vehicle.id === selectedVehicle.id;
                     const has360 =
-                      getVehicleTurntableData(vehicle.id).mode === 'vr360';
+                      getActiveTurntable(vehicle.id).mode === 'vr360';
                     return (
                       <button
                         key={vehicle.id}
@@ -450,20 +456,20 @@ export function VehicleMaterialSelector({
                         )}
                       >
                         <div className="flex w-full min-w-0 items-center justify-between gap-1">
-                          <span className="truncate text-xs font-extrabold">
+                          <span className="truncate text-xs font-bold">
                             {vehicle.modelNameKo}
                           </span>
                           {has360 ? (
                             <span
                               title="360° 어라운드 뷰 지원"
-                              className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-sky-100 px-1 py-0.5 text-[9px] font-extrabold text-sky-800"
+                              className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-sky-100 px-1 py-0.5 text-[9px] font-bold text-sky-800"
                             >
                               <RotateCw className="h-2.5 w-2.5" aria-hidden="true" />
                               360°
                             </span>
                           ) : null}
                         </div>
-                        <span className="w-full truncate text-[10px] font-medium text-slate-500">
+                        <span className="w-full truncate text-[11px] font-medium text-slate-500">
                           {trimmedQuery.length > 0
                             ? `${vehicle.brand} · ${vehicle.generationOrCode}`
                             : `${VEHICLE_SEGMENT_LABELS[vehicle.segment]} · ${vehicle.generationOrCode}`}
@@ -480,11 +486,24 @@ export function VehicleMaterialSelector({
             </div>
           </div>
 
+          {onRegisterUnlisted ? (
+            <button
+              type="button"
+              disabled={!interactive}
+              data-testid="register-unlisted-vehicle-btn"
+              onClick={onRegisterUnlisted}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 transition-colors hover:bg-slate-50"
+            >
+              <Video className="h-4 w-4 text-sky-700" aria-hidden="true" />
+              목록에 없는 차를 영상으로 등록하기
+            </button>
+          ) : null}
+
           {/* Step 3: Compact Year / Generation Bar + Accessible Full Dropdown */}
           <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/80 p-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-slate-700">
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-700">
                   <Calendar className="h-3.5 w-3.5 text-sky-700" aria-hidden="true" />
                   연식/세대
                 </span>
@@ -504,7 +523,7 @@ export function VehicleMaterialSelector({
                         aria-pressed={isSelectedYear}
                         onClick={() => onYearChange?.(variant)}
                         className={cn(
-                          'rounded-lg border px-2 py-0.5 text-[11px] font-bold transition-colors',
+                          'rounded-lg border px-2 py-0.5 text-xs font-bold transition-colors',
                           isSelectedYear
                             ? 'border-sky-700 bg-sky-700 text-white'
                             : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300',
@@ -520,7 +539,7 @@ export function VehicleMaterialSelector({
                 href={buildNaverCarSearchUrl(activeYearVariant.naverQuery)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:underline"
               >
                 네이버 연식 보기
                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -529,12 +548,13 @@ export function VehicleMaterialSelector({
 
             {/* Compact full grouped select for instant jump & keyboard accessibility */}
             <div className="flex items-center gap-2 border-t border-slate-200/80 pt-2">
-              <span className="shrink-0 text-[11px] font-bold text-slate-500">
-                빠른 이동
+              <span className="shrink-0 text-xs font-bold text-slate-500">
+                {interactive ? '빠른 이동' : '차종 준비 중'}
               </span>
               <select
                 id={vehicleSelectId}
                 name="vehicleId"
+                disabled={!interactive}
                 value={selectedVehicle.id}
                 onChange={(event) => onVehicleChange(event.target.value)}
                 aria-describedby={vehicleHintId}
@@ -558,7 +578,7 @@ export function VehicleMaterialSelector({
             {/* NHTSA vPIC Free VIN Auto-Detect Bar */}
             <div className="space-y-1.5 border-t border-slate-200/80 pt-2">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="shrink-0 text-[11px] font-extrabold text-sky-900">
+                <span className="shrink-0 text-xs font-bold text-sky-900">
                   VIN(차대번호) 자동 인식
                 </span>
                 <input
@@ -569,19 +589,19 @@ export function VehicleMaterialSelector({
                   aria-label="차대번호(VIN) 입력"
                   data-testid="vin-decode-input"
                   maxLength={17}
-                  className="min-w-[160px] flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-[11px] font-semibold text-slate-900 uppercase placeholder:font-sans placeholder:text-slate-400"
+                  className="min-w-[160px] flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs font-semibold text-slate-900 uppercase placeholder:font-sans placeholder:text-slate-400"
                 />
                 <button
                   type="button"
                   disabled={isDecodingVin || vinInput.trim().length < 11}
                   onClick={() => void handleDecodeVin()}
                   data-testid="vin-decode-btn"
-                  className="rounded-lg bg-sky-700 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-sky-800 disabled:opacity-50"
+                  className="rounded-lg bg-sky-700 px-2.5 py-1 text-xs font-bold text-white transition hover:bg-sky-800 disabled:opacity-50"
                 >
                   {isDecodingVin ? '조회 중...' : '조회'}
                 </button>
               </div>
-              <div className="flex flex-wrap items-center gap-1 text-[10px] text-slate-500">
+              <div className="flex flex-wrap items-center gap-1 text-[11px] text-slate-500">
                 <span className="font-semibold">샘플 테스트:</span>
                 {(
                   [
@@ -605,7 +625,7 @@ export function VehicleMaterialSelector({
                   role="status"
                   data-testid="vin-decode-status"
                   className={cn(
-                    'rounded-lg px-2 py-1 text-[11px] font-semibold',
+                    'rounded-lg px-2 py-1 text-xs font-semibold',
                     vinFeedback.type === 'success'
                       ? 'bg-emerald-50 text-emerald-900'
                       : 'bg-rose-50 text-rose-800',
@@ -627,25 +647,11 @@ export function VehicleMaterialSelector({
             mode === 'materials-only' ? 'lg:col-span-12' : 'lg:col-span-5',
           )}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <ShieldCheck
-                className="h-4 w-4 text-sky-800"
-                aria-hidden="true"
-              />
-              <span className="text-sm font-bold text-slate-950">
-                관리할 내·외장 재질 선택
-              </span>
-            </div>
-            <span className="text-xs text-slate-600">
-              핵심 4종(유광·무광·PPF·가죽) 포함 총 8개 재질
-            </span>
-          </div>
-
+          <h3 className="font-semibold">관리할 내·외장 재질 선택</h3>
           <div
             role="tablist"
             aria-label="내·외장 재질 선택"
-            className="flex flex-wrap gap-2"
+            className="material-options flex flex-wrap gap-2"
           >
             {materials.map((material, index) => {
               const isSelected = material.id === selectedMaterialId;
@@ -662,6 +668,7 @@ export function VehicleMaterialSelector({
                   }}
                   type="button"
                   role="tab"
+                  aria-disabled={!interactive}
                   aria-selected={isSelected}
                   onClick={() => onMaterialChange(material.id)}
                   onKeyDown={(event) => handleMaterialKeyDown(event, index)}
@@ -681,7 +688,7 @@ export function VehicleMaterialSelector({
                     ) : null}
                     <span>{material.nameKo}</span>
                   </span>
-                  <span className="mt-0.5 text-[11px] font-medium text-slate-600">
+                  <span className="mt-0.5 text-xs font-medium text-slate-600">
                     {isVehicleDefault
                       ? '차종 기본 재질'
                       : isVehicleNative
@@ -697,61 +704,53 @@ export function VehicleMaterialSelector({
       </div>
 
       {mode !== 'vehicle-only' ? (
-      <div className="grid gap-4 border-t border-slate-200 pt-5 lg:grid-cols-12">
-        <div className="min-w-0 space-y-3 lg:col-span-7">
-          <h2 className="text-sm font-bold text-slate-950">
-            {selectedVehicle.brand} {selectedVehicle.modelNameKo} 재질 특성 및
-            관리 포인트
-          </h2>
-          <dl className="grid gap-2.5 sm:grid-cols-2">
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-              <dt className="text-xs font-bold text-slate-700">도장면 특성</dt>
-              <dd className="mt-1 break-words text-xs leading-relaxed text-slate-800">
-                {selectedVehicle.surfaceProfile.paintSummary}
-              </dd>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-              <dt className="text-xs font-bold text-slate-700">외장 트림</dt>
-              <dd className="mt-1 break-words text-xs leading-relaxed text-slate-800">
-                {selectedVehicle.surfaceProfile.trimSummary}
-              </dd>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-              <dt className="text-xs font-bold text-slate-700">실내 내장재</dt>
-              <dd className="mt-1 break-words text-xs leading-relaxed text-slate-800">
-                {selectedVehicle.surfaceProfile.interiorSummary}
-              </dd>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-              <dt className="text-xs font-bold text-slate-700">휠·타이어</dt>
-              <dd className="mt-1 break-words text-xs leading-relaxed text-slate-800">
-                {selectedVehicle.surfaceProfile.wheelSummary}
-              </dd>
-            </div>
-          </dl>
+        <div>
+          <details className="surface-notes">
+            <summary>{selectedVehicle.brand} {selectedVehicle.modelNameKo} 재질 특성 및 관리 포인트</summary>
+            <div className="space-y-3 pt-4">
+              <dl className="grid gap-2.5 sm:grid-cols-2">
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                  <dt className="text-xs font-bold text-slate-700">도장면 특성</dt>
+                  <dd className="mt-1 break-words text-xs leading-relaxed text-slate-800">
+                    {selectedVehicle.surfaceProfile.paintSummary}
+                  </dd>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                  <dt className="text-xs font-bold text-slate-700">외장 트림</dt>
+                  <dd className="mt-1 break-words text-xs leading-relaxed text-slate-800">
+                    {selectedVehicle.surfaceProfile.trimSummary}
+                  </dd>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                  <dt className="text-xs font-bold text-slate-700">실내 내장재</dt>
+                  <dd className="mt-1 break-words text-xs leading-relaxed text-slate-800">
+                    {selectedVehicle.surfaceProfile.interiorSummary}
+                  </dd>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                  <dt className="text-xs font-bold text-slate-700">휠·타이어</dt>
+                  <dd className="mt-1 break-words text-xs leading-relaxed text-slate-800">
+                    {selectedVehicle.surfaceProfile.wheelSummary}
+                  </dd>
+                </div>
+              </dl>
 
-          <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-3">
-            <p className="text-xs font-bold text-sky-950">
-              차량 전용 케어 노트
-            </p>
-            <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-slate-800">
-              {selectedVehicle.vehicleCareNotes.map((note, idx) => (
-                <li key={`${selectedVehicle.id}-note-${idx}`} className="break-words">
-                  {note}
-                </li>
-              ))}
-            </ul>
-          </div>
+              <div className="rounded-xl border border-transparent bg-sky-50/60 p-3">
+                <p className="text-xs font-bold text-sky-950">
+                  차량 전용 케어 노트
+                </p>
+                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-slate-800">
+                  {selectedVehicle.vehicleCareNotes.map((note, idx) => (
+                    <li key={`${selectedVehicle.id}-note-${idx}`} className="break-words">
+                      {note}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </details>
+          <ResearchSourceList sources={selectedVehicle.sources} heading="차량 데이터 출처" inline />
         </div>
-
-        <div className="min-w-0 lg:col-span-5">
-          <ResearchSourceList
-            sources={selectedVehicle.sources}
-            heading="차량 데이터 리서치 출처"
-            compact
-          />
-        </div>
-      </div>
       ) : null}
     </Card>
   );
