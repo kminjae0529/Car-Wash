@@ -11,7 +11,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
 ![Swift](https://img.shields.io/badge/Swift_macOS-F05138?style=flat-square&logo=swift&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-211%2F211-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-222%2F222-6E9F18?style=flat-square&logo=vitest&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright-106%2F106-2EAD33?style=flat-square&logo=playwright&logoColor=white)
 
 [![Washguide 데모](docs/media/demo.gif)](docs/media/demo.mp4)
@@ -26,7 +26,7 @@
 
 ## 한눈에 보기
 
-| 246종 | 1,425개 | 317개 | 0원 |
+| 246종 | 1,425개 | 328개 | 0원 |
 | :---: | :---: | :---: | :---: |
 | 12개 제조사의 실사 차량 | 차종별 순정 색상 | 자동 테스트 전부 통과 | 유료 API 비용 |
 
@@ -104,8 +104,8 @@
 <tr>
 <td valign="top">
 <img src="docs/media/card-log.jpg" alt="세차 지수와 세차 일지">
-<br><b>세차 지수와 세차 일지</b><br>
-날씨로 세차 시기를 판단하고, 코팅 주기에 맞춰 다음 세차일을 정합니다.
+<br><b>세차 지수 · 운전 유의 알림 · 세차 일지</b><br>
+날씨로 세차 시기와 결빙, 폭우, 안개 같은 운전 위험을 알리고, 코팅 주기에 맞춰 다음 세차일을 정합니다.
 </td>
 <td valign="top">
 <img src="docs/media/card-map.jpg" alt="주변 세차장 지도와 경로">
@@ -179,7 +179,7 @@ flowchart LR
 | 검사 | 결과 | 확인하는 것 |
 | :--- | :---: | :--- |
 | 타입 · 정적 분석 | **오류 0 · 경고 0** | TypeScript strict, ESLint |
-| 단위 · 통합 테스트 | **211 / 211** | 추천 규칙, 색상 처리, 일정 계산, 데이터 무결성 |
+| 단위 · 통합 테스트 | **222 / 222** | 추천 규칙, 색상 처리, 일정 계산, 데이터 무결성 |
 | 브라우저 테스트 | **106 / 106** | 실제 화면 조작, 모바일 화면, 6개 브랜드 전 차종과 색상 |
 | 맥 앱 | **빌드 · 실행 통과** | 인텔 맥에서 실행, 웹과의 통신, 외부 요청 차단 |
 
@@ -217,7 +217,6 @@ npm run test:e2e
 
 - **온라인 배포**: 휴대폰 잠금화면 위젯까지 https 주소로 제공 ([배포 안내](docs/DEPLOYMENT.md))
 - **3D 실내 꾸미기**: 엠비언트 조명, 시트 색상, 핸들 변경
-- **운전 유의 알림**: 결빙, 폭우, 안개 예보를 미리 안내
 - **알려진 한계**: 검은 차 사진을 밝은 색으로 칠하면 얼룩이 남고, 사진을 교체해야 할 차종이 9종 있습니다. 자세한 내용은 [남은 과제](docs/FEATURES.md#roadmap)에 있습니다.
 
 ## 문서
@@ -227,4 +226,6 @@ npm run test:e2e
 | [기능 상세](docs/FEATURES.md) | 화면별 사용법, 기능별 동작, 문제 해결 기록 |
 | [배포 안내](docs/DEPLOYMENT.md) | Railway 설정과 환경변수 |
 | [3D 모델 카탈로그](docs/VEHICLE_3D_MODELS_CATALOG.md) | 3D 모델의 출처와 라이선스 |
+| [디자인 토큰](docs/TOKENS.md) | 색, 간격, 모서리 등 화면 공통 값 |
+| [작업 계획](docs/TASKS.md) | 화면 구성 요소와 작업 분담 |
 | [개발 규약](AGENTS.md) | 아키텍처와 검증 절차 |

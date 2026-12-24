@@ -1,7 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  Bell,
+  BellRing,
+  CheckCircle2,
   CheckSquare,
   CloudRain,
   CloudSun,
@@ -43,31 +47,94 @@ export function WashWeatherChecklist({
   const [isLoadingWeather, setIsLoadingWeather] = useState(true);
   const [locationLabel, setLocationLabel] = useState('서울 기준');
   const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>({});
+  const [alertOptIn, setAlertOptIn] = useState(false);
+  const [alertToast, setAlertToast] = useState<string | null>(null);
 
-  const fetchWeather = async (lat: number, lng: number, label: string) => {
-    setIsLoadingWeather(true);
-    setLocationLabel(label);
-    try {
-      const res = await fetch(
-        `/api/wash-weather?lat=${lat.toFixed(4)}&lng=${lng.toFixed(4)}`,
-      );
-      if (!res.ok) return;
-      const json = (await res.json()) as {
-        ok?: boolean;
-        data?: WashWeatherIndexResult;
-      };
-      if (json.ok && json.data) {
-        setWeather(json.data);
+  const sendDrivingNotification = useCallback(
+    async (data: WashWeatherIndexResult, label: string, manualTrigger: boolean) => {
+      const advisories = data.drivingAdvisories ?? [];
+      const first = advisories[0];
+      const title = first
+        ? `🚗 [${label}] ${first.title}`
+        : `🚗 [${label}] 쾌적한 운행 환경 (${data.currentTemp}°C)`;
+      const body = first
+        ? `${first.tip}${advisories.length > 1 ? ` (외 ${advisories.length - 1}건 유의)` : ''}`
+        : `강수·결빙·강풍 특이사항이 없습니다. 안전 운행하세요!`;
+
+      if (!manualTrigger && advisories.length === 0) {
+        return;
       }
-    } catch {
-      // Non-blocking fallback
-    } finally {
-      setIsLoadingWeather(false);
-    }
-  };
+
+      try {
+        if (typeof window !== 'undefined' && 'Notification' in window) {
+          let perm = Notification.permission;
+          if (perm === 'default' && manualTrigger) {
+            perm = await Notification.requestPermission();
+          }
+          if (perm === 'granted') {
+            if ('serviceWorker' in navigator) {
+              const reg = await navigator.serviceWorker.getRegistration();
+              if (reg?.active) {
+                reg.active.postMessage({
+                  type: 'SHOW_DRIVING_WEATHER_ALERT',
+                  payload: { title, body },
+                });
+                setAlertToast(`운전 유의 알림을 발송했습니다: ${title}`);
+                return;
+              }
+            }
+            new Notification(title, { body });
+            setAlertToast(`운전 유의 알림을 발송했습니다: ${title}`);
+            return;
+          }
+        }
+      } catch {
+        // Fallback to in-app alert toast
+      }
+      setAlertToast(`${title} — ${body}`);
+    },
+    [],
+  );
+
+  const fetchWeather = useCallback(
+    async (lat: number, lng: number, label: string, notifyIfOptedIn = false) => {
+      setIsLoadingWeather(true);
+      setLocationLabel(label);
+      try {
+        const res = await fetch(
+          `/api/wash-weather?lat=${lat.toFixed(4)}&lng=${lng.toFixed(4)}`,
+        );
+        if (!res.ok) return;
+        const json = (await res.json()) as {
+          ok?: boolean;
+          data?: WashWeatherIndexResult;
+        };
+        if (json.ok && json.data) {
+          setWeather(json.data);
+          if (notifyIfOptedIn) {
+            void sendDrivingNotification(json.data, label, false);
+          }
+        }
+      } catch {
+        // Non-blocking fallback
+      } finally {
+        setIsLoadingWeather(false);
+      }
+    },
+    [sendDrivingNotification],
+  );
 
   useEffect(() => {
     let cancelled = false;
+    const optedIn =
+      typeof window !== 'undefined' &&
+      window.localStorage.getItem('car_wash_driving_alert_optin_v1') === '1';
+    if (optedIn) {
+      window.setTimeout(() => {
+        if (!cancelled) setAlertOptIn(true);
+      }, 0);
+    }
+
     fetch('/api/wash-weather?lat=37.5665&lng=126.9780')
       .then((res) => (res.ok ? res.json() : null))
       .then((json: { ok?: boolean; data?: WashWeatherIndexResult } | null) => {
@@ -88,8 +155,33 @@ export function WashWeatherChecklist({
     };
   }, []);
 
+  const fallbackNetworkWeather = useCallback(async () => {
+    try {
+      const res = await fetch('/api/my-location');
+      if (res.ok) {
+        const json = (await res.json()) as {
+          ok?: boolean;
+          data?: { lat: number; lng: number; label: string };
+        };
+        if (json.ok && json.data) {
+          await fetchWeather(
+            json.data.lat,
+            json.data.lng,
+            `${json.data.label} (내 위치)`,
+            alertOptIn,
+          );
+          return;
+        }
+      }
+    } catch {
+      // Fallback to Seoul
+    }
+    await fetchWeather(37.5665, 126.978, '서울 기준', alertOptIn);
+  }, [alertOptIn, fetchWeather]);
+
   const handleUseMyLocation = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      void fallbackNetworkWeather();
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -98,13 +190,30 @@ export function WashWeatherChecklist({
           pos.coords.latitude,
           pos.coords.longitude,
           '현재 GPS 위치',
+          alertOptIn,
         );
       },
       () => {
-        void fetchWeather(37.5665, 126.978, '서울 기준');
+        void fallbackNetworkWeather();
       },
-      { timeout: 5000 },
+      { timeout: 4500, maximumAge: 60000 },
     );
+  };
+
+  const handleToggleDrivingAlert = () => {
+    const next = !alertOptIn;
+    setAlertOptIn(next);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(
+        'car_wash_driving_alert_optin_v1',
+        next ? '1' : '0',
+      );
+    }
+    if (next && weather) {
+      void sendDrivingNotification(weather, locationLabel, true);
+    } else if (!next) {
+      setAlertToast('실시간 기상 운전 유의 알림이 꺼졌습니다.');
+    }
   };
 
   const steps = useMemo<ChecklistStep[]>(() => {
@@ -296,6 +405,90 @@ export function WashWeatherChecklist({
                 </div>
               );
             })}
+          </div>
+        ) : null}
+        {/* Location-Based Driving Safety Weather Advisory & Alert Toggle */}
+        {weather ? (
+          <div
+            data-testid="driving-advisory-card"
+            className={`mt-3 rounded-xl border p-3 ${
+              (weather.drivingAdvisories?.length ?? 0) > 0
+                ? 'border-amber-300 bg-amber-50/85'
+                : 'border-emerald-200 bg-emerald-50/70'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                {(weather.drivingAdvisories?.length ?? 0) > 0 ? (
+                  <AlertTriangle
+                    className="h-4 w-4 shrink-0 text-amber-700"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <CheckCircle2
+                    className="h-4 w-4 shrink-0 text-emerald-700"
+                    aria-hidden="true"
+                  />
+                )}
+                <p className="text-xs font-extrabold text-slate-950">
+                  {locationLabel} 기상 기반 운전 유의 안내
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="driving-alert-notify-btn"
+                aria-pressed={alertOptIn}
+                onClick={handleToggleDrivingAlert}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                  alertOptIn
+                    ? 'border-sky-700 bg-sky-700 text-white hover:bg-sky-800'
+                    : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                }`}
+              >
+                {alertOptIn ? (
+                  <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {alertOptIn ? '운전 유의 알림 켜짐' : '운전 유의 알림 받기'}
+              </button>
+            </div>
+
+            {(weather.drivingAdvisories?.length ?? 0) > 0 ? (
+              <ul className="mt-2 space-y-1.5">
+                {weather.drivingAdvisories.map((item) => (
+                  <li
+                    key={item.tag}
+                    className="flex items-start gap-2 rounded-lg border border-white/80 bg-white/90 px-2.5 py-1.5 text-xs"
+                  >
+                    <Badge
+                      variant={item.severity === 'danger' ? 'danger' : 'warning'}
+                      className="mt-0.5 shrink-0"
+                    >
+                      {item.severity === 'danger' ? '주의' : '유의'}
+                    </Badge>
+                    <div className="min-w-0">
+                      <p className="font-extrabold text-slate-950">{item.title}</p>
+                      <p className="text-[11px] text-slate-700">{item.tip}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1.5 text-xs font-medium text-emerald-950">
+                현재 폭우·결빙·강풍·안개·미세먼지 특이사항이 없어 쾌적한 운행 환경입니다.
+              </p>
+            )}
+
+            {alertToast ? (
+              <p
+                role="status"
+                data-testid="driving-alert-toast"
+                className="mt-2 rounded-lg border border-sky-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-sky-950"
+              >
+                {alertToast}
+              </p>
+            ) : null}
           </div>
         ) : null}
       </div>

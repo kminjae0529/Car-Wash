@@ -8,7 +8,25 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
   const data = event.data;
-  if (!data || data.type !== 'UPDATE_CAR_LOCKSCREEN_WIDGET') {
+  if (!data) return;
+
+  if (data.type === 'SHOW_DRIVING_WEATHER_ALERT') {
+    const { title, body } = data.payload || {};
+    if (!title) return;
+    event.waitUntil(
+      self.registration.showNotification(title, {
+        body: body || '현재 위치 기상 조건에 맞춘 운전 유의 안내를 확인하세요.',
+        icon: '/favicon.ico',
+        badge: '/favicon.ico',
+        tag: 'car-wash-driving-alert',
+        renotify: true,
+        data: { url: '/' },
+      }),
+    );
+    return;
+  }
+
+  if (data.type !== 'UPDATE_CAR_LOCKSCREEN_WIDGET') {
     return;
   }
   const { title, body, icon, image, vehicleId } = data.payload || {};

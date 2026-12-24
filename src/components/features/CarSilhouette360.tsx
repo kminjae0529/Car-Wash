@@ -1189,7 +1189,11 @@ export function CarSilhouette360({
               }`}
             >
               <RotateCw className="h-3 w-3 text-sky-600" aria-hidden="true" />
-              {isVr360 ? `360° VR · ${displayAngleLabel}` : displayAngleLabel}
+              {isVr360
+                ? `360° VR · ${displayAngleLabel}`
+                : viewMode === 'model'
+                  ? '단면 이미지 · 좌우 반전'
+                  : displayAngleLabel}
             </span>
           ) : null}
           {dirt.overallDirtScore > 0 ? (
@@ -1561,17 +1565,20 @@ export function CarSilhouette360({
               : `${vehicleName} · 내 차 등록 사진`}
           </span>
           <span
+            data-testid="single-image-limit-badge"
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
               isCutoutMode
-                ? 'border border-slate-200 bg-white/90 text-slate-700 shadow-xs'
+                ? 'border border-amber-200 bg-amber-50/95 text-amber-900 shadow-xs'
                 : 'bg-slate-950/70 text-slate-200'
             }`}
           >
             <MoveHorizontal
-              className="h-3 w-3 text-sky-600"
+              className="h-3 w-3 text-amber-700"
               aria-hidden="true"
             />
-            좌우 드래그 3D 각도 보기
+            {viewMode === 'model'
+              ? '단면 이미지 (360° 미지원 · 좌우 반전)'
+              : '내 차 등록 사진 보기'}
           </span>
         </div>
       ) : null}

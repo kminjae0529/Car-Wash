@@ -282,7 +282,7 @@ test.describe('Tier 1 — 6-Brand Catalog Completeness, OEM Swatches & 360° Vie
     expect(foundStudio3d, 'Expected at least one studio3d model without 360° badge').toBe(true);
 
     await expect(scrubber).toHaveCount(0);
-    await expect(stage.getByText('좌우 드래그 3D 각도 보기')).toBeVisible();
+    await expect(stage.getByTestId('single-image-limit-badge')).toContainText('360° 미지원');
     await waitForStageVisualReady(page);
 
     await page.getByTestId('angle-btn-right').click();

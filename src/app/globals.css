@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../styles/tokens.css";
 
 @theme {
   --font-sans:
@@ -142,7 +143,7 @@ h3 {
   overflow: visible;
   white-space: normal;
   clip-path: none;
-  outline: 3px solid var(--color-sky-600);
+  outline: 3px solid var(--cw-color-focus);
   outline-offset: 2px;
 }
 

@@ -365,7 +365,8 @@ test.describe('Tier 2 — Recolor Boundaries, Studio3D/VR360 Switching, Search &
       await overrideYearBtn.click();
       await expect(overrideYearBtn).toHaveAttribute('aria-pressed', 'true');
       await expect(scrubber).toHaveCount(0);
-      await expect(stage).toContainText('연식 스튜디오 뷰');
+      await expect(stage).toHaveAttribute('aria-label', /연식 스튜디오 뷰/);
+      await expect(stage).toContainText('단면 이미지 · 좌우 반전');
       if (hasBackingImg) {
         await expect(stageImg).not.toHaveAttribute('src', beforeOverrideSrc ?? '');
       }
