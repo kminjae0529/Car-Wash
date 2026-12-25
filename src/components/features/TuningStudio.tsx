@@ -6,6 +6,7 @@ import { TuningCarSelect, TuningCarShortcuts } from '@/components/features/Tunin
 import { applyTuningOption, randomizeTuning } from '@/data/tuning-options';
 import { isLowFidelityRepaint } from '@/data/vehicle-colors';
 import { VEHICLE_MODELS } from '@/data/vehicles';
+import { FloatingCarBarButton } from '@/components/features/FloatingCarBarButton';
 import { isInsideCarBar, updateOwnCarBar } from '@/lib/mac-car-bar';
 import { TUNING_BODIES } from '@/lib/tuning-bodies';
 import { createStockCar, getTuningCategories } from '@/lib/tuned-vehicle';
@@ -166,6 +167,7 @@ export function TuningStudio({ currentVehicleId, className = '' }: TuningStudioP
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           처음으로
         </button>
+        <FloatingCarBarButton />
       </div>
 
       <TuningCarSelect

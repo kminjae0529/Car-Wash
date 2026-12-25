@@ -50,6 +50,34 @@ jobs:
           test "$(send https://example.com '{"modelNameKo":"테스트"}')" = 403
           defaults read app.carwashguide.carbar lastTitle
           pgrep -x CarBar
+      - name: Keep the studio on top of other apps
+        run: |
+          cat > "$RUNNER_TEMP/window.swift" <<'SWIFT'
+          import CoreGraphics
+          let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+          let own = all.filter { $0["kCGWindowOwnerName"] as? String == "CarBar" }
+          let layers = own.compactMap { $0["kCGWindowLayer"] as? Int }
+          print(layers.contains(Int(CGWindowLevelForKey(.floatingWindow))) ? "floating" : "none", layers)
+          SWIFT
+          swiftc "$RUNNER_TEMP/window.swift" -o "$RUNNER_TEMP/window"
+          "$RUNNER_TEMP/window" | grep '^none'
+          # 이미 켜져 있는 앱을 다시 열면 창으로 띄운다
+          open macos/build/CarBar.app
+          for _ in $(seq 15); do
+            "$RUNNER_TEMP/window" | grep -q '^floating' && break
+            sleep 1
+          done
+          "$RUNNER_TEMP/window" | grep '^floating'
+          test "$(defaults read app.carwashguide.carbar floatsOnScreen)" = 1
+          # 껐다 켜도 그대로 떠 있다
+          pkill -x CarBar
+          sleep 2
+          open macos/build/CarBar.app
+          for _ in $(seq 15); do
+            "$RUNNER_TEMP/window" | grep -q '^floating' && break
+            sleep 1
+          done
+          "$RUNNER_TEMP/window" | grep '^floating'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

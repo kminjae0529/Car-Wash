@@ -99,7 +99,8 @@ export function TuningWidgetPanel({ target, isMacAppMissing, onClose }: TuningWi
         ) : (
           <p role="status" className="text-sm leading-relaxed">
             맥 상단바에 <strong>{state.car.name}</strong>을(를) 표시했습니다. 상단바의 차를 누르면
-            그 안에서 차량을 고르고 꾸밀 수 있습니다. ⌘ 키를 누른 채 끌면 자리를 옮길 수 있습니다.
+            그 안에서 차량을 고르고 꾸밀 수 있습니다. 그 안의 <strong>띄우기</strong>를 누르면
+            다른 앱을 쓰는 동안에도 화면 위에 계속 떠 있습니다.
           </p>
         )
       ) : null}
