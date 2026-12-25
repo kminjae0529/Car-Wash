@@ -8,6 +8,7 @@ import {
   angleIdToFrameIndex,
   findFrameIndexForAngle,
   getVehicleTurntableData,
+  isGeneratedVehicleImage,
 } from '@/data/vehicle-photos';
 import {
   getImageVehicleBounds,
@@ -1072,6 +1073,8 @@ export function CarSilhouette360({
     maxDimension,
   ]);
 
+  const isGeneratedImage =
+    !overridePhotoSrc && !userTurntable && isGeneratedVehicleImage(vehicleId);
   const displayAngleLabel =
     viewMode === 'photos'
       ? ANGLE_LABELS_KO[activeAngle]
@@ -1577,7 +1580,7 @@ export function CarSilhouette360({
             className={isCutoutMode ? 'text-slate-600' : 'text-slate-200/90'}
           >
             {viewMode === 'model'
-              ? `${vehicleName} · ${color.nameKo}`
+              ? `${vehicleName} · ${color.nameKo}${isGeneratedImage ? ' · AI로 만든 이미지' : ''}`
               : `${vehicleName} · 내 차 등록 사진`}
           </span>
           <span

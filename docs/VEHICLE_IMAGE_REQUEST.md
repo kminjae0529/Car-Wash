@@ -5,7 +5,7 @@
 ## 1. 안티그래비티에 붙여 넣을 지시문
 
 ```text
-docs/VEHICLE_IMAGE_REQUEST.md 의 2번 표에 있는 차량 이미지를 위에서부터 하나씩 만들어 줘.
+docs/VEHICLE_IMAGE_REQUEST.md 의 2-2 표에 있는 차량 이미지를 위에서부터 하나씩 만들어 줘.
 
 1. 차종마다 제조사 보도자료나 공식 카탈로그 사진을 2장 이상 찾아 참고 이미지로 넣는다. 기억만으로 그리지 않는다.
 2. 아래 3번의 프롬프트로 이미지를 만들고 vehicle-originals/<파일 이름>.png 로 저장한다.
@@ -17,7 +17,9 @@ docs/VEHICLE_IMAGE_REQUEST.md 의 2번 표에 있는 차량 이미지를 위에�
 
 ## 2. 만들 차량
 
-### 2-1. 1순위: 앱에 있지만 사진이 잘못된 차 (16종)
+### 2-1. 1순위: 앱에 있지만 사진이 잘못된 차 (16종, 완료)
+
+> 2026-12-25에 16종 모두 새 이미지로 교체했습니다. "지금 사진의 문제"는 교체하기 전 사진의 내용입니다.
 
 단종 차량 64종의 사진을 모두 눈으로 확인해 고른 14종과, 이전 점검에서 찾은 판매 중 차량 2종입니다.
 
@@ -76,7 +78,7 @@ docs/VEHICLE_IMAGE_REQUEST.md 의 2번 표에 있는 차량 이미지를 위에�
 ```text
 Photorealistic studio photograph of one {차 이름}, exactly matching the attached reference photos:
 same generation, grille, headlights, window line, body proportions, wheels and badges.
-Korean market version, left-hand drive.
+Korean market version, left-hand drive, no amber side reflectors in the headlights or bumper.
 
 View: front three-quarter view. The front of the car points to the LEFT of the image and the
 driver's side is visible. Camera at headlight height, 70 mm lens, about 35 degrees from the front.
