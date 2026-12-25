@@ -4,3 +4,19 @@
 
 | 파일 이름 | 참고한 사진 주소 |
 | :--- | :--- |
+| `chevrolet-malibu.png` | <https://commons.wikimedia.org/wiki/File:2019_Chevrolet_Malibu_(facelift)_LT,_front_10.19.19.jpg>, <https://commons.wikimedia.org/wiki/File:2020_Chevrolet_Malibu_au_SIAM_2020.jpg> |
+| `chevrolet-camaro.png` | <https://commons.wikimedia.org/wiki/File:2019_Chevrolet_Camaro_SS_front_NYIAS_2019.jpg>, <https://commons.wikimedia.org/wiki/File:2019_Chevrolet_Camaro_2SS,_front_11.9.19.jpg> |
+| `hyundai-maxcruz.png` | <https://commons.wikimedia.org/wiki/File:Hyundai_Maxcruz_NC_FL_black_(1).jpg>, <https://commons.wikimedia.org/wiki/File:00_hyundai_maxcruz_1.jpg> |
+| `hyundai-tucson-ix.png` | <https://commons.wikimedia.org/wiki/File:'10_Hyundai_Tucson_(MIAS_'10).jpg>, <https://commons.wikimedia.org/wiki/File:'10_Hyundai_Tucson_(MIAS_2010).jpg> |
+| `genesis-eq900.png` | <https://commons.wikimedia.org/wiki/File:19_Genesis_G90_3.3T_Premium_(1).jpg>, <https://commons.wikimedia.org/wiki/File:2017_Genesis_G90_3.3T_Premium_in_Black,_front_left.jpg> |
+| `hyundai-i30.png` | <https://commons.wikimedia.org/wiki/File:Hyundai_i30_Active,_2017_front.jpg>, <https://commons.wikimedia.org/wiki/File:2017_Hyundai_i30_SE_NAV_CRDi_1.6_Front.jpg> |
+| `bmw-3-series-gt.png` | <https://commons.wikimedia.org/wiki/File:BMW_3_SERIES_GRAN_TURISMO_(F34)_China.jpg>, <https://commons.wikimedia.org/wiki/File:BMW_3_SERIES_GRAN_TURISMO_(F34)_China_(5).jpg> |
+| `bmw-i8.png` | <https://commons.wikimedia.org/wiki/File:BMW_i8_(I12)_front.JPG>, <https://commons.wikimedia.org/wiki/File:BMW_i8_Front_(left)_New.jpg> |
+| `audi-a4-b8.png` | <https://commons.wikimedia.org/wiki/File:Audi_A4_B8_front_20080414.jpg>, <https://commons.wikimedia.org/wiki/File:Audi_A4_B8_front_20100406.jpg> |
+| `hyundai-kona-n.png` | <https://commons.wikimedia.org/wiki/File:Hyundai_Kona_N_IMG_5398.jpg>, <https://commons.wikimedia.org/wiki/File:2023_Denver_Auto_Show_Hyundai_Kona_N_front_quarter.jpg> |
+| `kia-pride.png` | <https://commons.wikimedia.org/wiki/File:2012_Kia_Rio_5-Door_LX_in_Bright_Silver_Metallic,_front_left,_2024-05-27.jpg>, <https://commons.wikimedia.org/wiki/File:2013_Kia_Rio_LX_5-door,_front_right,_04-04-2023.jpg> |
+| `benz-slk-slc.png` | <https://commons.wikimedia.org/wiki/File:Mercedes-Benz_SLC_300_front.jpg>, <https://commons.wikimedia.org/wiki/File:Mercedes-Benz_SLC-Klasse_(R172)_SLC_300_Final_Edition_(2020)_(52871121661).jpg> |
+| `bmw-i3.png` | <https://commons.wikimedia.org/wiki/File:BMW_i3_IMG_0741.jpg>, <https://commons.wikimedia.org/wiki/File:BMW_i3_(2017)_IMG_4074.jpg> |
+| `kia-carnival-yp.png` | <https://commons.wikimedia.org/wiki/File:Kia_the_new_carnival_front-side.jpg>, <https://commons.wikimedia.org/wiki/File:20140823_Kia_Carnival_01.jpg> |
+| `bmw-xm.png` | <https://commons.wikimedia.org/wiki/File:BMW_XM_(G09)_IMG_7778.jpg>, <https://commons.wikimedia.org/wiki/File:BMW_XM_(G09)_IMG_7781.jpg> |
+| `benz-amg-glc43.png` | <https://commons.wikimedia.org/wiki/File:Mercedes-AMG_X254_43_IMG_9851.jpg>, <https://commons.wikimedia.org/wiki/File:Mercedes-AMG_GLC_43,_Auto_2024,_Zurich_(PANA0079).jpg> |
