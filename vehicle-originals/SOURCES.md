@@ -20,3 +20,8 @@
 | `kia-carnival-yp.png` | <https://commons.wikimedia.org/wiki/File:Kia_the_new_carnival_front-side.jpg>, <https://commons.wikimedia.org/wiki/File:20140823_Kia_Carnival_01.jpg> |
 | `bmw-xm.png` | <https://commons.wikimedia.org/wiki/File:BMW_XM_(G09)_IMG_7778.jpg>, <https://commons.wikimedia.org/wiki/File:BMW_XM_(G09)_IMG_7781.jpg> |
 | `benz-amg-glc43.png` | <https://commons.wikimedia.org/wiki/File:Mercedes-AMG_X254_43_IMG_9851.jpg>, <https://commons.wikimedia.org/wiki/File:Mercedes-AMG_GLC_43,_Auto_2024,_Zurich_(PANA0079).jpg> |
+| `renault-sm3.png` | <https://commons.wikimedia.org/wiki/File:RENAULT_SAMSUNG_SM3_Neo_L38_2014_001.JPG>, <https://commons.wikimedia.org/wiki/File:RENAULT_SAMSUNG_SM3_Neo_L38_2014_002.JPG> |
+| `renault-sm7.png` | <https://commons.wikimedia.org/wiki/File:20150404_Renault_Samsung_New_SM7_Nova_1.jpg>, <https://commons.wikimedia.org/wiki/File:RENAULT_SAMSUNG_SM7_Nova_2015_001.jpg> |
+| `renault-qm3.png` | <https://commons.wikimedia.org/wiki/File:RENAULT_SAMSUNG_QM3_SMS2013_01.JPG>, <https://commons.wikimedia.org/wiki/File:RENAULT_SAMSUNG_QM3_SMS2013_05.JPG> |
+| `renault-qm5.png` | <https://commons.wikimedia.org/wiki/File:20140420_Renault_Samsung_QM5_Neo_001.jpg>, <https://commons.wikimedia.org/wiki/File:RENAULT_SAMSUNG_QM5_Neo_2014_003.JPG> |
+| `chevrolet-cruze.png` | <https://commons.wikimedia.org/wiki/File:2017_Chevrolet_Cruze_LT_in_Arctic_Blue_Metallic,_Front_Left.jpg>, <https://commons.wikimedia.org/wiki/File:2018_Chevrolet_Cruze_LT_1.4L_front_1.22.19.jpg> |
