@@ -1,4 +1,5 @@
 /** Keeps the cars made from the user's videos in this browser (IndexedDB) only */
+import { createPartDirtResult } from '@/lib/dirt-analyzer';
 import {
   resetGarageViewFrame,
   updateClientGarageState,
@@ -67,6 +68,7 @@ function toUserTurntable(record: UserTurntableRecord): UserTurntable {
       accentHex: record.paintHex,
       isPhotoNative: true,
     },
+    partDirt: record.partDirt,
     customVehicle: record.customVehicle,
   };
 }
@@ -118,6 +120,7 @@ export async function saveUserTurntable(
   updateClientGarageState(record.vehicleId, (prev) => ({
     ...prev,
     viewMode: 'model',
+    ...(record.partDirt ? { dirt: createPartDirtResult(record.partDirt) } : {}),
   }));
   resetGarageViewFrame(record.vehicleId);
   releaseImages(previous);

@@ -11,8 +11,8 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
 ![Swift](https://img.shields.io/badge/Swift_macOS-F05138?style=flat-square&logo=swift&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-222%2F222-6E9F18?style=flat-square&logo=vitest&logoColor=white)
-![Playwright](https://img.shields.io/badge/Playwright-106%2F106-2EAD33?style=flat-square&logo=playwright&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-234%2F234-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright-107%2F107-2EAD33?style=flat-square&logo=playwright&logoColor=white)
 
 [![Washguide 데모](docs/media/demo.gif)](docs/media/demo.mp4)
 
@@ -26,7 +26,7 @@
 
 ## 한눈에 보기
 
-| 246종 | 1,425개 | 328개 | 0원 |
+| 246종 | 1,425개 | 341개 | 0원 |
 | :---: | :---: | :---: | :---: |
 | 12개 제조사의 실사 차량 | 차종별 순정 색상 | 자동 테스트 전부 통과 | 유료 API 비용 |
 
@@ -62,7 +62,7 @@
 <td width="50%" valign="top">
 <img src="docs/media/card-bay.jpg" alt="3D 셀프 세차장에 입고된 오염 차량">
 <br><b>3D 셀프 세차장</b><br>
-보던 차가 같은 각도로 입고되고, 7개 부위의 오염도를 조절합니다.
+보던 차가 같은 각도로 입고됩니다. 직접 찍은 사진이나 영상을 올리면 7개 부위의 오염도를 재서 차에 입힙니다.
 </td>
 </tr>
 <tr>
@@ -86,7 +86,7 @@
 <td valign="top">
 <img src="docs/media/card-widget.jpg" alt="꾸민 차를 맥 상단바로 보내는 화면">
 <br><b>맥 상단바 · 잠금화면 위젯</b><br>
-꾸민 차와 세차 D-day를 상단바에 띄우고 그 안에서 이어서 꾸밉니다.
+꾸민 차와 세차 D-day를 상단바에 띄우고, 튜닝 창을 다른 앱 위에 계속 띄워 둡니다.
 </td>
 </tr>
 <tr>
@@ -179,8 +179,8 @@ flowchart LR
 | 검사 | 결과 | 확인하는 것 |
 | :--- | :---: | :--- |
 | 타입 · 정적 분석 | **오류 0 · 경고 0** | TypeScript strict, ESLint |
-| 단위 · 통합 테스트 | **222 / 222** | 추천 규칙, 색상 처리, 일정 계산, 데이터 무결성 |
-| 브라우저 테스트 | **106 / 106** | 실제 화면 조작, 모바일 화면, 6개 브랜드 전 차종과 색상 |
+| 단위 · 통합 테스트 | **234 / 234** | 추천 규칙, 색상 처리, 일정 계산, 데이터 무결성 |
+| 브라우저 테스트 | **107 / 107** | 실제 화면 조작, 모바일 화면, 6개 브랜드 전 차종과 색상 |
 | 맥 앱 | **빌드 · 실행 통과** | 인텔 맥에서 실행, 웹과의 통신, 외부 요청 차단 |
 
 <a id="run"></a>
@@ -217,7 +217,7 @@ npm run test:e2e
 
 - **온라인 배포**: 휴대폰 잠금화면 위젯까지 https 주소로 제공 ([배포 안내](docs/DEPLOYMENT.md))
 - **3D 실내 꾸미기**: 엠비언트 조명, 시트 색상, 핸들 변경
-- **알려진 한계**: 검은 차 사진을 밝은 색으로 칠하면 얼룩이 남고, 사진을 교체해야 할 차종이 9종 있습니다. 자세한 내용은 [남은 과제](docs/FEATURES.md#roadmap)에 있습니다.
+- **알려진 한계**: 검은 차 사진을 밝은 색으로 칠하면 얼룩이 남고, 사진을 교체해야 할 차종이 16종 있습니다. 자세한 내용은 [남은 과제](docs/FEATURES.md#roadmap)에 있습니다.
 
 ## 문서
 
@@ -225,6 +225,7 @@ npm run test:e2e
 | :--- | :--- |
 | [기능 상세](docs/FEATURES.md) | 화면별 사용법, 기능별 동작, 문제 해결 기록 |
 | [배포 안내](docs/DEPLOYMENT.md) | Railway 설정과 환경변수 |
+| [차량 이미지 요청서](docs/VEHICLE_IMAGE_REQUEST.md) | 교체하거나 추가할 단종 차량과 이미지 제작 규격 |
 | [3D 모델 카탈로그](docs/VEHICLE_3D_MODELS_CATALOG.md) | 3D 모델의 출처와 라이선스 |
 | [디자인 토큰](docs/TOKENS.md) | 색, 간격, 모서리 등 화면 공통 값 |
 | [작업 계획](docs/TASKS.md) | 화면 구성 요소와 작업 분담 |

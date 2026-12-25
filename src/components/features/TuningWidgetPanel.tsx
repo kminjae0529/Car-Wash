@@ -49,6 +49,8 @@ export function TuningWidgetPanel({ target, isMacAppMissing, onClose }: TuningWi
     status: '튜닝 완료',
     colorName: getTunedPaintLabel(state.car),
     picture: state.snapshot,
+    // Tapping the car goes straight back to tuning it
+    openUrl: `${window.location.origin}/widget?mode=tuning`,
   };
 
   return (

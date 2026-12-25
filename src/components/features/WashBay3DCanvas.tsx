@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type {
@@ -42,6 +42,7 @@ import {
   getPartDirtLevels,
 } from '@/lib/dirt-analyzer';
 import { DirtMarkerBadge } from '@/components/features/DirtMarkerBadge';
+import { withoutPhotoDirt } from '@/lib/photo-dirt';
 import { useUserTurntable } from '@/lib/user-turntable-registry';
 import {
   CAR_ONLY_LAYER,
@@ -432,7 +433,10 @@ export function WashBay3DCanvas({
     focusPart: null,
   });
 
-  const paintStateRef = useRef({ color, materialId, dirt, dirtSeed });
+  // A video of a dirty car already shows its dirt: only draw what was added to it
+  const dirtInPhoto = userTurntable?.partDirt;
+  const drawnDirt = useMemo(() => withoutPhotoDirt(dirt, dirtInPhoto), [dirt, dirtInPhoto]);
+  const paintStateRef = useRef({ color, materialId, dirt: drawnDirt, dirtSeed });
   const markerRefs = useRef(new Map<CarPartId, HTMLButtonElement>());
   const refreshCarRef = useRef<() => void>(() => {});
   const maxPitchRef = useRef(FLAT_PHOTO_MAX_PITCH);
@@ -440,9 +444,9 @@ export function WashBay3DCanvas({
 
   // Redraw the parked car whenever paint or dirt changes in the editor
   useEffect(() => {
-    paintStateRef.current = { color, materialId, dirt, dirtSeed };
+    paintStateRef.current = { color, materialId, dirt: drawnDirt, dirtSeed };
     refreshCarRef.current();
-  }, [color, materialId, dirt, dirtSeed]);
+  }, [color, materialId, drawnDirt, dirtSeed]);
 
   // Walk the camera to the requested viewpoint
   useEffect(() => {

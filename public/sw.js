@@ -16,8 +16,8 @@ self.addEventListener('message', (event) => {
     event.waitUntil(
       self.registration.showNotification(title, {
         body: body || '현재 위치 기상 조건에 맞춘 운전 유의 안내를 확인하세요.',
-        icon: '/favicon.ico',
-        badge: '/favicon.ico',
+        icon: '/icon-192.png',
+        badge: '/badge-96.png',
         tag: 'car-wash-driving-alert',
         renotify: true,
         data: { url: '/' },
@@ -29,19 +29,19 @@ self.addEventListener('message', (event) => {
   if (data.type !== 'UPDATE_CAR_LOCKSCREEN_WIDGET') {
     return;
   }
-  const { title, body, icon, image, vehicleId } = data.payload || {};
+  const { title, body, icon, image, vehicleId, url } = data.payload || {};
   if (!title) return;
 
   event.waitUntil(
     self.registration.showNotification(title, {
       body: body || '터치하여 내 차 세차 가이드 열기',
-      icon: icon || '/favicon.ico',
+      icon: icon || '/icon-192.png',
       image,
-      badge: icon || '/favicon.ico',
+      badge: '/badge-96.png',
       tag: 'car-wash-lockscreen-widget',
       renotify: false,
       silent: true,
-      data: { url: vehicleId ? `/?vehicle=${encodeURIComponent(vehicleId)}` : '/' },
+      data: { url: url || (vehicleId ? `/?vehicle=${encodeURIComponent(vehicleId)}` : '/') },
     }),
   );
 });

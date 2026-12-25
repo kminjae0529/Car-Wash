@@ -4,10 +4,18 @@ export interface LockScreenCar {
   colorName: string;
   /** PNG data URL */
   picture: string | null;
+  /** Address that opens when the car on the lock screen is tapped */
+  openUrl?: string;
 }
 
 /** Script for the free Scriptable app, which can put its own widget on the iPhone lock screen */
-export function buildIosWidgetScript({ name, status, colorName, picture }: LockScreenCar): string {
+export function buildIosWidgetScript({
+  name,
+  status,
+  colorName,
+  picture,
+  openUrl,
+}: LockScreenCar): string {
   const image = picture?.startsWith('data:image/png;base64,') ? picture.split(',')[1] : '';
   return `// 카워시 가이드 - iPhone 잠금화면 위젯 (Scriptable)
 const NAME = ${JSON.stringify(name)};
@@ -15,7 +23,7 @@ const STATUS = ${JSON.stringify(`${status} · ${colorName}`)};
 const PICTURE = ${JSON.stringify(image)};
 const family = config.widgetFamily ?? "accessoryRectangular";
 const isLockScreen = family.startsWith("accessory");
-const w = new ListWidget();
+const w = new ListWidget();${openUrl ? `\nw.url = ${JSON.stringify(openUrl)};` : ''}
 if (!isLockScreen) w.backgroundColor = new Color("#0f172a");
 const addCar = (box, width) => {
   if (!PICTURE) return;
@@ -50,7 +58,7 @@ export type LockScreenResult = 'shown' | 'denied' | 'unsupported' | 'error';
 /** Android: a silent notification that stays on the lock screen */
 export async function showOnLockScreen(
   vehicleId: string,
-  { name, status, colorName, picture }: LockScreenCar,
+  { name, status, colorName, picture, openUrl }: LockScreenCar,
 ): Promise<LockScreenResult> {
   if (!('Notification' in window) || !('serviceWorker' in navigator)) return 'unsupported';
   try {
@@ -61,6 +69,7 @@ export async function showOnLockScreen(
       type: 'UPDATE_CAR_LOCKSCREEN_WIDGET',
       payload: {
         vehicleId,
+        url: openUrl,
         title: `${name} · ${status}`,
         body: colorName,
         icon: picture ?? undefined,

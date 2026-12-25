@@ -133,7 +133,7 @@ export function TuningStudio({ currentVehicleId, className = '' }: TuningStudioP
       data-testid="tuning-studio"
       data-load-state={loadState}
       data-busy={isBusy}
-      className={`flex flex-col overflow-hidden bg-slate-950 text-white ${className}`}
+      className={`tuning-studio flex flex-col overflow-hidden bg-slate-950 text-white ${className}`}
     >
       <div className="flex items-center gap-2 px-3 pt-2">
         <input
@@ -177,7 +177,7 @@ export function TuningStudio({ currentVehicleId, className = '' }: TuningStudioP
         onPickBody={(baseId) => change(createStockCar({ ...car, baseId }, null))}
       />
 
-      <div className="relative min-h-0 flex-1">
+      <div className="tuning-studio-stage relative min-h-0 flex-1">
         <div
           ref={stageRef}
           role="img"

@@ -186,3 +186,31 @@ textarea:focus-visible,
     animation-delay: 0s !important;
   }
 }
+
+/* iPhone Safari zooms the page into any field with text smaller than 16px and does not zoom back */
+@supports (-webkit-touch-callout: none) {
+  input:not([type='range'], [type='checkbox'], [type='radio']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* A phone on its side: the car on the left at full height, the controls on the right */
+@media (max-height: 480px) and (min-width: 560px) {
+  .tuning-studio {
+    display: grid;
+    grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .tuning-studio > * {
+    grid-column: 2;
+    min-width: 0;
+  }
+  .tuning-studio > .tuning-studio-stage {
+    grid-area: 1 / 1 / -1 / 2;
+  }
+  .tuning-studio > [role='tabpanel'] {
+    min-height: 0;
+    overflow-y: auto;
+  }
+}

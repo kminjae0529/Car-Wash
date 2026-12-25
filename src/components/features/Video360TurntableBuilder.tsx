@@ -149,6 +149,7 @@ export function Video360TurntableBuilder({
         spinDirection,
         paintHex: result.build.paintHex,
         frames: result.build.frames,
+        partDirt: result.build.partDirt ?? undefined,
         customVehicle: isUnlisted
           ? {
               id: vehicleId,

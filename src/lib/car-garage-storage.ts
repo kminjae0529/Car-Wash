@@ -7,8 +7,10 @@ import {
 } from '@/lib/dirt-analyzer';
 import { getActiveTurntable } from '@/lib/user-turntable-registry';
 import {
+  AnglePhotoScanSchema,
   CarPartIdSchema,
   DirtAnalysisResultSchema,
+  type AnglePhotoScan,
   type CarAngleId,
   type CarPartId,
   type DirtAnalysisResult,
@@ -25,6 +27,7 @@ export interface CarColorPreset {
 }
 
 export type CarPhotoMap = Partial<Record<CarAngleId, string>>;
+export type AnglePhotoScanMap = Partial<Record<CarAngleId, AnglePhotoScan>>;
 
 export interface VehicleGarageState {
   colorId: string;
@@ -33,6 +36,8 @@ export interface VehicleGarageState {
   customName?: string;
   viewMode: 'model' | 'photos';
   photos: CarPhotoMap;
+  /** Analysis of the photos above. A photo without an entry could not be analyzed */
+  photoScans?: AnglePhotoScanMap;
   dirt: DirtAnalysisResult;
   lastDirtPhotoPreview?: string;
 }
@@ -350,11 +355,14 @@ export function loadVehicleGarageState(vehicleId: string): VehicleGarageState {
     const viewMode = parsed.viewMode === 'photos' ? 'photos' : 'model';
     const parsedDirt = DirtAnalysisResultSchema.safeParse(parsed.dirt);
     const photos: CarPhotoMap = {};
+    const photoScans: AnglePhotoScanMap = {};
     if (parsed.photos && typeof parsed.photos === 'object') {
       for (const angle of ['front', 'right', 'rear', 'left'] as const) {
         const val = parsed.photos[angle];
         if (typeof val === 'string' && val.startsWith('data:image/')) {
           photos[angle] = val;
+          const scan = AnglePhotoScanSchema.safeParse(parsed.photoScans?.[angle]);
+          if (scan.success) photoScans[angle] = scan.data;
         }
       }
     }
@@ -375,6 +383,7 @@ export function loadVehicleGarageState(vehicleId: string): VehicleGarageState {
       customName,
       viewMode,
       photos,
+      photoScans,
       dirt: parsedDirt.success
         ? normalizeLoadedDirt(parsedDirt.data)
         : createCleanDirtResult(),

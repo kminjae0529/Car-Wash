@@ -34,7 +34,8 @@ import {
   toCssFilter,
 } from '@/lib/car-frame-renderer';
 import { useUserTurntable } from '@/lib/user-turntable-registry';
-import type { CarColorPreset, CarPhotoMap } from '@/lib/car-garage-storage';
+import { withoutPhotoDirt } from '@/lib/photo-dirt';
+import type { AnglePhotoScanMap, CarColorPreset, CarPhotoMap } from '@/lib/car-garage-storage';
 import {
   getCachedRecoloredCanvas,
   getCanonicalBaseProfile,
@@ -160,6 +161,7 @@ export interface CarSilhouette360Props {
   onAngleChange: (angle: CarAngleId) => void;
   viewMode: 'model' | 'photos';
   photos: CarPhotoMap;
+  photoScans?: AnglePhotoScanMap;
   dirt: DirtAnalysisResult;
   dirtSeed?: number;
   overridePhotoSrc?: string;
@@ -215,6 +217,7 @@ export function CarSilhouette360({
   onAngleChange,
   viewMode,
   photos,
+  photoScans,
   dirt,
   dirtSeed = 42,
   overridePhotoSrc: yearPhotoSrc,
@@ -532,10 +535,15 @@ export function CarSilhouette360({
   const activeDegree = overridePhotoSrc ? 0 : (activeFrame?.degree ?? 0);
   const effectiveTiltDeg = isVr360 ? 0 : studioTiltDeg;
   const partDirt = useMemo(() => getPartDirtLevels(dirt), [dirt]);
+  const photoScan = photoScans?.[activeAngle];
+  const dirtInPhoto = viewMode === 'photos' ? photoScan?.partDirt : userTurntable?.partDirt;
+  // The user's own photos already show their dirt: only draw what was added to it
+  const drawnDirt = useMemo(() => withoutPhotoDirt(dirt, dirtInPhoto), [dirt, dirtInPhoto]);
+  const drawnPartDirt = useMemo(() => getPartDirtLevels(drawnDirt), [drawnDirt]);
   const hasAnyDirt = useMemo(() => {
-    if (dirt.overallDirtScore > 0) return true;
-    return Object.values(partDirt).some((v) => v > 0);
-  }, [dirt.overallDirtScore, partDirt]);
+    if (drawnDirt.overallDirtScore > 0) return true;
+    return Object.values(drawnPartDirt).some((v) => v > 0);
+  }, [drawnDirt.overallDirtScore, drawnPartDirt]);
 
   const canonicalProfileKey = resolveCanonicalProfileKey(
     vehicleId,
@@ -819,11 +827,11 @@ export function CarSilhouette360({
       renderProceduralDirtCanvas(
         activeCanvas,
         maskImg,
-        dirt,
+        drawnDirt,
         activeDegree,
         dirtSeed,
         {
-          partDirt,
+          partDirt: drawnPartDirt,
           tiltDeg: effectiveTiltDeg,
           mesh: dirtMesh,
         },
@@ -849,8 +857,8 @@ export function CarSilhouette360({
   }, [
     rawImageSrc,
     isCutoutMode,
-    dirt,
-    partDirt,
+    drawnDirt,
+    drawnPartDirt,
     hasAnyDirt,
     isWashing,
     activeDegree,
@@ -916,8 +924,8 @@ export function CarSilhouette360({
         if (cancelled) return;
         scratch.width = img.naturalWidth || 940;
         scratch.height = img.naturalHeight || 515;
-        renderProceduralDirtCanvas(scratch, img, dirt, frame.degree, dirtSeed, {
-          partDirt,
+        renderProceduralDirtCanvas(scratch, img, drawnDirt, frame.degree, dirtSeed, {
+          partDirt: drawnPartDirt,
           mesh,
         });
       }
@@ -940,8 +948,8 @@ export function CarSilhouette360({
     isWashing,
     turntable.frames,
     vehicleId,
-    dirt,
-    partDirt,
+    drawnDirt,
+    drawnPartDirt,
     dirtSeed,
   ]);
 
@@ -1072,7 +1080,7 @@ export function CarSilhouette360({
         : (activeFrame?.labelKo ?? ANGLE_LABELS_KO[activeAngle]);
 
   // Real-time dirtiness filter only (matte is handled genuinely on body paint pixels!)
-  const photoFilter = toCssFilter(resolveDirtPhotoFilter(dirt));
+  const photoFilter = toCssFilter(resolveDirtPhotoFilter(drawnDirt));
 
   const studio3dTransform: React.CSSProperties | undefined =
     isCutoutMode && !isVr360
@@ -1375,7 +1383,15 @@ export function CarSilhouette360({
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 z-20"
                 style={{
-                  background: `linear-gradient(to top, rgba(68, 44, 24, ${(dirt.mudLevel / 100) * 0.65}) 0%, rgba(148, 134, 112, ${(dirt.dustLevel / 100) * 0.35}) 50%, transparent 100%)`,
+                  background: `linear-gradient(to top, rgba(68, 44, 24, ${(drawnDirt.mudLevel / 100) * 0.65}) 0%, rgba(148, 134, 112, ${(drawnDirt.dustLevel / 100) * 0.35}) 50%, transparent 100%)`,
+                  ...(photoScan
+                    ? {
+                        maskImage: `url("${photoScan.mask}")`,
+                        maskSize: 'cover',
+                        maskPosition: 'center',
+                        maskRepeat: 'no-repeat',
+                      }
+                    : {}),
                 }}
               />
             ) : null}

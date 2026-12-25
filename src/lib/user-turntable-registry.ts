@@ -9,7 +9,7 @@ import {
 } from '@/data/vehicle-photos';
 import { resolveVehicleColorPreset } from '@/data/vehicle-colors';
 import type { CarColorPreset } from '@/lib/car-garage-storage';
-import type { CustomVehicle, VehicleModel } from '@/types/wash';
+import type { CustomVehicle, PartDirtLevels, VehicleModel } from '@/types/wash';
 
 export const USER_VIDEO_COLOR_ID = 'user-video';
 
@@ -19,6 +19,8 @@ export interface UserTurntable {
   renderId: string;
   turntable: VehicleTurntableData;
   color: CarColorPreset;
+  /** Dirt that the video itself shows */
+  partDirt?: PartDirtLevels;
   customVehicle?: CustomVehicle;
 }
 
