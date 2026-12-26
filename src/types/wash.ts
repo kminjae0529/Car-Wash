@@ -84,6 +84,14 @@ export const PartDirtLevelsSchema = z.object({
 });
 export type PartDirtLevels = z.infer<typeof PartDirtLevelsSchema>;
 
+/** 직접 올린 차 사진 한 장을 분석한 결과 */
+export const AnglePhotoScanSchema = z.object({
+  partDirt: PartDirtLevelsSchema,
+  /** 사진과 같은 비율이고 차가 있는 곳만 불투명한 PNG */
+  mask: z.string().startsWith('data:image/png'),
+});
+export type AnglePhotoScan = z.infer<typeof AnglePhotoScanSchema>;
+
 function isValidCalendarDate(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) {
@@ -583,6 +591,8 @@ export const UserTurntableRecordSchema = z
       )
       .min(12)
       .max(48),
+    /** 영상에 이미 찍혀 있는 오염. 화면에서 그 위에 또 그리지 않기 위해 쓴다 */
+    partDirt: PartDirtLevelsSchema.optional(),
     customVehicle: CustomVehicleSchema.optional(),
   })
   .refine(
@@ -628,6 +638,17 @@ export const PhotoWheelSchema = z.object({
   facing: z.union([z.literal(1), z.literal(-1)]),
 });
 export type PhotoWheel = z.infer<typeof PhotoWheelSchema>;
+
+const PhotoPointSchema = z.tuple([z.number().nonnegative(), z.number().nonnegative()]);
+
+/** 차량 사진에 보이는 번호판의 네 모서리 [x, y] (사진 픽셀). 정면에서 볼 때 왼쪽 위부터 시계 방향 */
+export const PhotoPlateSchema = z.tuple([
+  PhotoPointSchema,
+  PhotoPointSchema,
+  PhotoPointSchema,
+  PhotoPointSchema,
+]);
+export type PhotoPlate = z.infer<typeof PhotoPlateSchema>;
 
 /** "나만의 자동차": 3D 모델 위에 고른 튜닝 부품. 이 브라우저에만 저장한다 */
 export const TunedCarSchema = z.object({

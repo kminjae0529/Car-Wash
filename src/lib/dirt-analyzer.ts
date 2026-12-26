@@ -8,19 +8,6 @@ import {
   type SurfaceMaterialId,
 } from '@/types/wash';
 
-export interface PixelMetrics {
-  /** Ratio (0..1) of brownish/earthy pixels (mud/road film) mostly in lower body */
-  brownishRatio: number;
-  /** Ratio (0..1) of muted/dusty grey-beige pixels */
-  dustyRatio: number;
-  /** Normalized local luminance contrast/speckle variance (0..1) for water spots & bugs */
-  speckleVariance: number;
-  /** Ratio (0..1) of very dark/sooty pixels in lower wheel zones */
-  lowerDarkRatio: number;
-  /** Average brightness (0..1) */
-  avgBrightness: number;
-}
-
 export interface CarPartMeta {
   id: CarPartId;
   labelKo: string;
@@ -444,64 +431,6 @@ export function createPartDirtResult(
   };
 }
 
-export function analyzeDirtFromPixelMetrics(
-  metrics: PixelMetrics,
-  analyzedAt = new Date().toISOString(),
-): DirtAnalysisResult {
-  const mudLevel = clampScore(
-    metrics.brownishRatio * 220 + metrics.lowerDarkRatio * 35,
-  );
-  const dustLevel = clampScore(
-    metrics.dustyRatio * 145 +
-      (1 - Math.abs(metrics.avgBrightness - 0.55) * 1.4) * 18,
-  );
-  const waterSpotLevel = clampScore(metrics.speckleVariance * 155);
-  const bugLevel = clampScore(
-    metrics.speckleVariance * 95 + metrics.brownishRatio * 80,
-  );
-  const wheelDustLevel = clampScore(
-    metrics.lowerDarkRatio * 135 + metrics.brownishRatio * 60,
-  );
-
-  const partDirt: PartDirtLevels = {
-    hood: dustLevel,
-    roof: clampScore(dustLevel * 0.92),
-    door: mudLevel,
-    glass: waterSpotLevel,
-    bumper: bugLevel,
-    wheel: wheelDustLevel,
-    tire: clampScore(wheelDustLevel * 0.94),
-  };
-
-  const weighted =
-    mudLevel * 0.28 +
-    dustLevel * 0.27 +
-    waterSpotLevel * 0.18 +
-    bugLevel * 0.12 +
-    wheelDustLevel * 0.15;
-
-  const overallDirtScore = clampScore(weighted);
-  const cleanlinessScore = 100 - overallDirtScore;
-  const info = describeDirtStatus(overallDirtScore, partDirt);
-
-  return {
-    overallDirtScore,
-    cleanlinessScore,
-    statusLabel: info.statusLabel,
-    dustLevel,
-    mudLevel,
-    waterSpotLevel,
-    bugLevel,
-    wheelDustLevel,
-    partDirt,
-    summary: info.summary,
-    recommendedAction: info.recommendedAction,
-    recommendedMaterialHint: info.recommendedMaterialHint,
-    recommendedCategoryHint: info.recommendedCategoryHint,
-    analyzedAt,
-  };
-}
-
 export function createManualDirtResult(
   overallDirtScore: number,
   analyzedAt = new Date().toISOString(),
@@ -561,104 +490,6 @@ function loadImageElement(file: File): Promise<HTMLImageElement> {
     };
     img.src = objectUrl;
   });
-}
-
-export async function analyzeCarPhotoFile(
-  file: File,
-): Promise<DirtAnalysisResult> {
-  const img = await loadImageElement(file);
-  const sampleWidth = 128;
-  const sampleHeight = Math.max(
-    64,
-    Math.min(
-      128,
-      Math.round((img.height / Math.max(1, img.width)) * sampleWidth),
-    ),
-  );
-
-  const canvas = document.createElement('canvas');
-  canvas.width = sampleWidth;
-  canvas.height = sampleHeight;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    return createManualDirtResult(48);
-  }
-
-  ctx.drawImage(img, 0, 0, sampleWidth, sampleHeight);
-  const { data } = ctx.getImageData(0, 0, sampleWidth, sampleHeight);
-
-  const totalPixels = sampleWidth * sampleHeight;
-  let brownishCount = 0;
-  let dustyCount = 0;
-  let lowerDarkCount = 0;
-  let lowerTotal = 0;
-  let brightnessSum = 0;
-  let speckleDiffSum = 0;
-  let specklePairs = 0;
-
-  const lowerStartY = Math.floor(sampleHeight * 0.6);
-
-  for (let y = 0; y < sampleHeight; y += 1) {
-    for (let x = 0; x < sampleWidth; x += 1) {
-      const idx = (y * sampleWidth + x) * 4;
-      const r = data[idx] ?? 0;
-      const g = data[idx + 1] ?? 0;
-      const b = data[idx + 2] ?? 0;
-
-      const maxC = Math.max(r, g, b);
-      const minC = Math.min(r, g, b);
-      const sat = maxC === 0 ? 0 : (maxC - minC) / maxC;
-      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-      brightnessSum += lum;
-
-      // Mud / brown-ochre road film detection
-      if (
-        r > g + 10 &&
-        g >= b &&
-        r > 55 &&
-        r < 200 &&
-        sat > 0.15 &&
-        sat < 0.72
-      ) {
-        brownishCount += 1;
-      }
-
-      // Dusty hazy film detection (mid-tone low-saturation grey/beige)
-      if (sat < 0.18 && lum > 0.28 && lum < 0.78) {
-        dustyCount += 1;
-      }
-
-      if (y >= lowerStartY) {
-        lowerTotal += 1;
-        if (lum < 0.25) {
-          lowerDarkCount += 1;
-        }
-      }
-
-      if (x + 1 < sampleWidth) {
-        const nextIdx = idx + 4;
-        const nr = data[nextIdx] ?? 0;
-        const ng = data[nextIdx + 1] ?? 0;
-        const nb = data[nextIdx + 2] ?? 0;
-        const nLum = (0.299 * nr + 0.587 * ng + 0.114 * nb) / 255;
-        speckleDiffSum += Math.abs(lum - nLum);
-        specklePairs += 1;
-      }
-    }
-  }
-
-  const metrics: PixelMetrics = {
-    brownishRatio: brownishCount / Math.max(1, totalPixels),
-    dustyRatio: dustyCount / Math.max(1, totalPixels),
-    speckleVariance: Math.min(
-      1,
-      (speckleDiffSum / Math.max(1, specklePairs)) * 4.2,
-    ),
-    lowerDarkRatio: lowerDarkCount / Math.max(1, lowerTotal),
-    avgBrightness: brightnessSum / Math.max(1, totalPixels),
-  };
-
-  return analyzeDirtFromPixelMetrics(metrics);
 }
 
 export async function resizeImageFileToDataUrl(

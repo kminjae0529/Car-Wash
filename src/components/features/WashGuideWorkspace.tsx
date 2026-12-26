@@ -901,7 +901,7 @@ export function WashGuideWorkspace({
                       360° OEM PAINT CONFIGURATOR
                     </span>
                     <span className="editorial-marquee-item">
-                      <strong>246</strong> VERIFIED VEHICLES
+                      <strong>{catalog.vehicles.length}</strong> VERIFIED VEHICLES
                     </span>
                     <span className="editorial-marquee-item">
                       MATTE &amp; PPF SAFE CARE

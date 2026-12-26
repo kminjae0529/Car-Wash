@@ -113,7 +113,7 @@ export function ScreenWidgetLauncher({
     (userTurntable ? undefined : overridePhotoSrc) ??
     turntable.frames[turntable.defaultFrameIndex]?.src ??
     turntable.frames[0]?.src ??
-    '/favicon.ico';
+    '/icon-192.png';
 
   const statusText =
     dirt.overallDirtScore > 0
@@ -285,6 +285,7 @@ export function ScreenWidgetLauncher({
                 studioTiltDeg={viewState.studioTiltDeg}
                 viewMode={garageState.viewMode}
                 photos={garageState.photos}
+                photoScans={garageState.photoScans}
                 dirt={dirt}
                 dirtSeed={viewState.dirtSeed}
                 overridePhotoSrc={overridePhotoSrc}

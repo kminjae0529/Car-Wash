@@ -1,5 +1,6 @@
 import type { CarColorPreset } from '@/lib/car-garage-storage';
 import { VEHICLE_PHOTO_PAINT } from '@/data/vehicle-photo-paint';
+import { isGeneratedVehicleImage } from '@/data/vehicle-photos';
 
 /**
  * OEM Factory Exterior Paint Colors per Vehicle Model.
@@ -64,6 +65,24 @@ const C = {
   rainForest: { id: 'rain-forest', nameKo: '레인 포레스트', hex: '#2c4239', accentHex: '#1a2923' },
   ecruBeige: { id: 'ecru-beige', nameKo: '에크루 베이지', hex: '#cfc5b2', accentHex: '#9e9481' },
   darkMocha: { id: 'dark-mocha', nameKo: '다크 모카', hex: '#3d332d', accentHex: '#261f1b' },
+  nobleWhite: { id: 'noble-white', nameKo: '순백색', hex: '#f3f5f6', accentHex: '#cfd4da' },
+  vanillaWhite: { id: 'vanilla-white', nameKo: '바닐라 화이트', hex: '#efebe0', accentHex: '#cbc5b6' },
+  whiteCrystal: { id: 'white-crystal', nameKo: '화이트 크리스탈', hex: '#f1f1ec', accentHex: '#cbcbc3' },
+  crystalSilver: { id: 'crystal-silver', nameKo: '크리스탈 실버', hex: '#c5cacf', accentHex: '#959ba1' },
+  ironSilver: { id: 'iron-silver', nameKo: '아이언 실버', hex: '#8f959c', accentHex: '#636970' },
+  hyperMetallic: { id: 'hyper-metallic', nameKo: '하이퍼 메탈릭', hex: '#83898f', accentHex: '#5a5f65' },
+  carbonGrey: { id: 'carbon-grey', nameKo: '카본 그레이', hex: '#4a4e54', accentHex: '#2f3237' },
+  bronzeGrey: { id: 'bronze-grey', nameKo: '브론즈 그레이', hex: '#6b645c', accentHex: '#47423c' },
+  bronzeHy: { id: 'bronze', nameKo: '브론즈', hex: '#6d5a4a', accentHex: '#483b30' },
+  silkBeige: { id: 'silk-beige', nameKo: '실크 베이지', hex: '#cfc6b4', accentHex: '#a0967f' },
+  steelBlue: { id: 'steel-blue', nameKo: '스틸 블루', hex: '#586f87', accentHex: '#394a5b' },
+  blueIce: { id: 'blue-ice', nameKo: '블루 아이스', hex: '#9db0c2', accentHex: '#6f8296' },
+  velvetRed: { id: 'velvet-red', nameKo: '벨벳 레드', hex: '#6e1f27', accentHex: '#451016' },
+  blackDiamond: { id: 'black-diamond', nameKo: '블랙 다이아몬드', hex: '#1b1e23', accentHex: '#0d0f13' },
+  continentalSilver: { id: 'continental-silver', nameKo: '컨티넨탈 실버', hex: '#b9bdc2', accentHex: '#8a8f95' },
+  metallicSand: { id: 'metallic-sand', nameKo: '메탈릭 샌드', hex: '#b3a893', accentHex: '#837a69' },
+  stoneBlack: { id: 'stone-black', nameKo: '스톤 블랙', hex: '#22252a', accentHex: '#121418' },
+  darkBlueHy: { id: 'dark-blue', nameKo: '청남색', hex: '#23344f', accentHex: '#141f31' },
 
   // Kia
   snowWhite: { id: 'snow-white', nameKo: '스노우 화이트 펄', hex: '#f3f5f8', accentHex: '#cfd6df' },
@@ -107,6 +126,16 @@ const C = {
   silkySilver: { id: 'silky-silver', nameKo: '실키 실버', hex: '#c0c6ce', accentHex: '#9198a1' },
   signalRed: { id: 'signal-red', nameKo: '시그널 레드', hex: '#a82228', accentHex: '#6e1317' },
   neptuneBlue: { id: 'neptune-blue', nameKo: '넵튠 블루', hex: '#214b7a', accentHex: '#132f50' },
+  brightSilver: { id: 'bright-silver', nameKo: '은빛 실버', hex: '#bcc1c6', accentHex: '#8d9399' },
+  mercurySilver: { id: 'mercury-silver', nameKo: '머큐리 실버', hex: '#b9c0c6', accentHex: '#89919a' },
+  glitteringMetal: { id: 'glittering-metal', nameKo: '글리터링 메탈', hex: '#7d7f82', accentHex: '#545659' },
+  smokeBlue: { id: 'smoke-blue', nameKo: '스모크 블루', hex: '#4f6579', accentHex: '#34444f' },
+  planetBlue: { id: 'planet-blue', nameKo: '플래닛 블루', hex: '#5d7690', accentHex: '#3d4f62' },
+  abyssBlue: { id: 'abyss-blue', nameKo: '어비스 블루', hex: '#1f3450', accentHex: '#121f31' },
+  crystalBlue: { id: 'crystal-blue', nameKo: '크리스탈 블루', hex: '#2c4a6e', accentHex: '#1a2e46' },
+  temptationRed: { id: 'temptation-red', nameKo: '템테이션 레드', hex: '#9a1c25', accentHex: '#640f16' },
+  marsRed: { id: 'mars-red', nameKo: '마르스 레드', hex: '#7c2228', accentHex: '#4f1317' },
+  goldenBeat: { id: 'golden-beat', nameKo: '골든 비트', hex: '#9b8a6a', accentHex: '#6b5e46' },
 
   // Genesis
   uyuniWhite: { id: 'uyuni-white', nameKo: '우유니 화이트', hex: '#f4f6f9', accentHex: '#d2d8e1' },
@@ -141,6 +170,20 @@ const C = {
   dandyBlue: { id: 'dandy-blue', nameKo: '댄디 블루', hex: '#26446b', accentHex: '#172c47' },
   latteGreige: { id: 'latte-greige', nameKo: '라떼 그레이지', hex: '#a99f91', accentHex: '#7d7467' },
   platinumGrey: { id: 'platinum-grey', nameKo: '플래티넘 그레이', hex: '#8c939c', accentHex: '#616870' },
+  silentSilver: { id: 'silent-silver', nameKo: '사일런트 실버', hex: '#b6babf', accentHex: '#878c92' },
+  fineSilver: { id: 'fine-silver', nameKo: '파인 실버', hex: '#bbbfc4', accentHex: '#8b9096' },
+  diamondSilver: { id: 'diamond-silver', nameKo: '다이아몬드 실버', hex: '#b4b8bd', accentHex: '#85898f' },
+  technoGrey: { id: 'techno-grey', nameKo: '테크노 그레이', hex: '#585d63', accentHex: '#3a3e43' },
+  marbleGrey: { id: 'marble-grey', nameKo: '마블 그레이', hex: '#65696e', accentHex: '#43474b' },
+  cyberGreyKgm: { id: 'cyber-grey-kgm', nameKo: '사이버 그레이', hex: '#6c7177', accentHex: '#484c51' },
+  titaniumGrey: { id: 'titanium-grey', nameKo: '티타늄 그레이', hex: '#6b6a69', accentHex: '#474645' },
+  jazzBrown: { id: 'jazz-brown', nameKo: '재즈 브라운', hex: '#4b3b33', accentHex: '#30251f' },
+  canyonBrown: { id: 'canyon-brown', nameKo: '캐니언 브라운', hex: '#5d4a3e', accentHex: '#3c2f27' },
+  indianRed: { id: 'indian-red', nameKo: '인디언 레드', hex: '#9b2028', accentHex: '#651217' },
+  fijianBlue: { id: 'fijian-blue', nameKo: '피지안 블루', hex: '#23548a', accentHex: '#14365c' },
+  wineBlack: { id: 'wine-black', nameKo: '와인 블랙', hex: '#2b1d22', accentHex: '#180f12' },
+  sapphireBlackKgm: { id: 'sapphire-black', nameKo: '사파이어 블랙', hex: '#1a2030', accentHex: '#0c101a' },
+  classicBlack: { id: 'classic-black', nameKo: '클래식 블랙', hex: '#181a1e', accentHex: '#0a0b0d' },
 
   // Renault Korea
   cloudPearl: { id: 'cloud-pearl', nameKo: '클라우드 펄', hex: '#f2f4f6', accentHex: '#cfd4da' },
@@ -149,6 +192,23 @@ const C = {
   satinUrbanGrey: { id: 'satin-urban-grey', nameKo: '새틴 어반 그레이 (무광)', hex: '#7f8790', accentHex: '#575e66', isMatteDefault: true },
   mineralCopper: { id: 'mineral-copper', nameKo: '미네랄 코퍼', hex: '#8c5a44', accentHex: '#5f3b2b' },
   waveBlue: { id: 'wave-blue', nameKo: '웨이브 블루', hex: '#254a75', accentHex: '#163050' },
+  solidWhiteRs: { id: 'solid-white', nameKo: '솔리드 화이트', hex: '#f4f5f6', accentHex: '#d0d4d9' },
+  whitePearlRs: { id: 'white-pearl', nameKo: '화이트 펄', hex: '#f2f2ee', accentHex: '#cecec7' },
+  pearlWhiteRs: { id: 'pearl-white', nameKo: '백진주색', hex: '#f1f1ec', accentHex: '#cdcdc5' },
+  etoileWhite: { id: 'etoile-white', nameKo: '에투알 화이트', hex: '#f3f4f2', accentHex: '#cfd1cd' },
+  ivoryRs: { id: 'ivory', nameKo: '아이보리', hex: '#e8e1d0', accentHex: '#c1b8a3' },
+  ultraSilver: { id: 'ultra-silver', nameKo: '울트라 실버', hex: '#b9bec4', accentHex: '#8a9096' },
+  pearlGrey: { id: 'pearl-grey', nameKo: '펄 그레이', hex: '#8d9095', accentHex: '#616469' },
+  greyRs: { id: 'grey', nameKo: '그레이', hex: '#6f7377', accentHex: '#4a4d51' },
+  marsGrey: { id: 'mars-grey', nameKo: '마르스 그레이', hex: '#6a6d72', accentHex: '#45484c' },
+  blackRs: { id: 'black', nameKo: '블랙', hex: '#1c1f24', accentHex: '#0d0f12' },
+  meissenBlue: { id: 'meissen-blue', nameKo: '마이센 블루', hex: '#1f3f6d', accentHex: '#132846' },
+  marineBlueRs: { id: 'marine-blue', nameKo: '마린 블루', hex: '#1f4f86', accentHex: '#133357' },
+  ironBlue: { id: 'iron-blue', nameKo: '아이언 블루', hex: '#3b5a78', accentHex: '#263b50' },
+  crimsonRed: { id: 'crimson-red', nameKo: '크림슨 레드', hex: '#8f1d25', accentHex: '#5c1015' },
+  sonicRed: { id: 'sonic-red', nameKo: '소닉 레드', hex: '#9c1f28', accentHex: '#661219' },
+  chocolatBrown: { id: 'chocolat-brown', nameKo: '쇼콜라 브라운', hex: '#4c3a30', accentHex: '#31241d' },
+  orangeRs: { id: 'orange', nameKo: '오렌지', hex: '#c4581f', accentHex: '#873a11' },
 
   // Chevrolet
   pureWhite: { id: 'pure-white', nameKo: '퓨어 화이트', hex: '#f3f5f8', accentHex: '#d0d5dd' },
@@ -158,6 +218,26 @@ const C = {
   milanoRed: { id: 'milano-red', nameKo: '밀라노 레드', hex: '#942129', accentHex: '#611218' },
   riversideBlue: { id: 'riverside-blue', nameKo: '리버사이드 블루', hex: '#224a7d', accentHex: '#143054' },
   shockYellow: { id: 'shock-yellow', nameKo: '쇼크 옐로우', hex: '#d4b429', accentHex: '#9b8116' },
+  switchbladeSilver: { id: 'switchblade-silver', nameKo: '스위치블레이드 실버', hex: '#b4b9be', accentHex: '#858b91' },
+  satinSteelGrey: { id: 'satin-steel-grey', nameKo: '새틴 스틸 그레이', hex: '#6d7175', accentHex: '#484b4f' },
+  chevyStealthGrey: { id: 'chevy-stealth-grey', nameKo: '스텔스 그레이', hex: '#54585c', accentHex: '#36393c' },
+  cobaltPearlBlue: { id: 'cobalt-pearl-blue', nameKo: '코발트 펄 블루', hex: '#234c86', accentHex: '#15305a' },
+  darkScarletRed: { id: 'dark-scarlet-red', nameKo: '다크 스칼렛 레드', hex: '#7f1b24', accentHex: '#521016' },
+  scarletRed: { id: 'scarlet-red', nameKo: '스칼렛 레드', hex: '#96202a', accentHex: '#61131a' },
+  darkBurgundyRed: { id: 'dark-burgundy-red', nameKo: '다크 버건디 레드', hex: '#571d26', accentHex: '#371117' },
+  popOrange: { id: 'pop-orange', nameKo: '팝 오렌지', hex: '#c9561f', accentHex: '#8b3811' },
+  burntCoconut: { id: 'burnt-coconut', nameKo: '번트 코코넛', hex: '#47382f', accentHex: '#2d231d' },
+  espressoBrown: { id: 'espresso-brown', nameKo: '에스프레소 브라운', hex: '#43352d', accentHex: '#2a201b' },
+  cappuccinoBrown: { id: 'cappuccino-brown', nameKo: '카푸치노 브라운', hex: '#7a6757', accentHex: '#53453a' },
+  smokyEyeGrey: { id: 'smoky-eye-grey', nameKo: '스모키아이 그레이', hex: '#5b5e62', accentHex: '#3c3e41' },
+  metallicGreyGm: { id: 'metallic-grey', nameKo: '메탈릭 그레이', hex: '#62666b', accentHex: '#414448' },
+  ashGrey: { id: 'ash-grey', nameKo: '애쉬 그레이', hex: '#7b7f83', accentHex: '#535659' },
+  islandBlue: { id: 'island-blue', nameKo: '아일랜드 블루', hex: '#2a6293', accentHex: '#194060' },
+  darkMoonBlue: { id: 'dark-moon-blue', nameKo: '다크 문 블루', hex: '#22344f', accentHex: '#131f31' },
+  avalonWhite: { id: 'avalon-white', nameKo: '아발론 화이트 펄', hex: '#f2f1ec', accentHex: '#cdccc5' },
+  carbonFlashBlack: { id: 'carbon-flash-black', nameKo: '카본 플래시 블랙', hex: '#1f2125', accentHex: '#101114' },
+  midnightBlack: { id: 'midnight-black', nameKo: '미드나이트 블랙', hex: '#191b20', accentHex: '#0b0c0f' },
+  tuxedoBlack: { id: 'tuxedo-black', nameKo: '턱시도 블랙', hex: '#1b1d21', accentHex: '#0c0d10' },
 
   // Mercedes-Benz
   polarWhite: { id: 'polar-white', nameKo: '폴라 화이트', hex: '#f4f6f8', accentHex: '#d1d7df' },
@@ -266,7 +346,7 @@ const C = {
 } as const satisfies Record<string, CarColorPreset>;
 
 export const VEHICLE_OEM_COLORS: Readonly<Record<string, readonly CarColorPreset[]>> = {
-  // 현대자동차 (43)
+  // 현대자동차 (47)
   'hyundai-ioniq-5': [C.atlasWhite, C.abyssBlack, C.cyberGrey, C.gravityGoldMatte, C.lucidBlue, C.digitalTeal, C.ecotronicGrey],
   'hyundai-ioniq-5-n': [C.perfBlueMatte, C.atlasWhite, C.abyssBlack, C.soultronicOrange, C.ecotronicGrey],
   'hyundai-ioniq-6': [C.serenityWhite, C.abyssBlack, C.biophilicBlue, C.gravityGoldMatte, C.nocturneGrey, C.digitalTeal],
@@ -276,12 +356,15 @@ export const VEHICLE_OEM_COLORS: Readonly<Record<string, readonly CarColorPreset
   'hyundai-avante-n': [C.perfBlue, C.atlasWhite, C.abyssBlack, C.cyberGrey, C.ecotronicGrey, C.metaBlue, C.ultimateRed],
   'hyundai-avante-ad': [C.polarWhiteHy, C.phantomBlackHy, C.ironGrey, C.sleekSilver, C.marinaBlue, C.fieryRed, C.siennaOrange],
   'hyundai-avante-md': [C.creamyWhite, C.phantomBlackHy, C.sleekSilver, C.ironGrey, C.marinaBlue, C.fieryRed],
+  'hyundai-avante-hd': [C.nobleWhite, C.stoneBlack, C.continentalSilver, C.steelGrey, C.metallicSand, C.darkBlueHy],
   'hyundai-sonata': [C.serenityWhite, C.abyssBlack, C.nocturneGrey, C.curatedSilver, C.biophilicBlue, C.ultimateRed],
   'hyundai-sonata-lf': [C.polarWhiteHy, C.phantomBlackHy, C.ironGrey, C.sleekSilver, C.marinaBlue, C.fieryRed],
   'hyundai-sonata-yf': [C.whiteCream, C.phantomBlackHy, C.sleekSilver, C.ironGrey, C.marinaBlue, C.fieryRed],
+  'hyundai-sonata-nf': [C.nobleWhite, C.whiteCrystal, C.sleekSilver, C.crystalSilver, C.ironSilver, C.silkBeige, C.bronzeGrey, C.blueIce, C.velvetRed, C.blackDiamond],
   'hyundai-grandeur-gn7': [C.serenityWhite, C.abyssBlack, C.nocturneGrey, C.nocturneGreyMatte, C.organicBronzeMatte, C.curatedSilver, C.bambooGreen, C.biophilicBlue],
   'hyundai-grandeur-ig': [C.whiteCream, C.phantomBlackHy, C.ironGrey, C.sleekSilver, C.oxfordBlue, C.darkMocha],
   'hyundai-grandeur-hg': [C.whiteCream, C.phantomBlackHy, C.sleekSilver, C.ironGrey, C.darkMocha],
+  'hyundai-grandeur-tg': [C.nobleWhite, C.whiteCrystal, C.blackDiamond, C.sleekSilver, C.ironSilver, C.bronzeGrey],
   'hyundai-kona': [C.atlasWhite, C.abyssBlack, C.cyberGrey, C.mirageGreen, C.metaBlue, C.ultimateRed],
   'hyundai-kona-n': [C.sonicBlue, C.perfBlue, C.atlasWhite, C.abyssBlack, C.cyberGrey, C.igniteFlame, C.gravityGoldMatte, C.shootingStarGreyMatte],
   'hyundai-tucson': [C.creamyWhite, C.abyssBlack, C.amazonGrey, C.pineGreenMatte, C.ultimateRed, C.nocturneGrey],
@@ -290,6 +373,7 @@ export const VEHICLE_OEM_COLORS: Readonly<Record<string, readonly CarColorPreset
   'hyundai-santafe-mx5': [C.creamyWhite, C.abyssBlack, C.earthyBrassMatte, C.nocturneGrey, C.terracottaOrange, C.ocadoGreen],
   'hyundai-santafe-tm': [C.whiteCream, C.phantomBlackHy, C.magneticForce, C.sleekSilver, C.taigaBrown, C.rainForest, C.marinaBlue],
   'hyundai-santafe-dm': [C.creamyWhite, C.phantomBlackHy, C.sleekSilver, C.ironGrey, C.marinaBlue, C.darkMocha],
+  'hyundai-santafe-cm': [C.vanillaWhite, C.phantomBlackHy, C.sleekSilver, C.hyperMetallic, C.carbonGrey, C.steelBlue, C.bronzeHy],
   'hyundai-palisade': [C.creamyWhite, C.abyssBlack, C.nocturneGrey, C.moonlightCloud, C.ocadoGreen, C.curatedSilver],
   'hyundai-veracruz': [C.whiteCream, C.phantomBlackHy, C.sleekSilver, C.darkMocha, C.oxfordBlue],
   'hyundai-maxcruz': [C.creamyWhite, C.phantomBlackHy, C.sleekSilver, C.ironGrey, C.darkMocha, C.oxfordBlue],
@@ -311,7 +395,7 @@ export const VEHICLE_OEM_COLORS: Readonly<Record<string, readonly CarColorPreset
   'hyundai-porter2': [C.creamyWhite, C.curatedSilver, C.denimBlue],
   'hyundai-porter2-electric': [C.creamyWhite, C.unbleachedIvory, C.curatedSilver, C.denimBlue],
 
-  // 기아 (42)
+  // 기아 (45)
   'kia-morning': [C.snowWhite, C.auroraBlack, C.milkyBeige, C.aquaMint, C.steelGrey, C.aventurineGreen],
   'kia-ray': [C.snowWhite, C.auroraBlack, C.milkyBeige, C.aquaMint, C.steelGrey],
   'kia-ray-ev': [C.clearWhiteKia, C.auroraBlack, C.smokyBlue, C.adventurousGreen, C.milkyBeige, C.astroGrey],
@@ -331,6 +415,7 @@ export const VEHICLE_OEM_COLORS: Readonly<Record<string, readonly CarColorPreset
   'kia-sorento-r': [C.snowWhite, C.auroraBlack, C.silkySilver, C.satinMetal, C.volcanicSand],
   'kia-carnival-ka4': [C.snowWhite, C.auroraBlack, C.pantheraMetal, C.ivorySilver, C.gravityBlue],
   'kia-carnival-yp': [C.snowWhite, C.auroraBlack, C.pantheraMetal, C.silkySilver, C.platinumGraphite],
+  'kia-carnival-vq': [C.nobleWhite, C.snowWhite, C.auroraBlack, C.mercurySilver, C.crystalBlue, C.marsRed],
   'kia-ev3': [C.snowWhite, C.auroraBlack, C.ivorySilverMatte, C.aventurineGreen, C.steelGrey],
   'kia-ev4': [C.snowWhite, C.auroraBlack, C.ivorySilverMatte, C.wolfGrey, C.yachtBlue, C.aventurineGreen],
   'kia-ev5': [C.snowWhite, C.auroraBlack, C.ivorySilver, C.ivorySilverMatte, C.icebergGreen, C.frostBlue, C.interstellarGrey],
@@ -347,6 +432,8 @@ export const VEHICLE_OEM_COLORS: Readonly<Record<string, readonly CarColorPreset
   'kia-k7-yg': [C.snowWhite, C.auroraBlack, C.platinumGraphite, C.satinMetal, C.gravityBlue, C.volcanicSand],
   'kia-k3': [C.snowWhite, C.auroraBlack, C.steelGrey, C.runwayRed, C.gravityBlue],
   'kia-k3-gt': [C.orangeDelight, C.runwayRed, C.snowWhite, C.auroraBlack, C.steelGrey, C.platinumGraphite, C.gravityBlue],
+  'kia-k3-yd': [C.snowWhite, C.auroraBlack, C.brightSilver, C.glitteringMetal, C.abyssBlue, C.planetBlue, C.temptationRed, C.goldenBeat],
+  'kia-stonic': [C.clearWhiteKia, C.auroraBlack, C.platinumGraphite, C.smokeBlue, C.signalRed],
   'kia-soul': [C.snowWhite, C.auroraBlack, C.silkySilver, C.signalRed, C.neptuneBlue, C.milkyBeige],
   'kia-carens': [C.clearWhiteKia, C.snowWhite, C.auroraBlack, C.satinMetal, C.silkySilver, C.mineralBlue],
   'kia-pride': [C.clearWhiteKia, C.snowWhite, C.auroraBlack, C.silkySilver, C.signalRed, C.neptuneBlue],
@@ -372,7 +459,7 @@ export const VEHICLE_OEM_COLORS: Readonly<Record<string, readonly CarColorPreset
   'genesis-dh': [C.marbleWhite, C.vikBlack, C.carbonMetal, C.savileSilver, C.tasmanBlue, C.royalBrown],
   'genesis-eq900': [C.vikBlack, C.marbleWhite, C.carbonMetal, C.savileSilver, C.royalBrown],
 
-  // 쌍용 (KGM) (8)
+  // 쌍용 (KGM) (13)
   'kgm-torres': [C.grandWhite, C.spaceBlack, C.ironMetal, C.forestGreen, C.dandyBlue, C.latteGreige],
   'kgm-torres-evx': [C.grandWhite, C.spaceBlack, C.latteGreige, C.ironMetal, C.forestGreen, C.platinumGrey],
   'kgm-tivoli': [C.grandWhite, C.spaceBlack, C.ironMetal, C.dandyBlue, C.platinumGrey],
@@ -381,23 +468,38 @@ export const VEHICLE_OEM_COLORS: Readonly<Record<string, readonly CarColorPreset
   'kgm-musso-ev': [C.grandWhite, C.spaceBlack, C.ironMetal, C.forestGreen, C.latteGreige],
   'kgm-korando': [C.grandWhite, C.spaceBlack, C.ironMetal, C.dandyBlue, C.platinumGrey],
   'kgm-rexton': [C.grandWhite, C.spaceBlack, C.ironMetal, C.forestGreen, C.platinumGrey],
+  'kgm-korando-c': [C.grandWhite, C.silentSilver, C.technoGrey, C.spaceBlack, C.dandyBlue],
+  'kgm-korando-sports': [C.grandWhite, C.fineSilver, C.marbleGrey, C.spaceBlack, C.indianRed, C.canyonBrown, C.fijianBlue],
+  'kgm-korando-turismo': [C.grandWhite, C.fineSilver, C.cyberGreyKgm, C.spaceBlack, C.wineBlack],
+  'kgm-rexton-w': [C.grandWhite, C.silentSilver, C.technoGrey, C.spaceBlack, C.jazzBrown, C.dandyBlue],
+  'kgm-chairman-w': [C.grandWhite, C.diamondSilver, C.titaniumGrey, C.sapphireBlackKgm, C.classicBlack],
 
-  // 르노코리아 (5)
+  // 르노코리아 (9)
   'renault-grand-koleos': [C.cloudPearl, C.metallicBlack, C.urbanGrey, C.satinUrbanGrey, C.mineralCopper],
   'renault-qm6': [C.cloudPearl, C.metallicBlack, C.urbanGrey, C.waveBlue],
   'renault-arkana': [C.cloudPearl, C.metallicBlack, C.urbanGrey, C.waveBlue, C.mineralCopper],
   'renault-sm6': [C.cloudPearl, C.metallicBlack, C.urbanGrey, C.waveBlue],
   'renault-sm5': [C.cloudPearl, C.metallicBlack, C.urbanGrey],
+  'renault-sm3': [C.cloudPearl, C.solidWhiteRs, C.ultraSilver, C.pearlGrey, C.urbanGrey, C.metallicBlack, C.meissenBlue, C.crimsonRed],
+  'renault-sm7': [C.whitePearlRs, C.ultraSilver, C.pearlGrey, C.urbanGrey, C.metallicBlack],
+  'renault-qm3': [C.etoileWhite, C.ivoryRs, C.greyRs, C.blackRs, C.marineBlueRs, C.ironBlue, C.sonicRed, C.orangeRs, C.chocolatBrown],
+  'renault-qm5': [C.pearlWhiteRs, C.ultraSilver, C.marsGrey, C.blackRs, C.crimsonRed],
 
-  // 쉐보레 (8)
+  // 쉐보레 (14)
   'chevrolet-trax': [C.pureWhite, C.modernBlack, C.sterlingGrey, C.pistachioKhaki, C.milanoRed],
   'chevrolet-trailblazer': [C.pureWhite, C.modernBlack, C.sterlingGrey, C.pistachioKhaki, C.riversideBlue],
   'chevrolet-colorado': [C.pureWhite, C.modernBlack, C.sterlingGrey, C.milanoRed, C.riversideBlue],
   'chevrolet-traverse': [C.pureWhite, C.modernBlack, C.sterlingGrey, C.milanoRed],
   'chevrolet-tahoe': [C.pureWhite, C.modernBlack, C.sterlingGrey],
   'chevrolet-malibu': [C.pureWhite, C.modernBlack, C.sterlingGrey, C.riversideBlue],
+  'chevrolet-cruze': [C.pureWhite, C.switchbladeSilver, C.satinSteelGrey, C.chevyStealthGrey, C.modernBlack, C.cobaltPearlBlue, C.darkScarletRed],
   'chevrolet-spark': [C.pureWhite, C.modernBlack, C.milanoRed, C.riversideBlue, C.pistachioKhaki],
   'chevrolet-camaro': [C.pureWhite, C.modernBlack, C.milanoRed, C.riversideBlue, C.shockYellow],
+  'chevrolet-orlando': [C.pureWhite, C.switchbladeSilver, C.satinSteelGrey, C.chevyStealthGrey, C.modernBlack, C.darkScarletRed, C.burntCoconut],
+  'chevrolet-trax-1st': [C.snowWhite, C.switchbladeSilver, C.satinSteelGrey, C.modernBlack, C.velvetRed, C.popOrange, C.cappuccinoBrown, C.islandBlue],
+  'chevrolet-captiva': [C.pureWhite, C.switchbladeSilver, C.smokyEyeGrey, C.carbonFlashBlack, C.darkBurgundyRed, C.espressoBrown],
+  'chevrolet-equinox': [C.pureWhite, C.switchbladeSilver, C.metallicGreyGm, C.tuxedoBlack, C.scarletRed],
+  'chevrolet-impala': [C.pureWhite, C.avalonWhite, C.switchbladeSilver, C.ashGrey, C.midnightBlack, C.scarletRed, C.darkMoonBlue],
 
   // 메르세데스-벤츠 (39)
   'benz-a-class': [C.polarWhite, C.obsidianBlack, C.graphiteGrey, C.hightechSilver, C.nauticBlue],
@@ -596,13 +698,16 @@ function hexLuminance(hex: string): number {
   return 0.299 * channel(1) + 0.587 * channel(3) + 0.114 * channel(5);
 }
 
-/** True when the photo is much darker than the requested paint, so repainting looks blotchy */
+/**
+ * True when the photo is much darker than the requested paint, so repainting looks blotchy.
+ * Generated images are not affected: they come with an exact paint area.
+ */
 export function isLowFidelityRepaint(
   vehicleId: string,
   color: Pick<CarColorPreset, 'hex' | 'isPhotoNative'>,
 ): boolean {
   const paint = VEHICLE_PHOTO_PAINT[vehicleId];
-  if (!paint || color.isPhotoNative) return false;
+  if (!paint || color.isPhotoNative || isGeneratedVehicleImage(vehicleId)) return false;
   return hexLuminance(color.hex) - hexLuminance(paint.hex) > 0.3;
 }
 

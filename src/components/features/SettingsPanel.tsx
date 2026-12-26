@@ -37,10 +37,8 @@ import {
   updateClientGarageState,
   updateClientGarageViewState,
 } from '@/lib/car-garage-storage';
-import {
-  createCleanDirtResult,
-  resizeImageFileToDataUrl,
-} from '@/lib/dirt-analyzer';
+import { describeAnglePhotoScan, saveAnglePhoto, scanAnglePhoto } from '@/lib/angle-photos';
+import { createCleanDirtResult } from '@/lib/dirt-analyzer';
 import { useUserTurntable } from '@/lib/user-turntable-registry';
 import { removeUserTurntable } from '@/lib/user-turntable-storage';
 import type { CarAngleId, SurfaceMaterialId, VehicleModel } from '@/types/wash';
@@ -114,18 +112,11 @@ export function SettingsPanel({
       return;
     }
     try {
-      const resized = await resizeImageFileToDataUrl(file, 720, 0.78);
-      updateClientGarageState(vehicle.id, (prev) => ({
-        ...prev,
-        photos: {
-          ...prev.photos,
-          [angle]: resized,
-        },
-        viewMode: 'photos',
-      }));
-      setStatusNotice(
-        `${ANGLE_LABELS_KO[angle]} 실차 사진이 등록되었습니다. 메인 화면의 '내 사진' 보기에서 확인할 수 있습니다.`,
-      );
+      await saveAnglePhoto(vehicle.id, angle, file);
+      const saved = `${ANGLE_LABELS_KO[angle]} 실차 사진이 등록되었습니다. 메인 화면의 '내 사진' 보기에서 확인할 수 있습니다.`;
+      setStatusNotice(`${saved} 오염도를 재는 중입니다.`);
+      const result = await describeAnglePhotoScan(scanAnglePhoto(vehicle.id, angle, file));
+      setStatusNotice(`${saved} ${result}`);
     } catch {
       setStatusNotice(
         '사진을 저장할 수 없습니다. JPG/PNG 이미지를 선택해 주세요.',
@@ -137,10 +128,13 @@ export function SettingsPanel({
     updateClientGarageState(vehicle.id, (prev) => {
       const nextPhotos = { ...prev.photos };
       delete nextPhotos[angle];
+      const photoScans = { ...prev.photoScans };
+      delete photoScans[angle];
       const remaining = Object.keys(nextPhotos).length;
       return {
         ...prev,
         photos: nextPhotos,
+        photoScans,
         viewMode: remaining === 0 ? 'model' : prev.viewMode,
       };
     });
@@ -167,6 +161,7 @@ export function SettingsPanel({
       customName: undefined,
       viewMode: 'model',
       photos: {},
+      photoScans: {},
       dirt: createCleanDirtResult(),
       lastDirtPhotoPreview: undefined,
     }));
@@ -250,7 +245,7 @@ export function SettingsPanel({
             </span>
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-            전·우·후·좌 4방면 사진을 등록하면 메인 화면의 360° 뷰어에서 공식 모델 대신 본인 차량을 직접 돌려볼 수 있습니다. (브라우저 로컬 저장)
+            전·우·후·좌 4방면 사진을 등록하면 차에 묻은 오염을 재고, 메인 화면의 360° 뷰어에서 공식 모델 대신 본인 차량을 직접 돌려볼 수 있습니다. (브라우저 로컬 저장)
           </p>
 
           <div className="mt-4 grid grid-cols-2 gap-2.5">
@@ -280,7 +275,6 @@ export function SettingsPanel({
                     <input
                       type="file"
                       accept="image/*"
-                      capture="environment"
                       data-testid={`angle-photo-input-${angle}`}
                       onChange={(e) => void handleUploadAnglePhoto(angle, e)}
                       className="sr-only"

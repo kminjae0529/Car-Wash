@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {
   completeWashBay,
   enterWashBay,
@@ -138,38 +139,60 @@ test.describe('Tier 5 — 4-Tab Menu, My Car Hero Tap-to-Edit, 360° VR, Dirtine
     }
     await expect(scrubber).toBeVisible();
 
-    await enterWashBay(page);
-
-    const pngBase64 =
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN48+bNfwAIrgN/2e3rVwAAAABJRU5ErkJggg==';
-    const buffer = Buffer.from(pngBase64, 'base64');
-
-    // Upload dirt photo and confirm analysis notice appears
-    await page.getByTestId('dirt-photo-input').setInputFiles({
-      name: 'dirty-car.png',
-      mimeType: 'image/png',
-      buffer,
-    });
-    await expect(page.getByTestId('garage-status-notice')).toContainText(
-      '사진 오염도 분석 완료',
-    );
-
-    await completeWashBay(page);
+    // The photo is analyzed inside the browser, which takes a while on a busy machine
+    test.setTimeout(60_000);
 
     // Upload front angle photo in Settings -> home switches to 360° photo mode
     await page.getByTestId('nav-tab-settings').click();
     await page.getByTestId('angle-photo-input-front').setInputFiles({
-      name: 'my-car-front.png',
-      mimeType: 'image/png',
-      buffer,
+      name: 'my-car-front.jpg',
+      mimeType: 'image/jpeg',
+      buffer: readFileSync('tests/fixtures/car-dirty.jpg'),
     });
     await expect(page.getByTestId('settings-status-notice')).toContainText('등록되었습니다');
+    await expect(page.getByTestId('settings-status-notice')).toContainText(
+      /사진 속 차의 오염도는 [5-9]\d%/,
+      { timeout: 30_000 },
+    );
     await page.getByTestId('nav-tab-home').click();
     await expect(page.getByTestId('garage-mode-photos')).toHaveAttribute(
       'aria-selected',
       'true',
     );
     await expect(page.getByTestId('garage-mode-photos')).toContainText('(1/4)');
+  });
+
+  test('T5-4: The dirt of an uploaded photo is applied to the car, and a photo without a car is refused', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.goto('/?vehicle=kia-stinger');
+    await enterWashBay(page);
+    const notice = page.getByTestId('garage-status-notice');
+    const input = page.getByTestId('dirt-photo-input');
+    const slider = page.getByTestId('bay-dirt-slider');
+
+    // A photo without a car must not change the dirt of the car
+    const before = await slider.inputValue();
+    await input.setInputFiles({
+      name: 'no-car.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN48+bNfwAIrgN/2e3rVwAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    });
+    await expect(notice).toContainText('차를 찾지 못했습니다', { timeout: 30_000 });
+    await expect(slider).toHaveValue(before);
+
+    await input.setInputFiles('tests/fixtures/car-dirty.jpg');
+    await expect(notice).toContainText('사진 오염도 분석 완료', { timeout: 30_000 });
+    expect(Number(await slider.inputValue())).toBeGreaterThanOrEqual(50);
+
+    await input.setInputFiles('tests/fixtures/car-clean.jpg');
+    await expect(notice).toContainText(/분석 완료: 오염도 (\d|10)%/, { timeout: 30_000 });
+    expect(Number(await slider.inputValue())).toBeLessThanOrEqual(10);
+    await completeWashBay(page);
   });
 
   test('T5-3: Car Washes menu tab filters hand/automatic wash, sorts by rating, and switches regions', async ({

@@ -163,7 +163,6 @@ const NAVER_STUDIO_MAP: Readonly<Record<string, string>> = {
   'chevrolet-tahoe': '/cars/naver/chevrolet-tahoe.png',
   'hyundai-nexo': '/cars/naver/hyundai-nexo-2027.png',
   'hyundai-genesis-coupe': '/cars/naver/hyundai-genesis-coupe.png',
-  'hyundai-i30': '/cars/naver/hyundai-i30.png',
   'hyundai-porter2': '/cars/naver/hyundai-porter2.png',
   'kia-tasman': '/cars/naver/kia-tasman-2026.png',
   'genesis-gv80-coupe': '/cars/naver/genesis-gv80-coupe.png',
@@ -213,8 +212,6 @@ const SINGLE_STUDIO_IDS = new Set([
   'kia-k3',
   'hyundai-veloster-n',
   'kgm-korando',
-  'chevrolet-malibu',
-  'chevrolet-camaro',
   'tesla-model-y',
   'tesla-model-3',
   'bmw-5-series',
@@ -227,12 +224,68 @@ const SINGLE_STUDIO_IDS = new Set([
 ]);
 
 // Vehicles with locally rendered 940x515 RGBA transparent studio cutouts
+/** Generated from reference photos (vehicle-originals/), not photographs of a real car */
+const GENERATED_STUDIO_IDS = new Set([
+  'audi-a4-b8',
+  'benz-amg-glc43',
+  'benz-slk-slc',
+  'bmw-3-series-gt',
+  'bmw-i3',
+  'bmw-i8',
+  'bmw-xm',
+  'chevrolet-camaro',
+  'chevrolet-captiva',
+  'chevrolet-cruze',
+  'chevrolet-equinox',
+  'chevrolet-impala',
+  'chevrolet-malibu',
+  'chevrolet-orlando',
+  'chevrolet-trax-1st',
+  'genesis-eq900',
+  'hyundai-avante-hd',
+  'hyundai-grandeur-tg',
+  'hyundai-i30',
+  'hyundai-kona-n',
+  'hyundai-maxcruz',
+  'hyundai-santafe-cm',
+  'hyundai-sonata-nf',
+  'hyundai-tucson-ix',
+  'kgm-chairman-w',
+  'kgm-korando-c',
+  'kgm-korando-sports',
+  'kgm-korando-turismo',
+  'kgm-rexton-w',
+  'kia-carnival-vq',
+  'kia-carnival-yp',
+  'kia-k3-yd',
+  'kia-pride',
+  'kia-stonic',
+  'renault-qm3',
+  'renault-qm5',
+  'renault-sm3',
+  'renault-sm7',
+]);
+
+export function isGeneratedVehicleImage(vehicleId: string): boolean {
+  return GENERATED_STUDIO_IDS.has(vehicleId);
+}
+
+/** Browsers keep /cars files for a year, so raise this after replacing a photo under the same name */
+const PHOTO_VERSION = '?v=2';
+
+/** Picture of where the body is painted (white), made by scripts/make-paint-areas.py */
+export function getPaintAreaSrc(photoSrc: string): string | null {
+  const vehicleId = /^\/cars\/([^/]+)\/studio\.png(?:\?|$)/.exec(photoSrc)?.[1];
+  return vehicleId && isGeneratedVehicleImage(vehicleId)
+    ? photoSrc.replace('/studio.png', '/paint-area.png')
+    : null;
+}
+
 const STUDIO_PNG_IDS = new Set([
   // Hyundai (24)
   'hyundai-avante-n',
   'hyundai-ioniq-6-n',
   'hyundai-casper-electric',
-  'hyundai-kona-n',
   'hyundai-porter2-electric',
   'hyundai-staria-cargo',
   'hyundai-solati',
@@ -246,9 +299,7 @@ const STUDIO_PNG_IDS = new Set([
   'hyundai-santafe-tm',
   'hyundai-santafe-dm',
   'hyundai-tucson-tl',
-  'hyundai-tucson-ix',
   'hyundai-veracruz',
-  'hyundai-maxcruz',
   'hyundai-i40',
   'hyundai-aslan',
   'hyundai-accent',
@@ -265,7 +316,6 @@ const STUDIO_PNG_IDS = new Set([
   'kia-k3-gt',
   'kia-soul',
   'kia-carens',
-  'kia-pride',
   'kia-forte',
   'kia-opirus',
   'kia-k5-jf',
@@ -276,7 +326,6 @@ const STUDIO_PNG_IDS = new Set([
   'kia-sorento-r',
   'kia-sportage-ql',
   'kia-sportage-r',
-  'kia-carnival-yp',
   // Genesis (8)
   'genesis-g80-ev',
   'genesis-gv70-ev',
@@ -285,7 +334,6 @@ const STUDIO_PNG_IDS = new Set([
   'genesis-bh',
   'genesis-dh',
   'genesis-g80-dh',
-  'genesis-eq900',
   // BMW (29)
   'bmw-1-series',
   'bmw-2-series-coupe',
@@ -308,14 +356,10 @@ const STUDIO_PNG_IDS = new Set([
   'bmw-m8',
   'bmw-x5-m',
   'bmw-x6-m',
-  'bmw-xm',
   'bmw-5-series-g30',
   'bmw-5-series-f10',
   'bmw-3-series-f30',
   'bmw-3-series-e90',
-  'bmw-3-series-gt',
-  'bmw-i3',
-  'bmw-i8',
   // Mercedes-Benz (28)
   'benz-gla',
   'benz-glb',
@@ -336,14 +380,12 @@ const STUDIO_PNG_IDS = new Set([
   'benz-amg-e53',
   'benz-amg-cla45',
   'benz-amg-a45',
-  'benz-amg-glc43',
   'benz-amg-gle53',
   'benz-e-class-w213',
   'benz-e-class-w212',
   'benz-c-class-w205',
   'benz-c-class-w204',
   'benz-s-class-w222',
-  'benz-slk-slc',
   'benz-glk',
   // Audi (19)
   'audi-a3',
@@ -364,7 +406,6 @@ const STUDIO_PNG_IDS = new Set([
   'audi-tt',
   'audi-r8',
   'audi-a6-c7',
-  'audi-a4-b8',
 ]);
 
 const HYUNDAI_DEFAULT_CALIBRATION: TurntableCalibration = {
@@ -580,7 +621,7 @@ export function getVehicleTurntableData(vehicleId: string): VehicleTurntableData
           degree: 320,
           labelKo: '네이버 공식 스튜디오 뷰',
           angleGroup: 'front',
-          src: naverSrc,
+          src: naverSrc + PHOTO_VERSION,
           isCutout: true,
         },
       ],
@@ -589,7 +630,7 @@ export function getVehicleTurntableData(vehicleId: string): VehicleTurntableData
   }
 
   if (SINGLE_STUDIO_IDS.has(vehicleId)) {
-    const src = `/cars/${vehicleId}/studio_framed.png`;
+    const src = `/cars/${vehicleId}/studio_framed.png${PHOTO_VERSION}`;
     const deg = SINGLE_STUDIO_DEGREE_OVERRIDES[vehicleId] ?? 45;
     return {
       mode: 'studio3d',
@@ -607,8 +648,8 @@ export function getVehicleTurntableData(vehicleId: string): VehicleTurntableData
     };
   }
 
-  if (STUDIO_PNG_IDS.has(vehicleId)) {
-    const src = `/cars/${vehicleId}/studio.png`;
+  if (isGeneratedVehicleImage(vehicleId) || STUDIO_PNG_IDS.has(vehicleId)) {
+    const src = `/cars/${vehicleId}/studio.png${PHOTO_VERSION}`;
     const deg = 320;
     return {
       mode: 'studio3d',

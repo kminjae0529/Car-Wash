@@ -46,7 +46,7 @@ describe('source photo paint', () => {
   it('has every referenced photo file on disk', () => {
     for (const { id } of VEHICLE_MODELS) {
       for (const { src } of getVehicleTurntableData(id).frames) {
-        expect(existsSync(path.join(process.cwd(), 'public', src)), src).toBe(true);
+        expect(existsSync(path.join(process.cwd(), 'public', src.split('?')[0]!)), src).toBe(true);
       }
     }
   });
@@ -69,6 +69,8 @@ describe('source photo paint', () => {
     expect(color('benz-e-class', 'polar-white')).toBe(true);
     expect(color('benz-e-class', 'nautic-blue')).toBe(false);
     expect(color('hyundai-ioniq-5', 'lucid-blue')).toBe(false);
+    // Dark as well, but this image knows where its paint is
+    expect(color('renault-sm7', 'white-pearl')).toBe(false);
   });
 
   it('uses the measured paint when a colored body was detected as neutral', () => {

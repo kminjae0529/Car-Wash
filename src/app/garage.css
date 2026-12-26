@@ -789,7 +789,9 @@
   :root { --content:calc(100% - 36px); }
   html { scroll-padding-block:112px; }
   .site-bar { flex-wrap:wrap; height:auto; gap:0; padding-top:6px; }
-  .site-nav { width:100%; justify-content:space-between; gap:0; height:48px; }
+  .site-nav { width:100%; justify-content:space-between; gap:8px; height:48px; overflow-x:auto; scrollbar-width:none; }
+  .nav-link { flex-shrink:0; }
+  .nav-link[aria-current]::after { bottom:0; }
   .switch-car { padding-left:0; gap:5px; }
   .switch-car .block { max-width:32vw; font-size:13px; }
   .studio { background: linear-gradient(#f4f3ef 25%, #f4f3efc9 40%, transparent 70%),
@@ -845,4 +847,8 @@
   .wordmark svg { width:26px; }
   .nav-link { font-size:14px; }
   .part-options { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+
+@media (max-width:400px) {
+  .nav-link { font-size:13px; }
 }

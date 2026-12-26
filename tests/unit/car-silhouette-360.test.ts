@@ -1,3 +1,4 @@
+import { existsSync, readdirSync } from 'node:fs';
 import fs from 'node:fs';
 import path from 'node:path';
 import React from 'react';
@@ -19,7 +20,7 @@ import {
   MyCarToolbarWidget,
 } from '@/components/features/MyCarMiniWidget';
 import { getVehicleColorPresets } from '@/data/vehicle-colors';
-import { getVehicleTurntableData } from '@/data/vehicle-photos';
+import { getVehicleTurntableData, isGeneratedVehicleImage } from '@/data/vehicle-photos';
 import { VEHICLE_MODELS } from '@/data/vehicles';
 import { describeDirtStatus } from '@/lib/dirt-analyzer';
 
@@ -286,5 +287,20 @@ describe('CarSilhouette360 & MyCarMiniWidget: SSR Rendering, Matte, Zero Paid AP
       'utf8',
     );
     expect(source).toContain('}, [autoSpin, viewMode, isVr360]);');
+  });
+});
+
+describe('generated vehicle images', () => {
+  it('has a cut-out image file for every generated car and says that it is not a photo', () => {
+    const ids = readdirSync('vehicle-originals')
+      .filter((name) => name.endsWith('.png'))
+      .map((name) => name.slice(0, -'.png'.length));
+    for (const id of ids.filter(isGeneratedVehicleImage)) {
+      const src = getVehicleTurntableData(id).frames[0]?.src.split('?')[0];
+      expect(src).toBe(`/cars/${id}/studio.png`);
+      expect(existsSync(`public${src}`)).toBe(true);
+    }
+    expect(ids.filter(isGeneratedVehicleImage).length).toBeGreaterThanOrEqual(38);
+    expect(isGeneratedVehicleImage('hyundai-ioniq-5')).toBe(false);
   });
 });

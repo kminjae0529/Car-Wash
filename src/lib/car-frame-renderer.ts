@@ -4,9 +4,11 @@
  * same photo, OEM paint and dirt pixels appear in both places.
  */
 import {
+  getPaintAreaSrc,
   type TurntableFrame,
   type VehicleTurntableData,
 } from '@/data/vehicle-photos';
+import { getPhotoPlates } from '@/data/vehicle-photo-plates';
 import { renderProceduralDirtCanvas } from '@/lib/car-dirt-renderer';
 import type { CarMesh } from '@/lib/car-surface';
 import type { CarColorPreset } from '@/lib/car-garage-storage';
@@ -17,6 +19,7 @@ import {
   recolorCarImageToCanvas,
 } from '@/lib/car-paint-recolor';
 import { getPartDirtLevels } from '@/lib/dirt-analyzer';
+import { repaintWithArea, setPaintArea } from '@/lib/paint-area';
 import type { DirtAnalysisResult } from '@/types/wash';
 
 const MAX_SHARED_IMAGE_CACHE = 96;
@@ -33,6 +36,23 @@ export function getLoadedSharedCarImage(src: string): HTMLImageElement | undefin
   return undefined;
 }
 
+function fetchImage(
+  src: string,
+  priority: 'high' | 'low' | 'auto',
+): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new window.Image();
+    img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+    if ('fetchPriority' in img) {
+      img.fetchPriority = priority;
+    }
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`Failed to load vehicle image: ${src}`));
+    img.src = src;
+  });
+}
+
 export function loadSharedCarImage(
   src: string,
   priority: 'high' | 'low' | 'auto' = 'auto',
@@ -45,15 +65,16 @@ export function loadSharedCarImage(
   if (existingPromise) {
     return existingPromise;
   }
-  const promise = new Promise<HTMLImageElement>((resolve, reject) => {
-    const img = new window.Image();
-    img.crossOrigin = 'anonymous';
-    img.decoding = 'async';
-    if ('fetchPriority' in img) {
-      img.fetchPriority = priority;
-    }
-    img.onload = () => {
-      inflightImageLoads.delete(src);
+  const areaSrc = getPaintAreaSrc(src);
+  const promise = Promise.all([
+    fetchImage(src, priority),
+    // Without this file the paint is detected in the photo, so the car still shows up
+    areaSrc ? fetchImage(areaSrc, priority).catch(() => null) : null,
+  ])
+    .then(([img, area]) => {
+      if (area) {
+        setPaintArea(img, area);
+      }
       if (loadedImageCache.size >= MAX_SHARED_IMAGE_CACHE) {
         const oldestKey = loadedImageCache.keys().next().value;
         if (oldestKey !== undefined) {
@@ -61,14 +82,9 @@ export function loadSharedCarImage(
         }
       }
       loadedImageCache.set(src, img);
-      resolve(img);
-    };
-    img.onerror = () => {
-      inflightImageLoads.delete(src);
-      reject(new Error(`Failed to load vehicle image: ${src}`));
-    };
-    img.src = src;
-  });
+      return img;
+    })
+    .finally(() => inflightImageLoads.delete(src));
   inflightImageLoads.set(src, promise);
   return promise;
 }
@@ -184,6 +200,18 @@ export function drawSourceToCanvas(
   ctx.drawImage(source, 0, 0, targetW, targetH);
 }
 
+/** Blurred plates are as smooth as paint and get its color, so show them as in the photo again */
+export function restorePlates(canvas: HTMLCanvasElement, photo: HTMLImageElement): void {
+  const plates = getPhotoPlates(photo.src);
+  const ctx = plates.length > 0 && canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.save();
+  ctx.scale(canvas.width / photo.naturalWidth, canvas.height / photo.naturalHeight);
+  ctx.clip(new Path2D(plates.map((corners) => `M${corners.join('L')}Z`).join('')));
+  ctx.drawImage(photo, 0, 0);
+  ctx.restore();
+}
+
 export function computeBoundedSize(
   natW: number,
   natH: number,
@@ -216,11 +244,24 @@ export function paintVehicleFrame(
 ): boolean {
   const { color, isMatte, renderStateKey, canonicalProfileKey, maxDimension } =
     options;
+  const isShownAsIs = isPhotoShownAsIs(color, isMatte, canonicalProfileKey);
+  const { width, height } = computeBoundedSize(
+    img.naturalWidth || img.width || 940,
+    img.naturalHeight || img.height || 515,
+    maxDimension,
+  );
+  const exact = isShownAsIs
+    ? null
+    : repaintWithArea(img, { hex: color.hex, isMatte, width, height });
+  if (exact) {
+    drawSourceToCanvas(canvas, exact, width, height);
+    return true;
+  }
   if (!getCanonicalBaseProfile(canonicalProfileKey)) {
     primeCanonicalBaseProfile(img, canonicalProfileKey);
   }
   const needsRecolor =
-    !isPhotoShownAsIs(color, isMatte, canonicalProfileKey) &&
+    !isShownAsIs &&
     needsBodyPaintRecolorForImage(img, color.id, color.hex, {
       isMatte,
       canonicalProfileKey,
@@ -240,13 +281,9 @@ export function paintVehicleFrame(
         resultCanvas.width,
         resultCanvas.height,
       );
+      restorePlates(canvas, img);
     }
   } else {
-    const { width, height } = computeBoundedSize(
-      img.naturalWidth || img.width || 940,
-      img.naturalHeight || img.height || 515,
-      maxDimension,
-    );
     drawSourceToCanvas(canvas, img, width, height);
   }
   return needsRecolor;

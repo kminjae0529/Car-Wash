@@ -80,13 +80,13 @@ import {
   CAR_PART_META,
   CAR_PART_META_MAP,
   DIRT_MARKER_MIN_SCORE,
-  analyzeCarPhotoFile,
   createCleanDirtResult,
   createManualDirtResult,
   createPartDirtResult,
   getPartDirtLevels,
-  resizeImageFileToDataUrl,
 } from '@/lib/dirt-analyzer';
+import { describeAnglePhotoScan, saveAnglePhoto, scanAnglePhoto } from '@/lib/angle-photos';
+import { scanCarDirt } from '@/lib/photo-dirt-scanner';
 import type {
   CarAngleId,
   CarPartId,
@@ -253,21 +253,24 @@ export function MyCarGarageWidget({
     setIsAnalyzing(true);
     setStatusNotice(null);
     try {
-      const [analysis, preview] = await Promise.all([
-        analyzeCarPhotoFile(file),
-        resizeImageFileToDataUrl(file, 320, 0.7),
-      ]);
+      const isVideo = file.type.startsWith('video/');
+      const { partDirt: measured, preview, photoCount } = await scanCarDirt(file, (done, total) =>
+        setStatusNotice(`영상을 살펴보는 중입니다 (${done + 1}/${total}).`),
+      );
+      const analysis = createPartDirtResult(measured);
       updateGarage((prev) => ({
         ...prev,
         dirt: analysis,
         lastDirtPhotoPreview: preview,
       }));
       setStatusNotice(
-        `사진 오염도 분석 완료: 오염도 ${analysis.overallDirtScore}% (${analysis.statusLabel}) — 메인 차량에 반영되었습니다.`,
+        `${isVideo ? `영상 속 장면 ${photoCount}개` : '사진'} 오염도 분석 완료: 오염도 ${analysis.overallDirtScore}% (${analysis.statusLabel})를 차량에 반영했습니다. 다르면 직접 선택해 고칠 수 있습니다.`,
       );
-    } catch {
+    } catch (error) {
       setStatusNotice(
-        '사진을 분석할 수 없습니다. JPG/PNG 이미지를 선택해 주세요.',
+        error instanceof Error
+          ? error.message
+          : '사진을 분석할 수 없습니다. 다른 사진을 선택해 주세요.',
       );
     } finally {
       setIsAnalyzing(false);
@@ -284,19 +287,12 @@ export function MyCarGarageWidget({
       return;
     }
     try {
-      const resized = await resizeImageFileToDataUrl(file, 720, 0.78);
-      updateGarage((prev) => ({
-        ...prev,
-        viewMode: 'photos',
-        photos: {
-          ...prev.photos,
-          [angle]: resized,
-        },
-      }));
+      await saveAnglePhoto(vehicle.id, angle, file);
       setGarageViewAngle(vehicle.id, angle);
-      setStatusNotice(
-        `${SHORT_ANGLE_LABELS[angle]} 사진이 360° 내 차 위젯에 등록되었습니다.`,
-      );
+      const saved = `${SHORT_ANGLE_LABELS[angle]} 사진이 360° 내 차 위젯에 등록되었습니다.`;
+      setStatusNotice(`${saved} 오염도를 재는 중입니다.`);
+      const result = await describeAnglePhotoScan(scanAnglePhoto(vehicle.id, angle, file));
+      setStatusNotice(`${saved} ${result}`);
     } catch {
       setStatusNotice('사진 등록에 실패했습니다. 다른 이미지를 시도해 주세요.');
     }
@@ -894,6 +890,7 @@ export function MyCarGarageWidget({
                   }
                   viewMode={garageState.viewMode}
                   photos={garageState.photos}
+                  photoScans={garageState.photoScans}
                   dirt={dirt}
                   dirtSeed={dirtSeed}
                   overridePhotoSrc={overridePhotoSrc}
@@ -1256,7 +1253,6 @@ export function MyCarGarageWidget({
         ref={quickPhotoInputRef}
         type="file"
         accept="image/*"
-        capture="environment"
         onChange={(e) => {
           setEditorOpen(true);
           void handleUploadAnglePhoto(activeAngle, e);
@@ -1287,7 +1283,7 @@ export function MyCarGarageWidget({
                   </span>
                 </h3>
                 <p className="mt-1 text-xs text-slate-600">
-                  사진으로 오염도를 자동 측정하거나, 베이에서 부위를 직접 선택해 오염도를 조절해 보세요.
+                  사진이나 영상으로 오염도를 자동 측정하거나, 베이에서 부위를 직접 선택해 오염도를 조절해 보세요.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1316,8 +1312,7 @@ export function MyCarGarageWidget({
             <input
               ref={dirtInputRef}
               type="file"
-              accept="image/*"
-              capture="environment"
+              accept="image/*,video/*"
               onChange={(e) => void handleAnalyzeDirtPhoto(e)}
               data-testid="dirt-photo-input"
               className="sr-only"
@@ -1346,10 +1341,10 @@ export function MyCarGarageWidget({
                 </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-bold text-slate-900">
-                    사진으로 오염 표시
+                    사진 · 영상으로 오염 표시
                   </span>
                   <span className="block text-[11px] leading-snug text-slate-600">
-                    차량 사진을 촬영·업로드해 오염도를 자동 분석합니다.
+                    찍은 사진이나 영상에서 차를 찾아 부위별 오염도를 잽니다.
                   </span>
                 </span>
               </button>
@@ -1389,10 +1384,10 @@ export function MyCarGarageWidget({
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <p className="text-sm font-bold text-amber-950">
-                      차량 사진 자동 오염도 스캔
+                      사진 · 영상 자동 오염도 분석
                     </p>
                     <p className="mt-1 text-xs text-amber-900/80">
-                      실제 차량 외관 사진을 올리면 먼지·진흙·물때·벌레·휠 분진을 자동 분석해 3D 차량에 바로 반영합니다.
+                      차 전체가 보이는 사진이나 영상을 올리면 배경을 지우고 차에 묻은 먼지와 흙을 부위별로 재서 3D 차량에 반영합니다. 파일은 기기 밖으로 나가지 않습니다.
                     </p>
                   </div>
                   <button
@@ -1404,8 +1399,8 @@ export function MyCarGarageWidget({
                   >
                     <Camera className="h-4 w-4" aria-hidden="true" />
                     {isAnalyzing
-                      ? '사진 오염도 분석 중...'
-                      : '차량 사진 촬영 / 업로드'}
+                      ? '오염도 분석 중...'
+                      : '촬영하거나 앨범에서 선택'}
                   </button>
                 </div>
 

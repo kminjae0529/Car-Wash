@@ -1,5 +1,6 @@
 // 맥 상단바의 빈 공간에 "나만의 자동차"를 보여 주는 앱.
 // 차를 누르면 바로 아래에 꾸미기 화면이 열리고, 그 안에서 차량 선택과 튜닝을 한다.
+// 꾸미기 화면은 다른 앱 위에 계속 떠 있는 창으로 띄워 둘 수도 있다.
 import AppKit
 import Network
 import ServiceManagement
@@ -19,6 +20,8 @@ private enum Saved {
     static let dirt = "dirtScore"
     static let hidesWash = "hidesWashInfo"
     static let askedLogin = "loginItemWasSet"
+    static let floats = "floatsOnScreen"
+    static let hasShown = "studioWasShown"
 }
 
 /// 웹의 `CarBarUpdateSchema`(src/types/wash.ts)와 같은 형식
@@ -75,10 +78,13 @@ private enum Receipt {
     case accepted, stale, unreadable
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler,
+    WKNavigationDelegate, WKUIDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
     private var webView: WKWebView!
+    /// 다른 앱을 쓰는 동안에도 맨 위에 보이는 창
+    private lazy var panel = makePanel()
     private var listener: NWListener?
     private var isPageReady = false
     private let defaults = UserDefaults.standard
@@ -95,11 +101,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         startSyncServer()
         loadStudio()
         startAtLoginOnFirstRun()
+        if defaults.bool(forKey: Saved.floats) {
+            showPanel()
+        } else if !defaults.bool(forKey: Saved.hasShown) {
+            // 처음 켠 사람이 어디를 눌러야 하는지 알 수 있게 한 번 열어 준다
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.showPopover() }
+        }
+        defaults.set(true, forKey: Saved.hasShown)
         // 날짜가 바뀌거나 잠자기에서 깨면 남은 날을 다시 센다
         NotificationCenter.default.addObserver(
             self, selector: #selector(refreshLater), name: .NSCalendarDayChanged, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(refreshLater), name: NSWorkspace.didWakeNotification, object: nil)
+    }
+
+    /// 앱을 다시 열면 창으로 보여 준다. 상단바가 꽉 차거나 노치에 가려 차가 안 보일 때도 쓸 수 있다
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        setFloating(true)
+        return false
     }
 
     // MARK: 상단바
@@ -186,14 +205,86 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc private func handleClick() {
         if NSApp.currentEvent?.type == .rightMouseUp {
             showMenu()
+        } else if defaults.bool(forKey: Saved.floats) {
+            if panel.isVisible { panel.orderOut(nil) } else { showPanel() }
         } else if popover.isShown {
             popover.performClose(nil)
-        } else if let button = statusItem.button {
-            if !isPageReady { loadStudio() }
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            NSApp.activate(ignoringOtherApps: true)
-            popover.contentViewController?.view.window?.makeKey()
+        } else {
+            showPopover()
         }
+    }
+
+    private func showPopover() {
+        guard let button = statusItem.button, let controller = popover.contentViewController else { return }
+        if !isPageReady { loadStudio() }
+        host(webView, in: controller.view)
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        NSApp.activate(ignoringOtherApps: true)
+        controller.view.window?.makeKey()
+    }
+
+    // MARK: 화면 위에 띄우는 창
+
+    private func makePanel() -> NSPanel {
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 420, height: 600),
+            styleMask: [.titled, .closable, .resizable, .nonactivatingPanel],
+            backing: .buffered, defer: true)
+        panel.title = "나만의 자동차"
+        panel.level = .floating
+        // 모든 데스크탑과 전체 화면 앱 위에서도 보이게 한다
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        panel.contentMinSize = NSSize(width: 340, height: 480)
+        panel.delegate = self
+        // 처음에는 상단바 바로 아래 오른쪽에 두고, 그 뒤에는 옮긴 자리와 크기를 기억한다
+        if !panel.setFrameUsingName("CarBarPanel"), let area = NSScreen.main?.visibleFrame {
+            panel.setFrameTopLeftPoint(NSPoint(x: area.maxX - panel.frame.width - 16, y: area.maxY - 8))
+        }
+        panel.setFrameAutosaveName("CarBarPanel")
+        return panel
+    }
+
+    private func showPanel() {
+        guard let content = panel.contentView else { return }
+        popover.performClose(nil)
+        if !isPageReady { loadStudio() }
+        host(webView, in: content)
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    /// 꾸미기 화면은 하나뿐이라 상단바 아래 창과 떠 있는 창이 번갈아 쓴다
+    private func host(_ view: NSView, in container: NSView) {
+        guard view.superview !== container else { return }
+        view.removeFromSuperview()
+        view.frame = container.bounds
+        view.autoresizingMask = [.width, .height]
+        container.addSubview(view)
+    }
+
+    private func setFloating(_ floats: Bool) {
+        defaults.set(floats, forKey: Saved.floats)
+        if floats { showPanel() } else { panel.orderOut(nil) }
+        tellPageWhetherItFloats()
+    }
+
+    @objc private func toggleFloating() {
+        setFloating(!defaults.bool(forKey: Saved.floats))
+    }
+
+    /// 창의 닫기 단추를 누르면 다시 상단바 아래에서 열리게 한다
+    func windowWillClose(_ notification: Notification) {
+        defaults.set(false, forKey: Saved.floats)
+        tellPageWhetherItFloats()
+    }
+
+    private func tellPageWhetherItFloats() {
+        guard isPageReady else { return }
+        webView.callAsyncJavaScript(
+            "window.dispatchEvent(new CustomEvent('car-bar-floating', { detail: floats }))",
+            arguments: ["floats": defaults.bool(forKey: Saved.floats)],
+            in: nil, in: .page, completionHandler: nil)
     }
 
     private func showMenu() {
@@ -201,6 +292,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         menu.addItem(withTitle: "새로고침", action: #selector(loadStudio), keyEquivalent: "").target = self
         menu.addItem(withTitle: "사이트 주소 바꾸기…", action: #selector(changeSite), keyEquivalent: "").target = self
         menu.addItem(.separator())
+        let floating = menu.addItem(
+            withTitle: "화면 위에 띄워 두기", action: #selector(toggleFloating), keyEquivalent: "")
+        floating.target = self
+        floating.state = defaults.bool(forKey: Saved.floats) ? .on : .off
         let wash = menu.addItem(withTitle: "세차 정보 표시", action: #selector(toggleWashInfo), keyEquivalent: "")
         wash.target = self
         wash.state = defaults.bool(forKey: Saved.hidesWash) ? .off : .on
@@ -285,7 +380,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         webView.navigationDelegate = self
         webView.uiDelegate = self
         let controller = NSViewController()
-        controller.view = webView
+        controller.view = NSView(frame: webView.frame)
+        host(webView, in: controller.view)
         popover.contentViewController = controller
         popover.contentSize = webView.frame.size
         popover.behavior = .transient
@@ -302,6 +398,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         isPageReady = webView.url?.host == site.host
         shareTunedCarWithPage()
+        tellPageWhetherItFloats()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -325,6 +422,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let text = message.body as? String else { return }
+        if text == "toggle-floating" { return toggleFloating() }
         _ = receive(Data(text.utf8), isOwnPage: true)
     }
 

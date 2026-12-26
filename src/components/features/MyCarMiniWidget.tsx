@@ -144,6 +144,7 @@ export function MyCarToolbarWidget({
             studioTiltDeg={studioTiltDeg}
             viewMode={garageState.viewMode}
             photos={garageState.photos}
+            photoScans={garageState.photoScans}
             dirt={dirt}
             dirtSeed={dirtSeed}
             overridePhotoSrc={overridePhotoSrc}
@@ -256,6 +257,7 @@ export function MyCarToolbarWidget({
             }
             viewMode={garageState.viewMode}
             photos={garageState.photos}
+            photoScans={garageState.photoScans}
             dirt={dirt}
             dirtSeed={dirtSeed}
             overridePhotoSrc={overridePhotoSrc}
@@ -540,6 +542,7 @@ export function MyCarMiniWidget({
         }
         viewMode={garageState.viewMode}
         photos={garageState.photos}
+        photoScans={garageState.photoScans}
         dirt={dirt}
         dirtSeed={dirtSeed}
         overridePhotoSrc={overridePhotoSrc}

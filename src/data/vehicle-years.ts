@@ -13,6 +13,7 @@ export interface VehicleYearVariant {
   naverQuery: string;
 }
 
+/** The first entry is the default: list the year shown in the vehicle's image first. */
 const CUSTOM_YEAR_VARIANTS: Readonly<Record<string, readonly VehicleYearVariant[]>> = {
   'hyundai-ioniq-5': [
     { id: '2025-2026', yearLabel: '2025~2026년형 (더 뉴)', generationNote: 'NE1 PE · 360° VR', naverQuery: '2025 현대 아이오닉5' },
@@ -115,9 +116,30 @@ const CUSTOM_YEAR_VARIANTS: Readonly<Record<string, readonly VehicleYearVariant[
     { id: '2015-2019', yearLabel: '2015~2019년형 (SM5 노바)', generationNote: 'L43 PE2 (단종)', naverQuery: '2018 르노삼성 SM5' },
     { id: '2010-2014', yearLabel: '2010~2014년형 (뉴 SM5 플래티넘)', generationNote: 'L43 (단종)', naverQuery: '2013 르노삼성 SM5' },
   ],
+  'renault-sm3': [
+    { id: '2014-2019', yearLabel: '2014~2019년형 (SM3 네오)', generationNote: 'L38 PE2 (단종)', naverQuery: '2016 르노삼성 SM3 네오' },
+    { id: '2012-2014', yearLabel: '2012~2014년형 (뉴 SM3)', generationNote: 'L38 PE (단종)', naverQuery: '2013 르노삼성 뉴 SM3' },
+    { id: '2009-2012', yearLabel: '2009~2012년형 (2세대 초기형)', generationNote: 'L38 (단종)', naverQuery: '2010 르노삼성 SM3' },
+  ],
+  'renault-sm7': [
+    { id: '2014-2019', yearLabel: '2014~2019년형 (SM7 노바)', generationNote: 'L47 PE (단종)', naverQuery: '2016 르노삼성 SM7 노바' },
+    { id: '2011-2014', yearLabel: '2011~2014년형 (올 뉴 SM7)', generationNote: 'L47 (단종)', naverQuery: '2012 르노삼성 올 뉴 SM7' },
+  ],
+  'renault-qm3': [
+    { id: '2013-2017', yearLabel: '2013~2017년형 (초기형)', generationNote: 'J87 (단종)', naverQuery: '2015 르노삼성 QM3' },
+    { id: '2017-2020', yearLabel: '2017~2020년형 (뉴 QM3)', generationNote: 'J87 PE (단종)', naverQuery: '2018 르노삼성 뉴 QM3' },
+  ],
+  'renault-qm5': [
+    { id: '2014-2016', yearLabel: '2014~2016년형 (QM5 네오)', generationNote: 'H45 PE2 (단종)', naverQuery: '2015 르노삼성 QM5 네오' },
+    { id: '2011-2013', yearLabel: '2011~2013년형 (뉴 QM5)', generationNote: 'H45 PE (단종)', naverQuery: '2012 르노삼성 뉴 QM5' },
+    { id: '2007-2011', yearLabel: '2007~2011년형 (초기형)', generationNote: 'H45 (단종)', naverQuery: '2009 르노삼성 QM5' },
+  ],
   'chevrolet-malibu': [
     { id: '2019-2022', yearLabel: '2019~2022년형 (더 뉴 말리부)', generationNote: '9세대 PE (단종)', naverQuery: '2021 쉐보레 말리부' },
     { id: '2016-2018', yearLabel: '2016~2018년형 (올 뉴 말리부)', generationNote: '9세대 (단종)', naverQuery: '2017 쉐보레 말리부' },
+  ],
+  'chevrolet-cruze': [
+    { id: '2017-2018', yearLabel: '2017~2018년형 (올 뉴 크루즈)', generationNote: '2세대 J400 (단종)', naverQuery: '2017 쉐보레 올 뉴 크루즈' },
   ],
   'chevrolet-spark': [
     { id: '2018-2022', yearLabel: '2018~2022년형 (더 뉴 스파크)', generationNote: 'M400 PE (단종)', naverQuery: '2021 쉐보레 스파크' },
@@ -126,6 +148,48 @@ const CUSTOM_YEAR_VARIANTS: Readonly<Record<string, readonly VehicleYearVariant[
   'chevrolet-camaro': [
     { id: '2019-2021', yearLabel: '2019~2021년형 (더 뉴 카마로 SS)', generationNote: '6세대 PE (단종)', naverQuery: '2020 쉐보레 카마로 SS' },
     { id: '2016-2018', yearLabel: '2016~2018년형 (카마로 SS)', generationNote: '6세대 (단종)', naverQuery: '2017 쉐보레 카마로 SS' },
+  ],
+  'chevrolet-orlando': [
+    { id: '2011-2018', yearLabel: '2011~2018년형 (올란도)', generationNote: 'J309 (단종)', naverQuery: '2015 쉐보레 올란도' },
+  ],
+  'chevrolet-trax-1st': [
+    { id: '2016-2022', yearLabel: '2016~2022년형 (더 뉴 트랙스)', generationNote: '1세대 PE (단종)', naverQuery: '2018 쉐보레 더 뉴 트랙스' },
+    { id: '2013-2016', yearLabel: '2013~2016년형 (초기형)', generationNote: '1세대 (단종)', naverQuery: '2014 쉐보레 트랙스' },
+  ],
+  'chevrolet-captiva': [
+    { id: '2011-2015', yearLabel: '2011~2015년형 (초기형)', generationNote: 'C140 (단종)', naverQuery: '2013 쉐보레 캡티바' },
+    { id: '2016-2018', yearLabel: '2016~2018년형 (부분변경)', generationNote: 'C140 PE (단종)', naverQuery: '2017 쉐보레 캡티바' },
+  ],
+  'chevrolet-equinox': [
+    { id: '2018-2021', yearLabel: '2018~2021년형 (초기형)', generationNote: '3세대 (단종)', naverQuery: '2018 쉐보레 이쿼녹스' },
+    { id: '2022-2025', yearLabel: '2022~2025년형 (부분변경)', generationNote: '3세대 PE (단종)', naverQuery: '2022 쉐보레 이쿼녹스' },
+  ],
+  'chevrolet-impala': [
+    { id: '2015-2020', yearLabel: '2015~2020년형 (임팔라)', generationNote: '10세대 (단종)', naverQuery: '2016 쉐보레 임팔라' },
+  ],
+
+  // 쌍용 (KGM) 단종 모델
+  'kgm-korando-c': [
+    { id: '2017-2019', yearLabel: '2017~2019년형 (뉴 스타일 코란도 C)', generationNote: 'C200 PE2 (단종)', naverQuery: '2018 쌍용 뉴 스타일 코란도 C' },
+    { id: '2013-2016', yearLabel: '2013~2016년형 (뉴 코란도 C)', generationNote: 'C200 PE (단종)', naverQuery: '2015 쌍용 뉴 코란도 C' },
+    { id: '2011-2013', yearLabel: '2011~2013년형 (초기형)', generationNote: 'C200 (단종)', naverQuery: '2012 쌍용 코란도 C' },
+  ],
+  'kgm-korando-sports': [
+    { id: '2016-2017', yearLabel: '2016~2017년형 (더 뉴 코란도 스포츠 2.2)', generationNote: 'Q150 PE (단종)', naverQuery: '2017 쌍용 코란도 스포츠' },
+    { id: '2012-2016', yearLabel: '2012~2016년형 (초기형)', generationNote: 'Q150 (단종)', naverQuery: '2014 쌍용 코란도 스포츠' },
+  ],
+  'kgm-korando-turismo': [
+    { id: '2013-2017', yearLabel: '2013~2017년형 (초기형)', generationNote: 'A150 (단종)', naverQuery: '2015 쌍용 코란도 투리스모' },
+    { id: '2018-2019', yearLabel: '2018~2019년형 (부분변경)', generationNote: 'A150 PE (단종)', naverQuery: '2018 쌍용 코란도 투리스모' },
+  ],
+  'kgm-rexton-w': [
+    { id: '2015-2017', yearLabel: '2015~2017년형 (세로 그릴)', generationNote: 'Y290 PE (단종)', naverQuery: '2016 쌍용 렉스턴 W' },
+    { id: '2012-2014', yearLabel: '2012~2014년형 (초기형)', generationNote: 'Y290 (단종)', naverQuery: '2013 쌍용 렉스턴 W' },
+  ],
+  'kgm-chairman-w': [
+    { id: '2011-2016', yearLabel: '2011~2016년형 (뉴 체어맨 W)', generationNote: 'W200 PE (단종)', naverQuery: '2013 쌍용 뉴 체어맨 W' },
+    { id: '2016-2017', yearLabel: '2016~2017년형 (체어맨 W 카이저)', generationNote: 'W200 PE2 (단종)', naverQuery: '2016 쌍용 체어맨 W 카이저' },
+    { id: '2008-2011', yearLabel: '2008~2011년형 (초기형)', generationNote: 'W200 (단종)', naverQuery: '2009 쌍용 체어맨 W' },
   ],
 
   // M1.2 Hyundai Discontinued / Old-Gen Models
@@ -144,6 +208,10 @@ const CUSTOM_YEAR_VARIANTS: Readonly<Record<string, readonly VehicleYearVariant[
     { id: '2015-2016', yearLabel: '2015~2016년형 (HG 후기형)', generationNote: 'HG PE', naverQuery: '2016 현대 그랜저 HG' },
     { id: '2011-2014', yearLabel: '2011~2014년형 (5G 그랜저)', generationNote: 'HG', naverQuery: '2013 현대 그랜저 HG' },
   ],
+  'hyundai-grandeur-tg': [
+    { id: '2005-2009', yearLabel: '2005~2009년형 (초기형)', generationNote: 'TG', naverQuery: '2008 현대 그랜저 TG' },
+    { id: '2009-2011', yearLabel: '2009~2011년형 (더 럭셔리 그랜저)', generationNote: 'TG PE', naverQuery: '2010 현대 더 럭셔리 그랜저' },
+  ],
   'hyundai-sonata-lf': [
     { id: '2017-2019', yearLabel: '2017~2019년형 (뉴 라이즈)', generationNote: 'LF PE', naverQuery: '2018 현대 쏘나타 뉴 라이즈' },
     { id: '2014-2017', yearLabel: '2014~2017년형 (LF 초기형)', generationNote: 'LF', naverQuery: '2015 현대 쏘나타 LF' },
@@ -151,6 +219,10 @@ const CUSTOM_YEAR_VARIANTS: Readonly<Record<string, readonly VehicleYearVariant[
   'hyundai-sonata-yf': [
     { id: '2012-2014', yearLabel: '2012~2014년형 (더 브릴리언트)', generationNote: 'YF PE', naverQuery: '2013 현대 쏘나타 YF' },
     { id: '2009-2012', yearLabel: '2009~2012년형 (YF 초기형)', generationNote: 'YF', naverQuery: '2011 현대 쏘나타 YF' },
+  ],
+  'hyundai-sonata-nf': [
+    { id: '2007-2009', yearLabel: '2007~2009년형 (쏘나타 트랜스폼)', generationNote: 'NF PE', naverQuery: '2008 현대 쏘나타 트랜스폼' },
+    { id: '2004-2007', yearLabel: '2004~2007년형 (초기형)', generationNote: 'NF', naverQuery: '2006 현대 NF 쏘나타' },
   ],
   'hyundai-avante-ad': [
     { id: '2018-2020', yearLabel: '2018~2020년형 (더 뉴 아반떼 AD)', generationNote: 'AD PE', naverQuery: '2019 현대 아반떼 AD' },
@@ -160,6 +232,10 @@ const CUSTOM_YEAR_VARIANTS: Readonly<Record<string, readonly VehicleYearVariant[
     { id: '2013-2015', yearLabel: '2013~2015년형 (더 뉴 아반떼)', generationNote: 'MD PE', naverQuery: '2014 현대 아반떼 MD' },
     { id: '2010-2013', yearLabel: '2010~2013년형 (아반떼 MD)', generationNote: 'MD', naverQuery: '2012 현대 아반떼 MD' },
   ],
+  'hyundai-avante-hd': [
+    { id: '2006-2009', yearLabel: '2006~2009년형 (초기형)', generationNote: 'HD', naverQuery: '2008 현대 아반떼 HD' },
+    { id: '2009-2010', yearLabel: '2009~2010년형 (2010 아반떼)', generationNote: 'HD PE', naverQuery: '2010 현대 아반떼 HD' },
+  ],
   'hyundai-santafe-tm': [
     { id: '2020-2023', yearLabel: '2020~2023년형 (더 뉴 싼타페)', generationNote: 'TM PE', naverQuery: '2022 현대 싼타페 TM' },
     { id: '2018-2020', yearLabel: '2018~2020년형 (싼타페 TM)', generationNote: 'TM', naverQuery: '2019 현대 싼타페 TM' },
@@ -168,13 +244,17 @@ const CUSTOM_YEAR_VARIANTS: Readonly<Record<string, readonly VehicleYearVariant[
     { id: '2015-2018', yearLabel: '2015~2018년형 (더 프라임)', generationNote: 'DM PE', naverQuery: '2017 현대 싼타페 더 프라임' },
     { id: '2012-2015', yearLabel: '2012~2015년형 (싼타페 DM)', generationNote: 'DM', naverQuery: '2014 현대 싼타페 DM' },
   ],
+  'hyundai-santafe-cm': [
+    { id: '2009-2012', yearLabel: '2009~2012년형 (싼타페 더 스타일)', generationNote: 'CM PE', naverQuery: '2010 현대 싼타페 더 스타일' },
+    { id: '2005-2009', yearLabel: '2005~2009년형 (초기형)', generationNote: 'CM', naverQuery: '2007 현대 싼타페 CM' },
+  ],
   'hyundai-tucson-tl': [
     { id: '2018-2020', yearLabel: '2018~2020년형 (페이스리프트)', generationNote: 'TL PE', naverQuery: '2019 현대 올 뉴 투싼' },
     { id: '2015-2018', yearLabel: '2015~2018년형 (올 뉴 투싼)', generationNote: 'TL', naverQuery: '2016 현대 올 뉴 투싼' },
   ],
   'hyundai-tucson-ix': [
-    { id: '2013-2015', yearLabel: '2013~2015년형 (뉴 투싼 ix)', generationNote: 'LM PE', naverQuery: '2014 현대 뉴 투싼 ix' },
     { id: '2009-2013', yearLabel: '2009~2013년형 (투싼 ix)', generationNote: 'LM', naverQuery: '2011 현대 투싼 ix' },
+    { id: '2013-2015', yearLabel: '2013~2015년형 (뉴 투싼 ix)', generationNote: 'LM PE', naverQuery: '2014 현대 뉴 투싼 ix' },
   ],
   'hyundai-veracruz': [
     { id: '2012-2015', yearLabel: '2012~2015년형 (더 스타일)', generationNote: 'EN PE', naverQuery: '2014 현대 베라크루즈' },
@@ -205,6 +285,13 @@ const CUSTOM_YEAR_VARIANTS: Readonly<Record<string, readonly VehicleYearVariant[
     { id: '2021-2024', yearLabel: '2021~2024년형 (더 뉴 K3 GT)', generationNote: 'BD PE GT', naverQuery: '2023 기아 K3 GT' },
     { id: '2018-2021', yearLabel: '2018~2021년형 (올 뉴 K3 GT)', generationNote: 'BD GT', naverQuery: '2019 기아 K3 GT' },
   ],
+  'kia-k3-yd': [
+    { id: '2012-2015', yearLabel: '2012~2015년형 (초기형)', generationNote: 'YD', naverQuery: '2014 기아 K3' },
+    { id: '2015-2018', yearLabel: '2015~2018년형 (더 뉴 K3)', generationNote: 'YD PE', naverQuery: '2016 기아 더 뉴 K3' },
+  ],
+  'kia-stonic': [
+    { id: '2017-2020', yearLabel: '2017~2020년형', generationNote: 'YB (단종)', naverQuery: '2018 기아 스토닉' },
+  ],
   'kia-soul': [
     { id: '2019-2021', yearLabel: '2019~2021년형 (쏘울 부스터)', generationNote: 'SK3', naverQuery: '2020 기아 쏘울 부스터' },
     { id: '2014-2018', yearLabel: '2014~2018년형 (올 뉴 쏘울)', generationNote: 'PS', naverQuery: '2016 기아 올 뉴 쏘울' },
@@ -214,8 +301,8 @@ const CUSTOM_YEAR_VARIANTS: Readonly<Record<string, readonly VehicleYearVariant[
     { id: '2013-2016', yearLabel: '2013~2016년형 (올 뉴 카렌스)', generationNote: 'RP', naverQuery: '2014 기아 올 뉴 카렌스' },
   ],
   'kia-pride': [
-    { id: '2015-2017', yearLabel: '2015~2017년형 (더 뉴 프라이드)', generationNote: 'UB PE', naverQuery: '2016 기아 더 뉴 프라이드' },
     { id: '2011-2015', yearLabel: '2011~2015년형 (올 뉴 프라이드)', generationNote: 'UB', naverQuery: '2013 기아 프라이드' },
+    { id: '2015-2017', yearLabel: '2015~2017년형 (더 뉴 프라이드)', generationNote: 'UB PE', naverQuery: '2016 기아 더 뉴 프라이드' },
   ],
   'kia-forte': [
     { id: '2008-2012', yearLabel: '2008~2012년형 (단종)', generationNote: 'TD', naverQuery: '2011 기아 포르테' },
@@ -256,8 +343,12 @@ const CUSTOM_YEAR_VARIANTS: Readonly<Record<string, readonly VehicleYearVariant[
     { id: '2010-2013', yearLabel: '2010~2013년형 (스포티지 R)', generationNote: 'SL', naverQuery: '2012 기아 스포티지 R' },
   ],
   'kia-carnival-yp': [
-    { id: '2018-2020', yearLabel: '2018~2020년형 (더 뉴 카니발)', generationNote: 'YP PE', naverQuery: '2019 기아 더 뉴 카니발' },
     { id: '2014-2018', yearLabel: '2014~2018년형 (올 뉴 카니발)', generationNote: 'YP', naverQuery: '2016 기아 올 뉴 카니발' },
+    { id: '2018-2020', yearLabel: '2018~2020년형 (더 뉴 카니발)', generationNote: 'YP PE', naverQuery: '2019 기아 더 뉴 카니발' },
+  ],
+  'kia-carnival-vq': [
+    { id: '2005-2009', yearLabel: '2005~2009년형 (그랜드 카니발)', generationNote: 'VQ', naverQuery: '2008 기아 그랜드 카니발' },
+    { id: '2010-2014', yearLabel: '2010~2014년형 (카니발 R)', generationNote: 'VQ PE', naverQuery: '2012 기아 카니발 R' },
   ],
 
   // M1.2 Genesis Discontinued / Old-Gen Models
@@ -360,8 +451,8 @@ const CUSTOM_YEAR_VARIANTS: Readonly<Record<string, readonly VehicleYearVariant[
     { id: '2011-2015', yearLabel: '2011~2015년형 (C7 초기형)', generationNote: '7세대', naverQuery: '2014 아우디 A6' },
   ],
   'audi-a4-b8': [
-    { id: '2012-2016', yearLabel: '2012~2016년형 (B8 페이스리프트)', generationNote: '4세대 후기형 (단종)', naverQuery: '2015 아우디 A4' },
     { id: '2008-2012', yearLabel: '2008~2012년형 (B8 초기형)', generationNote: '4세대 (단종)', naverQuery: '2011 아우디 A4' },
+    { id: '2012-2016', yearLabel: '2012~2016년형 (B8 페이스리프트)', generationNote: '4세대 후기형 (단종)', naverQuery: '2015 아우디 A4' },
   ],
 };
 

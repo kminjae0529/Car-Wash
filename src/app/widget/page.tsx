@@ -154,6 +154,7 @@ function StandaloneWidgetContent() {
             studioTiltDeg={studioTiltDeg}
             viewMode={garageState.viewMode}
             photos={garageState.photos}
+            photoScans={garageState.photoScans}
             dirt={dirt}
             dirtSeed={dirtSeed}
             compact

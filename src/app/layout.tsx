@@ -22,6 +22,7 @@ export const metadata: Metadata = {
   description:
     '차종과 내·외장 재질(유광·무광·PPF·가죽 등)에 맞는 세차용품 추천, 희석 비율 및 단계별 활용법 가이드, 동일 차량 사용자 인기 순위 웹 애플리케이션',
   applicationName: '세차 가이드',
+  appleWebApp: { capable: true, title: '카워시가이드', statusBarStyle: 'default' },
   openGraph: {
     title: '세차 가이드 — 내 차에 맞는 세차용품과 관리법',
     description:

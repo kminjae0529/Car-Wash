@@ -7,8 +7,10 @@ import {
   buildRenderStateKey,
   loadSharedCarImage,
   paintVehicleFrame,
+  restorePlates,
 } from '@/lib/car-frame-renderer';
 import { computeForegroundBounds } from '@/lib/car-paint-recolor';
+import { readPaintMap } from '@/lib/paint-area';
 import {
   createGlowTexture,
   createParticles,
@@ -297,6 +299,11 @@ export function createPhotoTuningScene(
   const getPaintMap = (photos: PhotoSet, index: number, image: HTMLImageElement, photo: ImageData) => {
     const ready = photos.paintMaps.get(index);
     if (ready) return ready;
+    const exact = readPaintMap(image, photo);
+    if (exact) {
+      photos.paintMaps.set(index, exact);
+      return exact;
+    }
     const probe = document.createElement('canvas');
     const color = { id: 'tuning-probe', nameKo: '', hex: PROBE_HEX, accentHex: PROBE_HEX };
     paintVehicleFrame(probe, image, {
@@ -350,6 +357,7 @@ export function createPhotoTuningScene(
       if (map) {
         repaintPhoto(pixels.data, map, wanted.hex, wanted.isMatte);
         ctx.putImageData(pixels, 0, 0);
+        restorePlates(canvas, image);
       }
     }
     const texture = new THREE.CanvasTexture(canvas);

@@ -57,6 +57,20 @@ export function updateOwnCarBar(state: TunedCarState): void {
   getHandler()?.postMessage(JSON.stringify(describeTunedCar(state)));
 }
 
+/** Inside the app: switches between the menu bar popover and a window that stays on top */
+export function toggleFloatingCarBar(): void {
+  getHandler()?.postMessage('toggle-floating');
+}
+
+/** The app reports which of the two it is showing */
+export function subscribeFloatingCarBar(listener: (isFloating: boolean) => void): () => void {
+  const handle = (event: Event) => {
+    if (event instanceof CustomEvent) listener(event.detail === true);
+  };
+  window.addEventListener('car-bar-floating', handle);
+  return () => window.removeEventListener('car-bar-floating', handle);
+}
+
 export type CarBarResult = 'sent' | 'stale' | 'offline';
 
 /** From the browser. "stale": the car in the menu bar was changed later than this one */
