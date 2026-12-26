@@ -16,6 +16,7 @@ paint-area-parts.json 의 좌표는 studio.png 의 픽셀이다.
   [x, y, 2], [x, y, 3]  부위를 두른 상자의 왼쪽 위와 오른쪽 아래
   {"poly": [[x, y] …]}  모델이 못 찾는 부위의 다각형
   mirror                차체색인 사이드미러. 유리 앞에 있어도 칠한다
+  mirror-lamp           사이드미러에 붙은 방향지시등. 미러 안이어도 칠하지 않는다
   window-*              옆창. 창과 창 사이의 검은 기둥도 함께 뺀다
   window-outline        옆창 둘레의 다각형. 그 안에서는 아주 밝은 곳만 칠한다
   pillar-points         기둥이 옆창보다 바깥에 있을 때 그 위치
@@ -127,7 +128,11 @@ def find_part(name, points, crop, top, shape):
             (masks[i][int(y - view.top), int(x - view.left)] > 0) == (label > 0) for x, y, label in prompts)]
         return max(exact or small or [int(np.argmin([(m > 0).mean() for m in masks]))], key=lambda i: scores[i])
 
-    return place(view.find(prompts, choose), view, shape)
+    found = place(view.find(prompts, choose), view, shape)
+    # 부위와 떨어진 곳에 찍힌 점 몇 개는 버린다
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(found, connectivity=8)
+    found[(stats[:, cv2.CC_STAT_AREA] < 40)[labels]] = 0
+    return found
 
 
 def find_wheel(wheel, rgb, width):
@@ -195,6 +200,8 @@ def make_area(vehicle_id, rgb, alpha, parts):
         closed = cv2.morphologyEx(parts['mirror'], cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11)))
         outline, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
         cv2.drawContours(mirror, outline, -1, 1, -1)
+    if 'mirror-lamp' in parts:
+        mirror[parts['mirror-lamp'] > 0] = 0
     around_mirror = grow(mirror, 3) > 0
 
     # 부위 둘레 1픽셀까지: 고무 패킹과 틈도 차체가 아니다

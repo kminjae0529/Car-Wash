@@ -30,7 +30,7 @@ async function readCar(id: string) {
 
 describe('paint areas of generated images', () => {
   it('leaves the wheels of every car out and covers a plausible share of it', async () => {
-    expect(generatedIds.length).toBeGreaterThanOrEqual(26);
+    expect(generatedIds.length).toBeGreaterThanOrEqual(38);
     await Promise.all(
       generatedIds.map(async (id) => {
         const { pixels, area, width } = await readCar(id);

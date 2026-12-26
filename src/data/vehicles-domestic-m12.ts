@@ -29,7 +29,7 @@ const GENESIS_URL = 'https://www.genesis.com/kr/ko/main.html';
 
 const DOMESTIC_M12_SEEDS: readonly DomesticM12Seed[] = [
   // =========================================================
-  // 현대자동차 (26종)
+  // 현대자동차 (28종)
   // =========================================================
   {
     id: 'hyundai-avante-n',
@@ -192,6 +192,22 @@ const DOMESTIC_M12_SEEDS: readonly DomesticM12Seed[] = [
     sourceUrl: HYUNDAI_URL,
   },
   {
+    id: 'hyundai-grandeur-tg',
+    brand: '현대자동차',
+    modelNameKo: '그랜저 TG (단종)',
+    modelNameEn: 'Hyundai Grandeur TG',
+    generationOrCode: 'TG',
+    segment: 'sedan',
+    isDiscontinued: true,
+    yearRangeLabel: '2005~2011년형 (단종 인기)',
+    paintSummary: '순백색·화이트 크리스탈·슬릭 실버·블랙 다이아몬드 등 준대형 세단 유광 도장',
+    trimSummary: '크롬 가로줄 그릴, 창문 크롬 몰딩 및 차체 색 범퍼·도어 보호 몰딩',
+    interiorSummary: '가죽 시트 및 우드 그레인 내장 트림',
+    wheelSummary: '16~17인치 알로이 휠',
+    careNote: '범퍼와 도어의 보호 몰딩 틈에 물때가 고이기 쉬우니 중성 샴푸로 닦은 뒤 마르기 전에 극세사 타월로 물기를 닦아 내세요.',
+    sourceUrl: HYUNDAI_URL,
+  },
+  {
     id: 'hyundai-sonata-lf',
     brand: '현대자동차',
     modelNameKo: '쏘나타 LF (단종)',
@@ -269,6 +285,22 @@ const DOMESTIC_M12_SEEDS: readonly DomesticM12Seed[] = [
     interiorSummary: '직물/인조가죽 시트 및 실버 가니쉬 센터콘솔',
     wheelSummary: '15~17인치 알로이 휠',
     careNote: '헤드램프 황변 예방용 UV 실런트 도포와 연식 도장의 스월 완화용 글레이즈·물왁스 관리를 추천합니다.',
+    sourceUrl: HYUNDAI_URL,
+  },
+  {
+    id: 'hyundai-avante-hd',
+    brand: '현대자동차',
+    modelNameKo: '아반떼 HD (단종)',
+    modelNameEn: 'Hyundai Avante HD',
+    generationOrCode: 'HD',
+    segment: 'sedan',
+    isDiscontinued: true,
+    yearRangeLabel: '2006~2010년형 (단종 인기)',
+    paintSummary: '순백색·컨티넨탈 실버·스틸 그레이·스톤 블랙 등 준중형 세단 유광 도장',
+    trimSummary: '크롬 가로줄 그릴 및 차체 색 범퍼·도어 핸들',
+    interiorSummary: '직물·가죽 시트 및 플라스틱 내장 트림',
+    wheelSummary: '15~16인치 알로이 휠',
+    careNote: '연식이 오래된 도장은 햇빛에 색이 바래기 쉬우니 철분을 제거한 뒤 왁스로 보호하고, 뿌옇게 변한 헤드램프 커버는 전용 복원제로 닦아 주세요.',
     sourceUrl: HYUNDAI_URL,
   },
   {

@@ -574,7 +574,13 @@ describe('7. OEM Color & Local PNG Turntable Integrity', () => {
   it('defaults to the model year shown in the image when that is not the latest one', () => {
     const shownYear: Readonly<Record<string, string>> = {
       'audi-a4-b8': '2008-2012',
+      'chevrolet-captiva': '2011-2015',
+      'chevrolet-equinox': '2018-2021',
+      'hyundai-avante-hd': '2006-2009',
+      'hyundai-grandeur-tg': '2005-2009',
       'hyundai-tucson-ix': '2009-2013',
+      'kgm-chairman-w': '2011-2016',
+      'kgm-korando-turismo': '2013-2017',
       'kia-carnival-vq': '2005-2009',
       'kia-carnival-yp': '2014-2018',
       'kia-k3-yd': '2012-2015',

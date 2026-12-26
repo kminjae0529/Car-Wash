@@ -1,11 +1,11 @@
 # 단종 차량 이미지 제작 요청서
 
-안티그래비티(나노바나나)에 그대로 맡길 수 있는 작업 목록입니다. 이미지만 만들어 `vehicle-originals/`에 커밋하면, 배경 제거와 앱 등록은 그다음에 진행합니다.
+안티그래비티(나노바나나)에 맡긴 차량 이미지의 목록과 제작 규격입니다. 이미지만 만들어 `vehicle-originals/`에 커밋하면, 배경 제거와 앱 등록은 그다음에 진행합니다. 지금까지 요청한 38종(사진 교체 16종, 새 차종 22종)은 모두 앱에 들어갔습니다.
 
 ## 1. 안티그래비티에 붙여 넣을 지시문
 
 ```text
-docs/VEHICLE_IMAGE_REQUEST.md 의 2-2 표에 있는 차량 이미지를 위에서부터 하나씩 만들어 줘.
+docs/VEHICLE_IMAGE_REQUEST.md 의 2-3 표에 있는 차량 이미지를 위에서부터 하나씩 만들어 줘.
 
 1. 차종마다 제조사 보도자료나 공식 카탈로그 사진을 2장 이상 찾아 참고 이미지로 넣는다. 기억만으로 그리지 않는다.
 2. 아래 3번의 프롬프트로 이미지를 만들고 vehicle-originals/<파일 이름>.png 로 저장한다.
@@ -42,26 +42,7 @@ docs/VEHICLE_IMAGE_REQUEST.md 의 2-2 표에 있는 차량 이미지를 위에�
 | `bmw-xm` | BMW XM (G09, 판매 중) | 차가 아니라 엠블럼 사진 |
 | `benz-amg-glc43` | 벤츠 AMG GLC 43 (판매 중) | 다른 차와 기둥에 가려짐 |
 
-### 2-2. 2순위: 앱에 없는 국내 단종 차 (남은 12종)
-
-"확인"은 이번 조사에서 기사나 자료로 기간을 확인한 차, "일부"는 시작이나 끝 한쪽만 확인한 차입니다. "미확인"의 기간은 제작에 참고할 대략값이므로, 앱에 넣기 전에 다시 확인합니다.
-
-| 파일 이름 | 만들 차 | 국내 판매 기간 | 조사 |
-| :--- | :--- | :--- | :---: |
-| `chevrolet-orlando` | 쉐보레 올란도 | 2011~2018년 | 일부 |
-| `chevrolet-trax-1st` | 쉐보레 더 뉴 트랙스 (1세대) | 2016~2022년 | 일부 |
-| `chevrolet-captiva` | 쉐보레 캡티바 | 2011~2018년 | 일부 |
-| `chevrolet-equinox` | 쉐보레 이쿼녹스 (3세대) | 2018년부터 | 미확인 |
-| `chevrolet-impala` | 쉐보레 임팔라 (10세대) | 2015년부터 | 미확인 |
-| `hyundai-grandeur-tg` | 현대 그랜저 TG | 2005~2011년 | 미확인 |
-| `hyundai-avante-hd` | 현대 아반떼 HD | 2006~2010년 | 미확인 |
-| `kgm-korando-c` | 쌍용 뉴 스타일 코란도 C | 2011~2019년 | 확인 |
-| `kgm-korando-sports` | 쌍용 코란도 스포츠 | 2012~2017년 | 확인 |
-| `kgm-korando-turismo` | 쌍용 코란도 투리스모 | 2013년부터 | 일부 |
-| `kgm-rexton-w` | 쌍용 렉스턴 W | 2012년부터 | 일부 |
-| `kgm-chairman-w` | 쌍용 체어맨 W | 2008~2017년 | 일부 |
-
-### 2-3. 2순위 중 완료한 차 (10종)
+### 2-2. 2순위: 앱에 없던 국내 단종 차 (22종, 완료)
 
 > 2026-12-26에 차종 정보, 연식, 순정 색상과 함께 앱에 등록했습니다.
 
@@ -77,12 +58,37 @@ docs/VEHICLE_IMAGE_REQUEST.md 의 2-2 표에 있는 차량 이미지를 위에�
 | `kia-carnival-vq` | 기아 그랜드 카니발 (VQ) | 2005~2014년 | [엔카](https://www.encar.com/mocha/history.do?mnfccd=002&mdlcd=075) |
 | `hyundai-santafe-cm` | 현대 싼타페 CM (더 스타일) | 2005~2012년 | [헤이딜러](https://www.heydealer.com/blog/hyundai-santafe-cm) |
 | `hyundai-sonata-nf` | 현대 쏘나타 트랜스폼 (NF) | 2004~2009년 | [엔카](https://www.encar.com/mocha/history.do?mnfccd=001&mdlcd=098) |
+| `chevrolet-orlando` | 쉐보레 올란도 | 2011~2018년 | [뉴시스](https://mobile.newsis.com/view/NISX20180531_0000323742) · [The Truth About Cars](https://www.thetruthaboutcars.com/2018/02/gm-closes-korean-plant-amid-overseas-troubles-chevrolet-orlando-dies/?print=1) |
+| `chevrolet-trax-1st` | 쉐보레 더 뉴 트랙스 (1세대) | 2013~2022년 | [시대](https://www.sidae.com/article/2016101712398081331) · [뉴데일리](https://biz.newdaily.co.kr/site/data/html/2022/11/25/2022112500144.amp.html) |
+| `chevrolet-captiva` | 쉐보레 캡티바 | 2011~2018년 | [엔카](https://www.encar.com/mocha/history.do?mdlcd=077&mnfccd=003) · [데일리안](https://www.dailian.co.kr/news/view/730161/) |
+| `chevrolet-equinox` | 쉐보레 이쿼녹스 (3세대) | 2018~2025년 | [뉴데일리](https://biz.newdaily.co.kr/site/data/html/2018/06/07/2018060700103.html) · [위드뉴스](https://car.withnews.kr/newcar/gm-cvt-replacement-in-korea-market) |
+| `chevrolet-impala` | 쉐보레 임팔라 (10세대) | 2015~2020년 | [ZDNet](https://zdnet.co.kr/view/?no=20150810195939) · [다음 뉴스](https://v.daum.net/v/Q5E1OH2XCd) |
+| `hyundai-grandeur-tg` | 현대 그랜저 TG | 2005~2011년 | [이투데이](https://www.etoday.co.kr/news/view/275032) · [카이즈유](https://m.carisyou.com/car/3779/Spec/44510) |
+| `hyundai-avante-hd` | 현대 아반떼 HD | 2006~2010년 | [헤이딜러](https://www.heydealer.com/blog/hyundai-avante-hd) |
+| `kgm-korando-c` | 쌍용 뉴 스타일 코란도 C | 2011~2019년 | [엔카](https://www.encar.com/mocha/history.do?mdlcd=099&mnfccd=004) · [한국경제](https://www.hankyung.com/amp/201701046981g) |
+| `kgm-korando-sports` | 쌍용 더 뉴 코란도 스포츠 | 2012~2017년 | [오토뷰](https://www.autoview.co.kr/ko-kr/articles/43818) · [경기일보](https://kyeonggi.com/article/201607040863345) |
+| `kgm-korando-turismo` | 쌍용 코란도 투리스모 | 2013~2019년 | [오토뷰](https://www.autoview.co.kr/ko-kr/articles/47201) · [카이즈유](https://m.carisyou.com/car/5640/Spec/54269) |
+| `kgm-rexton-w` | 쌍용 렉스턴 W | 2012~2017년 | [엔카](https://www.encar.com/mocha/history.do?mdlcd=103&mnfccd=004) · [시대](https://www.sidae.com/article/2017042510018054810) |
+| `kgm-chairman-w` | 쌍용 뉴 체어맨 W | 2008~2017년 | [엔카](https://www.encar.com/mocha/history.do?mdlcd=022&mnfccd=004) · [뉴스와이어](https://www.newswire.co.kr/newsRead.php?no=556434) |
 
-SM3의 단종 시점은 자료마다 달라(2019년 생산 중단, 2020년 단종 보도) 앱에는 2019년형까지 넣었습니다.
+기간은 검색으로 찾은 기사와 자료를 바탕으로 적었습니다. 다음 내용은 확실하지 않으니, 정확한 자료를 찾으면 고칩니다.
+
+- **SM3**: 단종 시점이 자료마다 다릅니다(2019년 생산 중단, 2020년 단종 보도). 앱에는 2019년형까지 넣었습니다.
+- **트랙스**: 끝난 때(2022년)는 확인했지만, 시작한 해(2013년)는 자료로 확인하지 못했습니다.
+- **이쿼녹스**: 2025년에 판매 목록에서 빠졌다는 보도만 있고, 제조사의 단종 발표는 찾지 못했습니다.
+- **임팔라**: 5년 만에 단종됐다는 보도를 따랐으며, 정확한 날짜는 확인하지 못했습니다.
+
+### 2-3. 다음에 만들 차
+
+지금은 남은 차가 없습니다. 차가 더 필요하면 아래 형식으로 줄을 추가하고 1번 지시문을 보냅니다.
+
+| 파일 이름 | 만들 차 | 국내 판매 기간 |
+| :--- | :--- | :--- |
+| `제조사-모델` | 제조사 모델 이름 (세대) | 시작~끝 |
 
 ## 3. 프롬프트
 
-`{차 이름}`에 2번 표의 "만들 차"를 넣고, 참고 사진과 함께 보냅니다.
+`{차 이름}`에 2-3 표의 "만들 차"를 넣고, 참고 사진과 함께 보냅니다.
 
 ```text
 Photorealistic studio photograph of one {차 이름}, exactly matching the attached reference photos:
@@ -129,16 +135,12 @@ node scripts/check-vehicle-images.mjs
 
 `vehicle-originals/dirt-samples/`에 넣어 주세요. 이 저장소는 공개되어 있으므로 번호판과 얼굴을 가리고, 사진에 저장된 위치 정보를 지운 뒤 커밋해야 합니다.
 
-## 6. 조사 출처
+## 6. 그 밖의 조사 출처
 
-- 르노코리아 SM3, SM5, SM6, SM7과 말리부, K3, 체어맨: <https://v.daum.net/v/20251207071629821>
-- QM3: <https://thewiki.kr/w/QM3>
+- 르노코리아 SM5, SM6과 말리부, K3, 체어맨: <https://v.daum.net/v/20251207071629821>
 - 스토닉: <https://car.withnews.kr/newcar/kia-unveils-new-stonic-compact-suv>
 - 크루즈, 엑센트, 스타렉스: <https://www.ceoscoredaily.com/page/view/2022102618355952003>
-- 크루즈, 캡티바: <https://www.dailian.co.kr/news/view/730161/>
-- 올란도: <https://www.thetruthaboutcars.com/2018/02/gm-closes-korean-plant-amid-overseas-troubles-chevrolet-orlando-dies/?print=1>
 - 트랙스: <https://biz.newdaily.co.kr/site/data/html/2022/10/26/2022102600118.amp.html>
-- 싼타페 CM: <https://www.heydealer.com/blog/hyundai-santafe-cm>
 - 코란도 C: <https://wiki.onul.works/w/%EC%8C%8D%EC%9A%A9_%EC%BD%94%EB%9E%80%EB%8F%84_C>
 - 코란도 스포츠, 코란도 투리스모: <https://www.autoview.co.kr/ko-kr/articles/63367>
 

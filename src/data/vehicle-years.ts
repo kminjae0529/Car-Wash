@@ -149,6 +149,48 @@ const CUSTOM_YEAR_VARIANTS: Readonly<Record<string, readonly VehicleYearVariant[
     { id: '2019-2021', yearLabel: '2019~2021년형 (더 뉴 카마로 SS)', generationNote: '6세대 PE (단종)', naverQuery: '2020 쉐보레 카마로 SS' },
     { id: '2016-2018', yearLabel: '2016~2018년형 (카마로 SS)', generationNote: '6세대 (단종)', naverQuery: '2017 쉐보레 카마로 SS' },
   ],
+  'chevrolet-orlando': [
+    { id: '2011-2018', yearLabel: '2011~2018년형 (올란도)', generationNote: 'J309 (단종)', naverQuery: '2015 쉐보레 올란도' },
+  ],
+  'chevrolet-trax-1st': [
+    { id: '2016-2022', yearLabel: '2016~2022년형 (더 뉴 트랙스)', generationNote: '1세대 PE (단종)', naverQuery: '2018 쉐보레 더 뉴 트랙스' },
+    { id: '2013-2016', yearLabel: '2013~2016년형 (초기형)', generationNote: '1세대 (단종)', naverQuery: '2014 쉐보레 트랙스' },
+  ],
+  'chevrolet-captiva': [
+    { id: '2011-2015', yearLabel: '2011~2015년형 (초기형)', generationNote: 'C140 (단종)', naverQuery: '2013 쉐보레 캡티바' },
+    { id: '2016-2018', yearLabel: '2016~2018년형 (부분변경)', generationNote: 'C140 PE (단종)', naverQuery: '2017 쉐보레 캡티바' },
+  ],
+  'chevrolet-equinox': [
+    { id: '2018-2021', yearLabel: '2018~2021년형 (초기형)', generationNote: '3세대 (단종)', naverQuery: '2018 쉐보레 이쿼녹스' },
+    { id: '2022-2025', yearLabel: '2022~2025년형 (부분변경)', generationNote: '3세대 PE (단종)', naverQuery: '2022 쉐보레 이쿼녹스' },
+  ],
+  'chevrolet-impala': [
+    { id: '2015-2020', yearLabel: '2015~2020년형 (임팔라)', generationNote: '10세대 (단종)', naverQuery: '2016 쉐보레 임팔라' },
+  ],
+
+  // 쌍용 (KGM) 단종 모델
+  'kgm-korando-c': [
+    { id: '2017-2019', yearLabel: '2017~2019년형 (뉴 스타일 코란도 C)', generationNote: 'C200 PE2 (단종)', naverQuery: '2018 쌍용 뉴 스타일 코란도 C' },
+    { id: '2013-2016', yearLabel: '2013~2016년형 (뉴 코란도 C)', generationNote: 'C200 PE (단종)', naverQuery: '2015 쌍용 뉴 코란도 C' },
+    { id: '2011-2013', yearLabel: '2011~2013년형 (초기형)', generationNote: 'C200 (단종)', naverQuery: '2012 쌍용 코란도 C' },
+  ],
+  'kgm-korando-sports': [
+    { id: '2016-2017', yearLabel: '2016~2017년형 (더 뉴 코란도 스포츠 2.2)', generationNote: 'Q150 PE (단종)', naverQuery: '2017 쌍용 코란도 스포츠' },
+    { id: '2012-2016', yearLabel: '2012~2016년형 (초기형)', generationNote: 'Q150 (단종)', naverQuery: '2014 쌍용 코란도 스포츠' },
+  ],
+  'kgm-korando-turismo': [
+    { id: '2013-2017', yearLabel: '2013~2017년형 (초기형)', generationNote: 'A150 (단종)', naverQuery: '2015 쌍용 코란도 투리스모' },
+    { id: '2018-2019', yearLabel: '2018~2019년형 (부분변경)', generationNote: 'A150 PE (단종)', naverQuery: '2018 쌍용 코란도 투리스모' },
+  ],
+  'kgm-rexton-w': [
+    { id: '2015-2017', yearLabel: '2015~2017년형 (세로 그릴)', generationNote: 'Y290 PE (단종)', naverQuery: '2016 쌍용 렉스턴 W' },
+    { id: '2012-2014', yearLabel: '2012~2014년형 (초기형)', generationNote: 'Y290 (단종)', naverQuery: '2013 쌍용 렉스턴 W' },
+  ],
+  'kgm-chairman-w': [
+    { id: '2011-2016', yearLabel: '2011~2016년형 (뉴 체어맨 W)', generationNote: 'W200 PE (단종)', naverQuery: '2013 쌍용 뉴 체어맨 W' },
+    { id: '2016-2017', yearLabel: '2016~2017년형 (체어맨 W 카이저)', generationNote: 'W200 PE2 (단종)', naverQuery: '2016 쌍용 체어맨 W 카이저' },
+    { id: '2008-2011', yearLabel: '2008~2011년형 (초기형)', generationNote: 'W200 (단종)', naverQuery: '2009 쌍용 체어맨 W' },
+  ],
 
   // M1.2 Hyundai Discontinued / Old-Gen Models
   'hyundai-kona-n': [
@@ -165,6 +207,10 @@ const CUSTOM_YEAR_VARIANTS: Readonly<Record<string, readonly VehicleYearVariant[
   'hyundai-grandeur-hg': [
     { id: '2015-2016', yearLabel: '2015~2016년형 (HG 후기형)', generationNote: 'HG PE', naverQuery: '2016 현대 그랜저 HG' },
     { id: '2011-2014', yearLabel: '2011~2014년형 (5G 그랜저)', generationNote: 'HG', naverQuery: '2013 현대 그랜저 HG' },
+  ],
+  'hyundai-grandeur-tg': [
+    { id: '2005-2009', yearLabel: '2005~2009년형 (초기형)', generationNote: 'TG', naverQuery: '2008 현대 그랜저 TG' },
+    { id: '2009-2011', yearLabel: '2009~2011년형 (더 럭셔리 그랜저)', generationNote: 'TG PE', naverQuery: '2010 현대 더 럭셔리 그랜저' },
   ],
   'hyundai-sonata-lf': [
     { id: '2017-2019', yearLabel: '2017~2019년형 (뉴 라이즈)', generationNote: 'LF PE', naverQuery: '2018 현대 쏘나타 뉴 라이즈' },
@@ -185,6 +231,10 @@ const CUSTOM_YEAR_VARIANTS: Readonly<Record<string, readonly VehicleYearVariant[
   'hyundai-avante-md': [
     { id: '2013-2015', yearLabel: '2013~2015년형 (더 뉴 아반떼)', generationNote: 'MD PE', naverQuery: '2014 현대 아반떼 MD' },
     { id: '2010-2013', yearLabel: '2010~2013년형 (아반떼 MD)', generationNote: 'MD', naverQuery: '2012 현대 아반떼 MD' },
+  ],
+  'hyundai-avante-hd': [
+    { id: '2006-2009', yearLabel: '2006~2009년형 (초기형)', generationNote: 'HD', naverQuery: '2008 현대 아반떼 HD' },
+    { id: '2009-2010', yearLabel: '2009~2010년형 (2010 아반떼)', generationNote: 'HD PE', naverQuery: '2010 현대 아반떼 HD' },
   ],
   'hyundai-santafe-tm': [
     { id: '2020-2023', yearLabel: '2020~2023년형 (더 뉴 싼타페)', generationNote: 'TM PE', naverQuery: '2022 현대 싼타페 TM' },

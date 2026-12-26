@@ -138,6 +138,21 @@ describe('NHTSA VIN matcher & zero paid API guard', () => {
     );
   });
 
+  it.each([
+    ['CHEVROLET', 'Trax', 'chevrolet-trax'],
+    ['CHEVROLET', 'Orlando', 'chevrolet-orlando'],
+    ['CHEVROLET', 'Impala', 'chevrolet-impala'],
+    ['HYUNDAI', 'Grandeur', 'hyundai-grandeur-gn7'],
+    ['HYUNDAI', 'Grandeur TG', 'hyundai-grandeur-tg'],
+    ['HYUNDAI', 'Avante HD', 'hyundai-avante-hd'],
+    ['SSANGYONG', 'Korando', 'kgm-korando'],
+    ['SSANGYONG', 'Korando Sports', 'kgm-korando-sports'],
+    ['SSANGYONG', 'Rexton', 'kgm-rexton'],
+    ['SSANGYONG', 'Rexton W', 'kgm-rexton-w'],
+  ])('matches %s %s to %s', (make, model, id) => {
+    expect(matchCatalogVehicleByVin(make, model)?.id).toBe(id);
+  });
+
   it('enforces F15 zero paid APIs: no IMAGIN.studio CDN usage anywhere in src/', () => {
     const srcRoot = path.resolve(process.cwd(), 'src');
     const files = collectSourceFiles(srcRoot);

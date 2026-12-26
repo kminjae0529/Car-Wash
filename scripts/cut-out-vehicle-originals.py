@@ -28,7 +28,20 @@ WHEELS = json.loads((ROOT / 'src/data/vehicle-photo-wheels.json').read_text())
 W, H = 1280, 701
 SHADOW_COLOR = np.array([38, 21, 14])
 # 차 밑이나 바퀴 사이에 흰 배경이 남은 자리 (studio.png 좌표)
-LEFTOVERS = {'bmw-xm': [(795, 514)], 'hyundai-santafe-cm': [(269, 532)]}
+LEFTOVERS = {
+    'bmw-xm': [(795, 514)],
+    'chevrolet-equinox': [(234, 546)],
+    'hyundai-santafe-cm': [(269, 532)],
+    'kgm-korando-c': [(278, 536)],
+    'kgm-korando-sports': [(251, 528)],
+    'kgm-korando-turismo': [(246, 536)],
+    'kgm-rexton-w': [(268, 521), (288, 523)],
+}
+# 루프랙 틈처럼 보이지만 지붕이나 창문 몰딩의 흰 반사인 자리 (studio.png 좌표)
+REFLECTIONS = {
+    'chevrolet-trax-1st': [(534, 123)],
+    'kgm-chairman-w': [(896, 177)],
+}
 
 
 def ellipse_kernel(size):
@@ -100,7 +113,7 @@ def segment(im, gray, probability):
     return fg
 
 
-def open_roof_rails(fg, im, gray):
+def open_roof_rails(fg, im, gray, reflections):
     """루프랙과 지붕 사이로 보이는 흰 배경을 뚫는다."""
     ys = np.where(fg)[0]
     height = ys.max() - ys.min()
@@ -110,12 +123,13 @@ def open_roof_rails(fg, im, gray):
     gap[bottom:] = 0
     outline = fg.argmax(0)
     count, labels, stats, _ = cv2.connectedComponentsWithStats(gap, connectivity=4)
+    keep = {i for x, y in reflections for i in labels[int(y) - 4:int(y) + 5, int(x) - 4:int(x) + 5].flat}
     for i in range(1, count):
         part = labels == i
         columns = np.where(part.any(0))[0]
         # 틈은 랙 굵기만큼만 윤곽 아래에 있다. 더 아래의 흰 줄은 창문 위 크롬 몰딩이다
         depth = np.median(part.argmax(0)[columns] - outline[columns]) / height
-        if stats[i][4] < 40 or stats[i][1] + stats[i][3] >= bottom or depth > .03:
+        if stats[i][4] < 40 or stats[i][1] + stats[i][3] >= bottom or depth > .03 or i in keep:
             gap[part] = 0
     fg[cv2.dilate(gap, ellipse_kernel(3)) > 0] = 0
 
@@ -194,7 +208,8 @@ def cut_out(path):
     vehicle_id = Path(path).stem
     refine_tires(fg, gray, WHEELS.get(vehicle_id, {}).get('0', []),
                  lambda x, y, r: ((x - left) / scale, (y - up) / scale, r / scale))
-    open_roof_rails(fg, im, gray)
+    open_roof_rails(fg, im, gray, [((x - left) / scale, (y - up) / scale)
+                                   for x, y in REFLECTIONS.get(vehicle_id, [])])
     antenna = find_antenna(fg, gray)
 
     # 가장자리: 살짝 안쪽으로 들이고 부드럽게, 색은 안쪽 색으로 채움

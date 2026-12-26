@@ -11,7 +11,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
 ![Swift](https://img.shields.io/badge/Swift_macOS-F05138?style=flat-square&logo=swift&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-244%2F244-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-254%2F254-6E9F18?style=flat-square&logo=vitest&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright-107%2F107-2EAD33?style=flat-square&logo=playwright&logoColor=white)
 
 [![Washguide 데모](docs/media/demo.gif)](docs/media/demo.mp4)
@@ -26,7 +26,7 @@
 
 ## 한눈에 보기
 
-| 256종 | 1,495개 | 351개 | 0원 |
+| 268종 | 1,568개 | 361개 | 0원 |
 | :---: | :---: | :---: | :---: |
 | 12개 제조사의 차량 | 차종별 순정 색상 | 자동 테스트 전부 통과 | 유료 API 비용 |
 
@@ -74,7 +74,7 @@
 <td valign="top">
 <img src="docs/media/card-tuning.jpg" alt="파란색으로 도색한 BMW X1">
 <br><b>실차 튜닝</b><br>
-256종 중 원하는 차를 골라 도색하고 휠과 캘리퍼를 바꿉니다.
+268종 중 원하는 차를 골라 도색하고 휠과 캘리퍼를 바꿉니다.
 </td>
 </tr>
 <tr>
@@ -124,9 +124,9 @@
 | 문제 | 해결 | 결과 |
 | :--- | :--- | :--- |
 | **사진뿐인 차를 3D 공간에 세워야 했다** | 360° 사진의 윤곽선으로 3D 메시를 복원하고, 메인 화면과 같은 렌더러로 색과 오염을 입혔습니다. | 360° 차량 46종 중 43종을 3D 세차장에서 한 바퀴 둘러봅니다. |
-| **유료 API 없이 색을 바꿔야 했다** | 픽셀을 도장 · 유리 · 휠로 나누고 도장만 다시 칠하는 과정을 브라우저 Canvas로 구현했습니다. | 순정 색상 1,495개를 이미지 추가 없이 표현합니다. |
-| **은색 차는 유리와 번호판까지 칠해졌다** | 분할 모델(MobileSAM)로 유리 · 조명 · 휠을 미리 떼어 낸 차체 영역 그림을 만들고, 그 안만 칠하게 했습니다. | AI로 만든 26종에서 색이 차체 밖으로 번지지 않습니다. |
-| **사진 속 휠을 갈아 끼워야 했다** | 사진마다 바퀴의 위치와 기울기를 재고, 그 자리에 3D 휠을 맞춰 끼웠습니다. | 243종, 사진 894장에서 휠 교체가 됩니다. |
+| **유료 API 없이 색을 바꿔야 했다** | 픽셀을 도장 · 유리 · 휠로 나누고 도장만 다시 칠하는 과정을 브라우저 Canvas로 구현했습니다. | 순정 색상 1,568개를 이미지 추가 없이 표현합니다. |
+| **은색 차는 유리와 번호판까지 칠해졌다** | 분할 모델(MobileSAM)로 유리 · 조명 · 휠을 미리 떼어 낸 차체 영역 그림을 만들고, 그 안만 칠하게 했습니다. | AI로 만든 38종에서 색이 차체 밖으로 번지지 않습니다. |
+| **사진 속 휠을 갈아 끼워야 했다** | 사진마다 바퀴의 위치와 기울기를 재고, 그 자리에 3D 휠을 맞춰 끼웠습니다. | 255종, 사진 906장에서 휠 교체가 됩니다. |
 | **목록에 없는 차도 지원해야 했다** | 배경 제거 모델(U²-Net)을 브라우저에서 실행해 영상을 24장면으로 바꿉니다. | 서버와 비용 없이 약 1분(테스트 환경 기준)에 360° 차량을 만듭니다. |
 | **웹은 상단바에 그릴 수 없다** | Swift로 상단바 앱을 만들고, 마지막 변경 시각을 비교해 웹과 최신 차로 맞춥니다. | 웹과 상단바 어느 쪽에서 꾸며도 이어집니다. |
 
@@ -180,7 +180,7 @@ flowchart LR
 | 검사 | 결과 | 확인하는 것 |
 | :--- | :---: | :--- |
 | 타입 · 정적 분석 | **오류 0 · 경고 0** | TypeScript strict, ESLint |
-| 단위 · 통합 테스트 | **244 / 244** | 추천 규칙, 색상 처리, 일정 계산, 데이터 무결성 |
+| 단위 · 통합 테스트 | **254 / 254** | 추천 규칙, 색상 처리, 일정 계산, 데이터 무결성 |
 | 브라우저 테스트 | **107 / 107** | 실제 화면 조작, 모바일 화면, 6개 브랜드 전 차종과 색상 |
 | 맥 앱 | **빌드 · 실행 통과** | 인텔 맥에서 실행, 웹과의 통신, 외부 요청 차단 |
 
@@ -218,7 +218,7 @@ npm run test:e2e
 
 - **온라인 배포**: 휴대폰 잠금화면 위젯까지 https 주소로 제공 ([배포 안내](docs/DEPLOYMENT.md))
 - **3D 실내 꾸미기**: 엠비언트 조명, 시트 색상, 핸들 변경
-- **알려진 한계**: 검은 차 사진을 밝은 색으로 칠하면 얼룩이 남습니다. 사진을 구하지 못한 단종차 등 26종은 AI로 만든 이미지로 보여 줍니다. 자세한 내용은 [남은 과제](docs/FEATURES.md#roadmap)에 있습니다.
+- **알려진 한계**: 검은 차 사진을 밝은 색으로 칠하면 얼룩이 남습니다. 사진을 구하지 못한 단종차 등 38종은 AI로 만든 이미지로 보여 줍니다. 자세한 내용은 [남은 과제](docs/FEATURES.md#roadmap)에 있습니다.
 
 ## 문서
 
@@ -226,7 +226,7 @@ npm run test:e2e
 | :--- | :--- |
 | [기능 상세](docs/FEATURES.md) | 화면별 사용법, 기능별 동작, 문제 해결 기록 |
 | [배포 안내](docs/DEPLOYMENT.md) | Railway 설정과 환경변수 |
-| [차량 이미지 요청서](docs/VEHICLE_IMAGE_REQUEST.md) | 추가할 단종 차량과 이미지 제작 규격 |
+| [차량 이미지 요청서](docs/VEHICLE_IMAGE_REQUEST.md) | 단종 차량 목록과 이미지 제작 규격 |
 | [3D 모델 카탈로그](docs/VEHICLE_3D_MODELS_CATALOG.md) | 3D 모델의 출처와 라이선스 |
 | [디자인 토큰](docs/TOKENS.md) | 색, 간격, 모서리 등 화면 공통 값 |
 | [작업 계획](docs/TASKS.md) | 화면 구성 요소와 작업 분담 |
