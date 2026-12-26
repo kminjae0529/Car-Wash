@@ -29,7 +29,7 @@ const GENESIS_URL = 'https://www.genesis.com/kr/ko/main.html';
 
 const DOMESTIC_M12_SEEDS: readonly DomesticM12Seed[] = [
   // =========================================================
-  // 현대자동차 (24종)
+  // 현대자동차 (26종)
   // =========================================================
   {
     id: 'hyundai-avante-n',
@@ -224,6 +224,22 @@ const DOMESTIC_M12_SEEDS: readonly DomesticM12Seed[] = [
     sourceUrl: HYUNDAI_URL,
   },
   {
+    id: 'hyundai-sonata-nf',
+    brand: '현대자동차',
+    modelNameKo: '쏘나타 NF (단종)',
+    modelNameEn: 'Hyundai Sonata NF',
+    generationOrCode: 'NF',
+    segment: 'sedan',
+    isDiscontinued: true,
+    yearRangeLabel: '2004~2009년형 (단종 인기)',
+    paintSummary: '화이트 크리스탈·블랙 다이아몬드·슬릭 실버·실크 베이지 등 중형 세단 유광 도장',
+    trimSummary: '크롬 가로줄 그릴, 창문 크롬 몰딩 및 차체 색 사이드 몰딩',
+    interiorSummary: '가죽·직물 시트 및 우드 그레인 내장 트림',
+    wheelSummary: '16~17인치 알로이 휠',
+    careNote: '헤드램프 커버가 누렇게 변하기 쉬운 연식이므로 전용 복원제로 닦은 뒤 자외선 차단 코팅을 하고, 도장은 pH 중성 샴푸로 세차하세요.',
+    sourceUrl: HYUNDAI_URL,
+  },
+  {
     id: 'hyundai-avante-ad',
     brand: '현대자동차',
     modelNameKo: '아반떼 AD (단종)',
@@ -285,6 +301,22 @@ const DOMESTIC_M12_SEEDS: readonly DomesticM12Seed[] = [
     interiorSummary: '천연/인조 가죽 시트 및 패밀리 SUV 실용 내장 트림',
     wheelSummary: '18~19인치 알로이 휠',
     careNote: '연식된 하단 무광 클래딩 복원을 위해 세정 후 UV 차단 수성 트림 드레싱을 발라주는 것이 좋습니다.',
+    sourceUrl: HYUNDAI_URL,
+  },
+  {
+    id: 'hyundai-santafe-cm',
+    brand: '현대자동차',
+    modelNameKo: '싼타페 CM (단종)',
+    modelNameEn: 'Hyundai Santa Fe CM',
+    generationOrCode: 'CM',
+    segment: 'suv',
+    isDiscontinued: true,
+    yearRangeLabel: '2005~2012년형 (단종 인기)',
+    paintSummary: '바닐라 화이트·팬텀 블랙·슬릭 실버·스틸 블루 등 중형 SUV 유광 도장',
+    trimSummary: '크롬 가로줄 그릴, 지붕 루프랙 및 하단 무광 블랙 범퍼',
+    interiorSummary: '가죽 시트 및 우드·메탈 그레인 내장 트림',
+    wheelSummary: '17~18인치 알로이 휠',
+    careNote: '연식이 오래된 도장은 산화와 철분 자국이 쌓이기 쉬우니 철분 제거 후 왁스로 마무리하고, 루프랙 받침 주변의 먼지는 부드러운 브러시로 털어 내세요.',
     sourceUrl: HYUNDAI_URL,
   },
   {
@@ -417,7 +449,7 @@ const DOMESTIC_M12_SEEDS: readonly DomesticM12Seed[] = [
   },
 
   // =========================================================
-  // 기아 (23종)
+  // 기아 (26종)
   // =========================================================
   {
     id: 'kia-bongo3',
@@ -558,6 +590,38 @@ const DOMESTIC_M12_SEEDS: readonly DomesticM12Seed[] = [
     interiorSummary: 'GT 레드 스티치 천연/인조 가죽 스포츠 버킷 시트',
     wheelSummary: '18인치 GT 전용 투톤 알로이 휠 + 대용량 디스크 브레이크',
     careNote: '전면 블랙 하이그로시 그릴과 18인치 휠 브레이크 분진 제거에 비산성 철분 클리너와 부드러운 미트를 권장합니다.',
+    sourceUrl: KIA_URL,
+  },
+  {
+    id: 'kia-k3-yd',
+    brand: '기아',
+    modelNameKo: 'K3 YD (단종)',
+    modelNameEn: 'Kia K3 YD',
+    generationOrCode: 'YD',
+    segment: 'sedan',
+    isDiscontinued: true,
+    yearRangeLabel: '2012~2018년형 (1세대 단종)',
+    paintSummary: '스노우 화이트 펄·은빛 실버·템테이션 레드·어비스 블루 등 준중형 세단 유광 도장',
+    trimSummary: '블랙 메시 호랑이코 그릴 및 창문 크롬 몰딩',
+    interiorSummary: '가죽·직물 시트 및 하이그로시 센터페시아',
+    wheelSummary: '15~17인치 알로이 휠',
+    careNote: '그릴 메시와 하단 공기흡입구에 벌레 자국이 끼기 쉬우니 프리워시로 불린 뒤 부드러운 디테일링 브러시로 제거하세요.',
+    sourceUrl: KIA_URL,
+  },
+  {
+    id: 'kia-stonic',
+    brand: '기아',
+    modelNameKo: '스토닉 (단종)',
+    modelNameEn: 'Kia Stonic',
+    generationOrCode: 'YB',
+    segment: 'suv',
+    isDiscontinued: true,
+    yearRangeLabel: '2017~2020년형 (단종 인기)',
+    paintSummary: '클리어 화이트·시그널 레드·스모크 블루·플라티늄 그라파이트 등 소형 SUV 유광 도장',
+    trimSummary: '무광 블랙 휠아치·사이드 클래딩, 루프랙 및 실버 스키드 플레이트',
+    interiorSummary: '인조가죽·직물 시트 및 하드 플라스틱 내장 트림',
+    wheelSummary: '15~17인치 알로이 휠',
+    careNote: '차체 아래를 두르는 무광 플라스틱 클래딩이 하얗게 바래지 않도록 세차 후 자외선 차단 수성 트림 드레싱을 발라 주세요.',
     sourceUrl: KIA_URL,
   },
   {
@@ -782,6 +846,22 @@ const DOMESTIC_M12_SEEDS: readonly DomesticM12Seed[] = [
     interiorSummary: '7~11인승 패밀리 가죽 시트 및 넓은 2·3열 카페트',
     wheelSummary: '18~19인치 크롬 스퍼터링 알로이 휠',
     careNote: '대형 패널 워터스팟 방지를 위해 습식 실런트와 대형 드라잉 타월을 사용하고 슬라이딩 도어 레일 이물질을 청소하세요.',
+    sourceUrl: KIA_URL,
+  },
+  {
+    id: 'kia-carnival-vq',
+    brand: '기아',
+    modelNameKo: '그랜드 카니발 VQ (단종)',
+    modelNameEn: 'Kia Grand Carnival VQ',
+    generationOrCode: 'VQ',
+    segment: 'rv',
+    isDiscontinued: true,
+    yearRangeLabel: '2005~2014년형 (2세대 단종)',
+    paintSummary: '스노우 화이트 펄·머큐리 실버·크리스탈 블루·오로라 블랙 펄 등 대형 미니밴 유광 도장',
+    trimSummary: '크롬 가로줄 그릴, 지붕 루프랙, 슬라이딩 도어 레일 및 차체 색 사이드 몰딩',
+    interiorSummary: '다인승 패밀리 시트 및 넓은 2·3열 카페트',
+    wheelSummary: '16~17인치 알로이 휠',
+    careNote: '슬라이딩 도어 레일에 쌓인 모래와 먼지를 청소기로 먼저 빨아낸 뒤 닦아 주고, 넓은 옆면은 물기를 바로 닦아 물자국을 막으세요.',
     sourceUrl: KIA_URL,
   },
 

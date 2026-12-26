@@ -300,7 +300,7 @@ describe('generated vehicle images', () => {
       expect(src).toBe(`/cars/${id}/studio.png`);
       expect(existsSync(`public${src}`)).toBe(true);
     }
-    expect(ids.filter(isGeneratedVehicleImage).length).toBeGreaterThanOrEqual(16);
+    expect(ids.filter(isGeneratedVehicleImage).length).toBeGreaterThanOrEqual(26);
     expect(isGeneratedVehicleImage('hyundai-ioniq-5')).toBe(false);
   });
 });

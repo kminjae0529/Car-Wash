@@ -123,6 +123,21 @@ describe('NHTSA VIN matcher & zero paid API guard', () => {
     );
   });
 
+  it('finds an older generation only when it is named, and a discontinued car with no successor', () => {
+    expect(matchCatalogVehicleByVin('HYUNDAI', 'Sonata NF')?.id).toBe(
+      'hyundai-sonata-nf',
+    );
+    expect(matchCatalogVehicleByVin('HYUNDAI', 'Santa Fe CM')?.id).toBe(
+      'hyundai-santafe-cm',
+    );
+    expect(matchCatalogVehicleByVin('KIA', 'Carnival VQ')?.id).toBe(
+      'kia-carnival-vq',
+    );
+    expect(matchCatalogVehicleByVin('CHEVROLET', 'Cruze')?.id).toBe(
+      'chevrolet-cruze',
+    );
+  });
+
   it('enforces F15 zero paid APIs: no IMAGIN.studio CDN usage anywhere in src/', () => {
     const srcRoot = path.resolve(process.cwd(), 'src');
     const files = collectSourceFiles(srcRoot);

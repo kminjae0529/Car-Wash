@@ -42,27 +42,17 @@ docs/VEHICLE_IMAGE_REQUEST.md 의 2-2 표에 있는 차량 이미지를 위에�
 | `bmw-xm` | BMW XM (G09, 판매 중) | 차가 아니라 엠블럼 사진 |
 | `benz-amg-glc43` | 벤츠 AMG GLC 43 (판매 중) | 다른 차와 기둥에 가려짐 |
 
-### 2-2. 2순위: 앱에 없는 국내 단종 차 (22종)
+### 2-2. 2순위: 앱에 없는 국내 단종 차 (남은 12종)
 
 "확인"은 이번 조사에서 기사나 자료로 기간을 확인한 차, "일부"는 시작이나 끝 한쪽만 확인한 차입니다. "미확인"의 기간은 제작에 참고할 대략값이므로, 앱에 넣기 전에 다시 확인합니다.
 
 | 파일 이름 | 만들 차 | 국내 판매 기간 | 조사 |
 | :--- | :--- | :--- | :---: |
-| `renault-sm3` | 르노삼성 SM3 (2세대) | 2009~2020년 | 일부 |
-| `renault-sm7` | 르노삼성 SM7 노바 | 2014~2019년 | 일부 |
-| `renault-qm3` | 르노삼성 QM3 | 2013~2020년 | 확인 |
-| `renault-qm5` | 르노삼성 QM5 네오 | 2014~2016년 | 미확인 |
-| `chevrolet-cruze` | 쉐보레 올 뉴 크루즈 (2세대) | 2017~2018년 | 일부 |
 | `chevrolet-orlando` | 쉐보레 올란도 | 2011~2018년 | 일부 |
 | `chevrolet-trax-1st` | 쉐보레 더 뉴 트랙스 (1세대) | 2016~2022년 | 일부 |
 | `chevrolet-captiva` | 쉐보레 캡티바 | 2011~2018년 | 일부 |
 | `chevrolet-equinox` | 쉐보레 이쿼녹스 (3세대) | 2018년부터 | 미확인 |
 | `chevrolet-impala` | 쉐보레 임팔라 (10세대) | 2015년부터 | 미확인 |
-| `kia-stonic` | 기아 스토닉 | 2017~2020년 | 확인 |
-| `kia-k3-yd` | 기아 K3 (1세대, YD) | 2012~2018년 | 미확인 |
-| `kia-carnival-vq` | 기아 그랜드 카니발 (VQ) | 2005~2014년 | 미확인 |
-| `hyundai-santafe-cm` | 현대 싼타페 CM (더 스타일) | 2005~2012년 | 확인 |
-| `hyundai-sonata-nf` | 현대 쏘나타 트랜스폼 (NF) | 2004~2009년 | 일부 |
 | `hyundai-grandeur-tg` | 현대 그랜저 TG | 2005~2011년 | 미확인 |
 | `hyundai-avante-hd` | 현대 아반떼 HD | 2006~2010년 | 미확인 |
 | `kgm-korando-c` | 쌍용 뉴 스타일 코란도 C | 2011~2019년 | 확인 |
@@ -70,6 +60,25 @@ docs/VEHICLE_IMAGE_REQUEST.md 의 2-2 표에 있는 차량 이미지를 위에�
 | `kgm-korando-turismo` | 쌍용 코란도 투리스모 | 2013년부터 | 일부 |
 | `kgm-rexton-w` | 쌍용 렉스턴 W | 2012년부터 | 일부 |
 | `kgm-chairman-w` | 쌍용 체어맨 W | 2008~2017년 | 일부 |
+
+### 2-3. 2순위 중 완료한 차 (10종)
+
+> 2026-12-26에 차종 정보, 연식, 순정 색상과 함께 앱에 등록했습니다.
+
+| 파일 이름 | 등록한 차 | 국내 판매 기간 | 기간 출처 |
+| :--- | :--- | :--- | :--- |
+| `renault-sm3` | 르노삼성 SM3 네오 (2세대) | 2009~2019년 | [엔카](https://www.encar.com/mocha/history.do?mnfccd=005&mdlcd=062) · [뉴스1](https://v.daum.net/v/20251207071629821) |
+| `renault-sm7` | 르노삼성 SM7 노바 (2세대) | 2011~2019년 | [엔카](https://www.encar.com/mocha/history.do?mdlcd=057&mnfccd=005) |
+| `renault-qm3` | 르노삼성 QM3 | 2013~2020년 | [더위키](https://thewiki.kr/w/QM3) |
+| `renault-qm5` | 르노삼성 QM5 네오 | 2007~2016년 | [아주경제](https://www.ajunews.com/view/20140122105832530) |
+| `chevrolet-cruze` | 쉐보레 올 뉴 크루즈 (2세대) | 2017~2018년 | [데일리안](https://www.dailian.co.kr/news/view/730161/) |
+| `kia-stonic` | 기아 스토닉 | 2017~2020년 | [이코노미스트](https://economist.co.kr/article/view/ecn202211290077) |
+| `kia-k3-yd` | 기아 K3 (1세대, YD) | 2012~2018년 | [ZDNet](https://zdnet.co.kr/view/?no=20151127092753) |
+| `kia-carnival-vq` | 기아 그랜드 카니발 (VQ) | 2005~2014년 | [엔카](https://www.encar.com/mocha/history.do?mnfccd=002&mdlcd=075) |
+| `hyundai-santafe-cm` | 현대 싼타페 CM (더 스타일) | 2005~2012년 | [헤이딜러](https://www.heydealer.com/blog/hyundai-santafe-cm) |
+| `hyundai-sonata-nf` | 현대 쏘나타 트랜스폼 (NF) | 2004~2009년 | [엔카](https://www.encar.com/mocha/history.do?mnfccd=001&mdlcd=098) |
+
+SM3의 단종 시점은 자료마다 달라(2019년 생산 중단, 2020년 단종 보도) 앱에는 2019년형까지 넣었습니다.
 
 ## 3. 프롬프트
 

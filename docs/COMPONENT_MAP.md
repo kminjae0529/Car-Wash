@@ -1,7 +1,7 @@
 # CarWash Guide — 컴포넌트 지도 (COMPONENT_MAP)
 
 > 작성일: 2026-12-14 · 기준 브랜치: `feature/T-00b-prep`  
-> 목적: T-01~T-09 병렬 작업 착수 전 실제 컴포넌트 구조·SPEC 대응·내비게이션 중복·대형 파일 충돌 위험·차종 수(246 vs 115)를 문서화한다.  
+> 목적: T-01~T-09 병렬 작업 착수 전 실제 컴포넌트 구조·SPEC 대응·내비게이션 중복·대형 파일 충돌 위험·차종 수(256 vs 115)를 문서화한다.  
 > *(읽기 전용 조사 문서 — `src/lib/car-paint-recolor.ts` 미열람)*
 
 ---
@@ -105,21 +105,21 @@
 
 ---
 
-## 5. 차종 수 정의: 화면 "12사 · 246종" vs SPEC "115종"
+## 5. 차종 수 정의: 화면 "12사 · 256종" vs SPEC "115종"
 
-`src/data/vehicles.ts`의 `export const VEHICLE_MODELS`는 아래 **5개 배열의 합집합**이며, 총 **`246`개 `VehicleModel` 객체**로 구성됩니다.
+`src/data/vehicles.ts`의 `export const VEHICLE_MODELS`는 아래 **5개 배열의 합집합**이며, 총 **`256`개 `VehicleModel` 객체**로 구성됩니다.
 
 | 데이터 파일 | 모델 수 | 포함 성격 (샘플) |
 | :--- | :---: | :--- |
 | `src/data/vehicles.ts` (`CORE_VEHICLE_MODELS`) | 13 | 핵심 주력 차종 (`아이오닉 5`, `아반떼 CN7`, `그랜저 GN7`, `싼타페 MX5` 등) |
 | `src/data/vehicles-domestic-extra.ts` | 33 | 국산 현행 확장 모델 (`아이오닉 6`, `아이오닉 9`, `쏘나타 디 엣지`, `코나` 등) |
-| `src/data/vehicles-domestic-m12.ts` | 55 | 국산 고성능·EV 파생·단종 모델 (`아반떼 N`, `아이오닉 6 N`, `캐스퍼 일렉트릭`, `코나 N (단종)` 등) |
+| `src/data/vehicles-domestic-m12.ts` | 60 | 국산 고성능·EV 파생·단종 모델 (`아반떼 N`, `아이오닉 6 N`, `캐스퍼 일렉트릭`, `코나 N (단종)` 등) |
 | `src/data/vehicles-import-m13.ts` | 76 | 수입차 바디타입별 파생 모델 (`1시리즈`, `2시리즈 쿠페`, `2시리즈 그란 쿠페`, `2시리즈 액티브 투어러` 등) |
-| `src/data/vehicles-expanded-all.ts` | 69 | 전 브랜드 추가 파생·단종 모델 (`아이오닉 5 N`, `넥쏘`, `벨로스터 N (단종)`, `제네시스 쿠페 (단종)` 등) |
-| **합계 (`VEHICLE_MODELS.length`)** | **246** | **12개 제조사 전체** |
+| `src/data/vehicles-expanded-all.ts` | 74 | 전 브랜드 추가 파생·단종 모델 (`아이오닉 5 N`, `넥쏘`, `벨로스터 N (단종)`, `제네시스 쿠페 (단종)` 등) |
+| **합계 (`VEHICLE_MODELS.length`)** | **256** | **12개 제조사 전체** |
 
-- **차이 원인**: SPEC v0.1의 `115종`은 초기 `CAR_WASH_GUIDE.md` 시점의 카탈로그 수치이며, 이후 실제 코드에서 **고성능 파생 트림(N/GT/M/AMG/RS), 바디 타입별 파생 모델(쿠페·그란 쿠페·투어러), 전기차 파생(캐스퍼 일렉트릭 등), 단종·이전 세대 모델**이 각각 개별 `VehicleModel` 항목으로 추가되어 `246종`이 되었습니다.
-- *(참고: 연식별 세부 변형은 `selectedYearByVehicle`로 별도 관리되며 246 숫자에는 포함되지 않음)*
+- **차이 원인**: SPEC v0.1의 `115종`은 초기 `CAR_WASH_GUIDE.md` 시점의 카탈로그 수치이며, 이후 실제 코드에서 **고성능 파생 트림(N/GT/M/AMG/RS), 바디 타입별 파생 모델(쿠페·그란 쿠페·투어러), 전기차 파생(캐스퍼 일렉트릭 등), 단종·이전 세대 모델**이 각각 개별 `VehicleModel` 항목으로 추가되어 `256종`이 되었습니다.
+- *(참고: 연식별 세부 변형은 `selectedYearByVehicle`로 별도 관리되며 256 숫자에는 포함되지 않음)*
 
 ---
 
