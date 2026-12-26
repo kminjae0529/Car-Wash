@@ -1,5 +1,6 @@
 import type { CarColorPreset } from '@/lib/car-garage-storage';
 import { VEHICLE_PHOTO_PAINT } from '@/data/vehicle-photo-paint';
+import { isGeneratedVehicleImage } from '@/data/vehicle-photos';
 
 /**
  * OEM Factory Exterior Paint Colors per Vehicle Model.
@@ -652,13 +653,16 @@ function hexLuminance(hex: string): number {
   return 0.299 * channel(1) + 0.587 * channel(3) + 0.114 * channel(5);
 }
 
-/** True when the photo is much darker than the requested paint, so repainting looks blotchy */
+/**
+ * True when the photo is much darker than the requested paint, so repainting looks blotchy.
+ * Generated images are not affected: they come with an exact paint area.
+ */
 export function isLowFidelityRepaint(
   vehicleId: string,
   color: Pick<CarColorPreset, 'hex' | 'isPhotoNative'>,
 ): boolean {
   const paint = VEHICLE_PHOTO_PAINT[vehicleId];
-  if (!paint || color.isPhotoNative) return false;
+  if (!paint || color.isPhotoNative || isGeneratedVehicleImage(vehicleId)) return false;
   return hexLuminance(color.hex) - hexLuminance(paint.hex) > 0.3;
 }
 

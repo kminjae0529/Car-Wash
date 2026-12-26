@@ -74,6 +74,40 @@ const median = (values: number[], share: number) => {
   return values[Math.floor((values.length - 1) * share)] ?? 0;
 };
 
+/** Fully lit color of the coat, measured where `mask` is sure of it */
+function measurePaint(photo: Uint8ClampedArray, mask: Uint8ClampedArray): Omit<PaintMap, 'mask'> {
+  const lights: number[] = [];
+  const saturated: { color: Rgb; light: number }[] = [];
+  let samples = 0;
+  for (let i = 0; i < mask.length; i += 23) {
+    if ((mask[i] ?? 0) < 200) continue;
+    const p = i * 4;
+    const color: Rgb = [LINEAR[photo[p]!]!, LINEAR[photo[p + 1]!]!, LINEAR[photo[p + 2]!]!];
+    const light = luminance(...color);
+    samples += 1;
+    lights.push(light);
+    const top = Math.max(...color);
+    if (top > 0.01 && (top - Math.min(...color)) / top > 0.55) saturated.push({ color, light });
+  }
+  if (saturated.length > samples * 0.4) {
+    // The most saturated half shows the coat without reflections on it
+    const reference = median(saturated.map(({ light }) => light), 0.72);
+    const pure = saturated.filter(({ light }) => Math.abs(light / reference - 1) < 0.35);
+    const pick = (channel: 0 | 1 | 2) => median(pure.map(({ color }) => color[channel]), 0.5);
+    return { native: [pick(0), pick(1), pick(2)], isChromatic: true };
+  }
+  const reference = Math.max(0.004, median(lights, 0.72));
+  return { native: [reference, reference, reference], isChromatic: false };
+}
+
+/** For photos that come with an exact paint area: nothing has to be found */
+export function createPaintMapFromArea(
+  photo: Uint8ClampedArray,
+  area: Uint8ClampedArray,
+): PaintMap {
+  return { mask: area, ...measurePaint(photo, area) };
+}
+
 /**
  * Finds the painted body: `probe` is the same photo repainted in PROBE_HEX, so every pixel
  * that took on the probe's hue belongs to it.
@@ -113,27 +147,9 @@ export function createPaintMap(
     }
   }
   const near = blur(raw, width, height, Math.max(1, Math.round(width / 640)));
+  const { native, isChromatic } = measurePaint(photo, near);
 
-  const lights: number[] = [];
-  const saturated: { color: Rgb; light: number }[] = [];
-  let samples = 0;
-  for (let i = 0; i < count; i += 23) {
-    if ((near[i] ?? 0) < 200) continue;
-    const p = i * 4;
-    const color: Rgb = [LINEAR[photo[p]!]!, LINEAR[photo[p + 1]!]!, LINEAR[photo[p + 2]!]!];
-    const light = luminance(...color);
-    samples += 1;
-    lights.push(light);
-    const top = Math.max(...color);
-    if (top > 0.01 && (top - Math.min(...color)) / top > 0.55) saturated.push({ color, light });
-  }
-  const isChromatic = saturated.length > samples * 0.4;
   if (isChromatic) {
-    // The most saturated half shows the coat without reflections on it
-    const reference = median(saturated.map(({ light }) => light), 0.72);
-    const pure = saturated.filter(({ light }) => Math.abs(light / reference - 1) < 0.35);
-    const pick = (channel: 0 | 1 | 2) => median(pure.map(({ color }) => color[channel]), 0.5);
-    const native: Rgb = [pick(0), pick(1), pick(2)];
     // The probe misses reflections and shaded edges: near the body, the hue alone decides
     const around = blur(near, width, height, Math.max(3, Math.round(width / 40)));
     const wide = blur(raw, width, height, Math.max(2, Math.round(width / 160)));
@@ -148,7 +164,7 @@ export function createPaintMap(
     }
     return { mask, native, isChromatic };
   }
-  const reference = Math.max(0.004, median(lights, 0.72));
+  const reference = native[0];
   if (reference > 0.3) {
     // Patches as bright as the paint and enclosed by it are paint the probe missed
     const around = blur(near, width, height, Math.max(3, Math.round(width / 45)));
@@ -162,7 +178,7 @@ export function createPaintMap(
       if (fill > (near[i] ?? 0) && (photo[p + 3] ?? 0) > 200) near[i] = fill;
     }
   }
-  return { mask: near, native: [reference, reference, reference], isChromatic };
+  return { mask: near, native, isChromatic };
 }
 
 export function repaintPhoto(
@@ -176,6 +192,8 @@ export function repaintPhoto(
   const reference = luminance(...native);
   // Dark paint shows almost nothing but reflections, bright paint almost none
   const scatter = smooth(0.015, 0.3, reference);
+  // Silver flakes darken toward the edges, the white coat that replaces them hardly does
+  const flatten = 0.55 * scatter * smooth(0.05, 0.45, luminance(...target) - reference);
   const glossShare = isMatte ? 0.3 : 1;
   const aa = native[0] ** 2 + native[1] ** 2 + native[2] ** 2;
   const aw = native[0] + native[1] + native[2];
@@ -215,6 +233,7 @@ export function repaintPhoto(
     }
     // Matte coats have softer shading, but gaps and tires stay dark
     if (isMatte) shade += (1 - shade) * 0.2 * smooth(0.05, 0.4, shade);
+    if (shade < 1) shade += (1 - shade) * flatten * smooth(0.05, 0.4, shade);
     gloss *= glossShare;
     const mix = (from: number, coat: number) =>
       toSrgb(from + (shade * coat + gloss - from) * amount);

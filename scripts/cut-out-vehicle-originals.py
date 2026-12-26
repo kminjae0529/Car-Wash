@@ -7,7 +7,7 @@
       rembg 의 silueta.onnx 분할 모델 파일
 실행: python scripts/cut-out-vehicle-originals.py <silueta.onnx> [차량 id ...]
 이후: src/data 의 vehicle-photos.ts(GENERATED_STUDIO_IDS), vehicle-photo-paint.ts,
-      vehicle-photo-wheels.json 에 등록한다.
+      vehicle-photo-wheels.json 에 등록하고, make-paint-areas.py 로 색을 입힐 차체 영역을 만든다.
 
 타이어는 바닥 그림자와 밝기가 비슷해 잘려 나갈 수 있다. vehicle-photo-wheels.json 에
 바퀴 위치를 넣은 뒤 다시 실행하면 그 위치를 써서 타이어를 살린다. 차의 위치와 크기는 바뀌지 않는다.
@@ -27,6 +27,8 @@ MODEL = sys.argv[1] if len(sys.argv) > 1 else ''
 WHEELS = json.loads((ROOT / 'src/data/vehicle-photo-wheels.json').read_text())
 W, H = 1280, 701
 SHADOW_COLOR = np.array([38, 21, 14])
+# 차 밑이나 바퀴 사이에 흰 배경이 남은 자리 (studio.png 좌표)
+LEFTOVERS = {'bmw-xm': [(795, 514)], 'hyundai-santafe-cm': [(269, 532)]}
 
 
 def ellipse_kernel(size):
@@ -163,6 +165,18 @@ def refine_tires(fg, gray, wheels, to_original):
         fg[(tire > 0) & (lum < 90)] = 1
 
 
+def remove_leftovers(out, points):
+    """남은 흰 배경 조각을 둘레의 그림자나 어두운 색으로 메운다."""
+    for x, y in points:
+        bright = ((out[..., :3].mean(2) > 110) & (out[..., 3] > 150)).astype('uint8')
+        _, labels = cv2.connectedComponents(bright, connectivity=4)
+        piece = cv2.dilate((labels == labels[y, x]).astype('uint8'), ellipse_kernel(5)) > 0
+        around = (cv2.dilate(piece.astype('uint8'), ellipse_kernel(7)) > 0) & ~piece
+        outside = around & (out[..., 3] < 150)
+        source = outside if outside.sum() > .2 * around.sum() else around
+        out[piece] = np.median(out[source], axis=0)
+
+
 def cut_out(path):
     cv2.setNumThreads(1)
     options = ort.SessionOptions()
@@ -218,6 +232,7 @@ def cut_out(path):
     bgr = np.where(opacity > 0, layer[..., :3] / np.maximum(opacity, 1e-6), 0)
     out = np.dstack([np.clip(bgr, 0, 255), opacity * 255]).round().astype('uint8')
     out[out[..., 3] < 3] = 0
+    remove_leftovers(out, LEFTOVERS.get(vehicle_id, []))
 
     target = ROOT / 'public/cars' / vehicle_id / 'studio.png'
     target.parent.mkdir(parents=True, exist_ok=True)

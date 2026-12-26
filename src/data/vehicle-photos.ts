@@ -258,6 +258,14 @@ export function isGeneratedVehicleImage(vehicleId: string): boolean {
   return GENERATED_STUDIO_IDS.has(vehicleId);
 }
 
+/** Picture of where the body is painted (white), made by scripts/make-paint-areas.py */
+export function getPaintAreaSrc(photoSrc: string): string | null {
+  const vehicleId = /^\/cars\/([^/]+)\/studio\.png$/.exec(photoSrc)?.[1];
+  return vehicleId && isGeneratedVehicleImage(vehicleId)
+    ? `/cars/${vehicleId}/paint-area.png`
+    : null;
+}
+
 const STUDIO_PNG_IDS = new Set([
   // Hyundai (24)
   'hyundai-avante-n',

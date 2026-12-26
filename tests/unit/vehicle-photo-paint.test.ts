@@ -69,6 +69,8 @@ describe('source photo paint', () => {
     expect(color('benz-e-class', 'polar-white')).toBe(true);
     expect(color('benz-e-class', 'nautic-blue')).toBe(false);
     expect(color('hyundai-ioniq-5', 'lucid-blue')).toBe(false);
+    // Dark as well, but this image knows where its paint is
+    expect(color('renault-sm7', 'white-pearl')).toBe(false);
   });
 
   it('uses the measured paint when a colored body was detected as neutral', () => {
