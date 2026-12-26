@@ -25,3 +25,8 @@
 | `renault-qm3.png` | <https://commons.wikimedia.org/wiki/File:RENAULT_SAMSUNG_QM3_SMS2013_01.JPG>, <https://commons.wikimedia.org/wiki/File:RENAULT_SAMSUNG_QM3_SMS2013_05.JPG> |
 | `renault-qm5.png` | <https://commons.wikimedia.org/wiki/File:20140420_Renault_Samsung_QM5_Neo_001.jpg>, <https://commons.wikimedia.org/wiki/File:RENAULT_SAMSUNG_QM5_Neo_2014_003.JPG> |
 | `chevrolet-cruze.png` | <https://commons.wikimedia.org/wiki/File:2017_Chevrolet_Cruze_LT_in_Arctic_Blue_Metallic,_Front_Left.jpg>, <https://commons.wikimedia.org/wiki/File:2018_Chevrolet_Cruze_LT_1.4L_front_1.22.19.jpg> |
+| `kia-stonic.png` | <https://commons.wikimedia.org/wiki/File:0_Kia_Stonic.jpg>, <https://commons.wikimedia.org/wiki/File:00_kia_stonic_1.jpg> |
+| `kia-k3-yd.png` | <https://commons.wikimedia.org/wiki/File:0_Kia_K3_(YD)_1.jpg>, <https://commons.wikimedia.org/wiki/File:2015_Kia_Cerato_(YD)_SLi_sedan_(2018-10-08).jpg> |
+| `kia-carnival-vq.png` | <https://commons.wikimedia.org/wiki/File:Kia_New_Carnival_VQ_2025-03-07.jpg>, <https://commons.wikimedia.org/wiki/File:Kia_Carnival_(VQ)_123011.jpg> |
+| `hyundai-santafe-cm.png` | <https://commons.wikimedia.org/wiki/File:2010_Hyundai_Santa_Fe_Limited_--_09-26-2010.jpg>, <https://commons.wikimedia.org/wiki/File:2010_Hyundai_Santa_Fe_--_2010_DC.jpg> |
+| `hyundai-sonata-nf.png` | <https://commons.wikimedia.org/wiki/File:2009_Hyundai_Sonata_GLS.jpg>, <https://commons.wikimedia.org/wiki/File:2009_Hyundai_Sonata_--_NHTSA.jpg> |
