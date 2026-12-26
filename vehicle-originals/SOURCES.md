@@ -35,3 +35,8 @@
 | `kia-carnival-vq.png` | <https://commons.wikimedia.org/wiki/File:Kia_New_Carnival_VQ_2025-03-07.jpg>, <https://commons.wikimedia.org/wiki/File:Kia_Carnival_(VQ)_123011.jpg> |
 | `hyundai-santafe-cm.png` | <https://commons.wikimedia.org/wiki/File:2010_Hyundai_Santa_Fe_Limited_--_09-26-2010.jpg>, <https://commons.wikimedia.org/wiki/File:2010_Hyundai_Santa_Fe_--_2010_DC.jpg> |
 | `hyundai-sonata-nf.png` | <https://commons.wikimedia.org/wiki/File:2009_Hyundai_Sonata_GLS.jpg>, <https://commons.wikimedia.org/wiki/File:2009_Hyundai_Sonata_--_NHTSA.jpg> |
+| `hyundai-grandeur-tg.png` | <https://commons.wikimedia.org/wiki/File:0_Hyundai_Grandeur_(TG)_1.jpg>, <https://commons.wikimedia.org/wiki/File:0_Hyundai_Grandeur_(TG)_2.jpg> |
+| `hyundai-avante-hd.png` | <https://commons.wikimedia.org/wiki/File:Hyundai_Avante_HD_2025-03-07_(1).jpg>, <https://commons.wikimedia.org/wiki/File:0_Hyundai_Avante_(HD)_1.jpg> |
+| `kgm-korando-c.png` | <https://commons.wikimedia.org/wiki/File:00_ssangyoung_korando_003.jpg>, <https://commons.wikimedia.org/wiki/File:2018_SsangYong_Korando_ELX_4X4_2.2.jpg> |
+| `kgm-korando-sports.png` | <https://commons.wikimedia.org/wiki/File:0_SsangYong_Korando_Sports_1.jpg>, <https://commons.wikimedia.org/wiki/File:00_ssangyoung_korando_007.jpg> |
+| `kgm-korando-turismo.png` | <https://commons.wikimedia.org/wiki/File:0_SsangYong_Korando_Turismo_1.jpg>, <https://commons.wikimedia.org/wiki/File:00_SsangYong_korando_turismo_2.jpg> |
