@@ -40,3 +40,5 @@
 | `kgm-korando-c.png` | <https://commons.wikimedia.org/wiki/File:00_ssangyoung_korando_003.jpg>, <https://commons.wikimedia.org/wiki/File:2018_SsangYong_Korando_ELX_4X4_2.2.jpg> |
 | `kgm-korando-sports.png` | <https://commons.wikimedia.org/wiki/File:0_SsangYong_Korando_Sports_1.jpg>, <https://commons.wikimedia.org/wiki/File:00_ssangyoung_korando_007.jpg> |
 | `kgm-korando-turismo.png` | <https://commons.wikimedia.org/wiki/File:0_SsangYong_Korando_Turismo_1.jpg>, <https://commons.wikimedia.org/wiki/File:00_SsangYong_korando_turismo_2.jpg> |
+| `kgm-rexton-w.png` | <https://commons.wikimedia.org/wiki/File:SSANGYONG_REXTON_W_SMS2015_001.JPG>, <https://commons.wikimedia.org/wiki/File:20120627_ssangyong_rexton_w_2.jpg> |
+| `kgm-chairman-w.png` | <https://commons.wikimedia.org/wiki/File:SsangYong_Chairman_W.JPG>, <https://commons.wikimedia.org/wiki/File:00_chairman_w_2.jpg> |
