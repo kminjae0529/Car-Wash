@@ -558,9 +558,9 @@ describe('7. OEM Color & Local PNG Turntable Integrity', () => {
         const diskPath = path.resolve(
           process.cwd(),
           'public',
-          frame.src.replace(/^\/+/, '')
+          frame.src.replace(/^\/+|\?.*$/g, '')
         );
-        if (frame.src.endsWith('.webp')) {
+        if (diskPath.endsWith('.webp')) {
           assertValidTransparentWebp(diskPath, frame.src);
         } else {
           assertValidTransparentPng(diskPath, frame.src);

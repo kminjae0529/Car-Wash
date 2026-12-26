@@ -270,11 +270,14 @@ export function isGeneratedVehicleImage(vehicleId: string): boolean {
   return GENERATED_STUDIO_IDS.has(vehicleId);
 }
 
+/** Browsers keep /cars files for a year, so raise this after replacing a photo under the same name */
+const PHOTO_VERSION = '?v=2';
+
 /** Picture of where the body is painted (white), made by scripts/make-paint-areas.py */
 export function getPaintAreaSrc(photoSrc: string): string | null {
-  const vehicleId = /^\/cars\/([^/]+)\/studio\.png$/.exec(photoSrc)?.[1];
+  const vehicleId = /^\/cars\/([^/]+)\/studio\.png(?:\?|$)/.exec(photoSrc)?.[1];
   return vehicleId && isGeneratedVehicleImage(vehicleId)
-    ? `/cars/${vehicleId}/paint-area.png`
+    ? photoSrc.replace('/studio.png', '/paint-area.png')
     : null;
 }
 
@@ -618,7 +621,7 @@ export function getVehicleTurntableData(vehicleId: string): VehicleTurntableData
           degree: 320,
           labelKo: '네이버 공식 스튜디오 뷰',
           angleGroup: 'front',
-          src: naverSrc,
+          src: naverSrc + PHOTO_VERSION,
           isCutout: true,
         },
       ],
@@ -627,7 +630,7 @@ export function getVehicleTurntableData(vehicleId: string): VehicleTurntableData
   }
 
   if (SINGLE_STUDIO_IDS.has(vehicleId)) {
-    const src = `/cars/${vehicleId}/studio_framed.png`;
+    const src = `/cars/${vehicleId}/studio_framed.png${PHOTO_VERSION}`;
     const deg = SINGLE_STUDIO_DEGREE_OVERRIDES[vehicleId] ?? 45;
     return {
       mode: 'studio3d',
@@ -646,7 +649,7 @@ export function getVehicleTurntableData(vehicleId: string): VehicleTurntableData
   }
 
   if (isGeneratedVehicleImage(vehicleId) || STUDIO_PNG_IDS.has(vehicleId)) {
-    const src = `/cars/${vehicleId}/studio.png`;
+    const src = `/cars/${vehicleId}/studio.png${PHOTO_VERSION}`;
     const deg = 320;
     return {
       mode: 'studio3d',

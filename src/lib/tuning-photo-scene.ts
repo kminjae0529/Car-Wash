@@ -7,6 +7,7 @@ import {
   buildRenderStateKey,
   loadSharedCarImage,
   paintVehicleFrame,
+  restorePlates,
 } from '@/lib/car-frame-renderer';
 import { computeForegroundBounds } from '@/lib/car-paint-recolor';
 import { readPaintMap } from '@/lib/paint-area';
@@ -356,6 +357,7 @@ export function createPhotoTuningScene(
       if (map) {
         repaintPhoto(pixels.data, map, wanted.hex, wanted.isMatte);
         ctx.putImageData(pixels, 0, 0);
+        restorePlates(canvas, image);
       }
     }
     const texture = new THREE.CanvasTexture(canvas);

@@ -11,7 +11,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
 ![Swift](https://img.shields.io/badge/Swift_macOS-F05138?style=flat-square&logo=swift&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-254%2F254-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-259%2F259-6E9F18?style=flat-square&logo=vitest&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright-107%2F107-2EAD33?style=flat-square&logo=playwright&logoColor=white)
 
 [![Washguide 데모](docs/media/demo.gif)](docs/media/demo.mp4)
@@ -26,7 +26,7 @@
 
 ## 한눈에 보기
 
-| 268종 | 1,568개 | 361개 | 0원 |
+| 268종 | 1,568개 | 366개 | 0원 |
 | :---: | :---: | :---: | :---: |
 | 12개 제조사의 차량 | 차종별 순정 색상 | 자동 테스트 전부 통과 | 유료 API 비용 |
 
@@ -169,7 +169,7 @@ flowchart LR
 
 **설계 원칙**
 
-- **개인정보는 기기 안에**: 사진, 영상, 세차 일지를 서버에 저장하지 않습니다.
+- **개인정보는 기기 안에**: 사진, 영상, 세차 일지를 서버에 저장하지 않습니다. 앱에 넣어 둔 차량 사진의 번호도 읽을 수 없게 흐렸습니다.
 - **서버는 상태를 갖지 않음**: 어디에 배포해도 같은 결과가 나오는 서버리스 구조입니다.
 - **스키마 먼저**: 입출력 데이터를 Zod로 정의하고, 타입과 검증을 한곳에서 관리합니다.
 
@@ -180,9 +180,9 @@ flowchart LR
 | 검사 | 결과 | 확인하는 것 |
 | :--- | :---: | :--- |
 | 타입 · 정적 분석 | **오류 0 · 경고 0** | TypeScript strict, ESLint |
-| 단위 · 통합 테스트 | **254 / 254** | 추천 규칙, 색상 처리, 일정 계산, 데이터 무결성 |
+| 단위 · 통합 테스트 | **259 / 259** | 추천 규칙, 색상 처리, 일정 계산, 데이터 무결성 |
 | 브라우저 테스트 | **107 / 107** | 실제 화면 조작, 모바일 화면, 6개 브랜드 전 차종과 색상 |
-| 맥 앱 | **빌드 · 실행 통과** | 인텔 맥에서 실행, 웹과의 통신, 외부 요청 차단 |
+| 맥 앱 | **빌드 · 실행 통과** | 인텔 · 애플 실리콘 맥에서 실행, 웹과의 통신, 외부 요청 차단 |
 
 <a id="run"></a>
 

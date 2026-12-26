@@ -46,7 +46,7 @@ describe('source photo paint', () => {
   it('has every referenced photo file on disk', () => {
     for (const { id } of VEHICLE_MODELS) {
       for (const { src } of getVehicleTurntableData(id).frames) {
-        expect(existsSync(path.join(process.cwd(), 'public', src)), src).toBe(true);
+        expect(existsSync(path.join(process.cwd(), 'public', src.split('?')[0]!)), src).toBe(true);
       }
     }
   });

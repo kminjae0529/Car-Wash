@@ -31,6 +31,7 @@ import {
   resolveCanonicalProfileKey,
   resolveDirtPhotoFilter,
   resolveEffectiveVr360,
+  restorePlates,
   selectCanonicalReferenceFrame,
   toCssFilter,
 } from '@/lib/car-frame-renderer';
@@ -666,14 +667,15 @@ export function CarSilhouette360({
     };
 
     const cachedCanvas = getCachedRecoloredCanvas(renderStateKey);
+    const paintCanvas = paintCanvasRef.current;
     if (
       cachedCanvas &&
       cachedCanvas.width > 0 &&
       cachedCanvas.height > 0 &&
-      paintCanvasRef.current
+      paintCanvas
     ) {
       drawSourceToCanvas(
-        paintCanvasRef.current,
+        paintCanvas,
         cachedCanvas,
         cachedCanvas.width,
         cachedCanvas.height,
@@ -688,13 +690,17 @@ export function CarSilhouette360({
           ? prev
           : { key: renderStateKey, needsRecolor: true },
       );
+      const finish = (img: HTMLImageElement) => {
+        restorePlates(paintCanvas, img);
+        commitMeta(img);
+      };
       const cachedImg = getLoadedSharedCarImage(rawImageSrc);
       if (cachedImg) {
-        commitMeta(cachedImg);
+        finish(cachedImg);
       } else {
         void loadSharedCarImage(rawImageSrc, 'high')
           .then((img) => {
-            if (!cancelled) commitMeta(img);
+            if (!cancelled) finish(img);
           })
           .catch(() => {});
       }

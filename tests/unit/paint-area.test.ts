@@ -14,7 +14,7 @@ import { createPaintMapFromArea, repaintPhoto } from '@/lib/tuning-photo-paint';
 const generatedIds = VEHICLE_MODELS.map(({ id }) => id).filter(isGeneratedVehicleImage);
 
 async function readCar(id: string) {
-  const src = getVehicleTurntableData(id).frames[0]!.src;
+  const src = getVehicleTurntableData(id).frames[0]!.src.split('?')[0]!;
   const [photo, area] = await Promise.all([
     sharp(`public${src}`).ensureAlpha().raw().toBuffer({ resolveWithObject: true }),
     sharp(`public${getPaintAreaSrc(src)}`).greyscale().raw().toBuffer({ resolveWithObject: true }),
@@ -69,6 +69,9 @@ describe('paint areas of generated images', () => {
 
   it('exists only for generated images', () => {
     expect(getPaintAreaSrc('/cars/renault-sm3/studio.png')).toBe('/cars/renault-sm3/paint-area.png');
+    expect(getPaintAreaSrc('/cars/renault-sm3/studio.png?v=2')).toBe(
+      '/cars/renault-sm3/paint-area.png?v=2',
+    );
     expect(getPaintAreaSrc('/cars/hyundai-ioniq-5/studio.png')).toBeNull();
     expect(getPaintAreaSrc('/cars/renault-sm3/paint-area.png')).toBeNull();
     expect(getPaintAreaSrc('blob:http://localhost/1')).toBeNull();

@@ -296,7 +296,7 @@ describe('generated vehicle images', () => {
       .filter((name) => name.endsWith('.png'))
       .map((name) => name.slice(0, -'.png'.length));
     for (const id of ids.filter(isGeneratedVehicleImage)) {
-      const src = getVehicleTurntableData(id).frames[0]?.src;
+      const src = getVehicleTurntableData(id).frames[0]?.src.split('?')[0];
       expect(src).toBe(`/cars/${id}/studio.png`);
       expect(existsSync(`public${src}`)).toBe(true);
     }

@@ -8,6 +8,7 @@ import {
   type TurntableFrame,
   type VehicleTurntableData,
 } from '@/data/vehicle-photos';
+import { getPhotoPlates } from '@/data/vehicle-photo-plates';
 import { renderProceduralDirtCanvas } from '@/lib/car-dirt-renderer';
 import type { CarMesh } from '@/lib/car-surface';
 import type { CarColorPreset } from '@/lib/car-garage-storage';
@@ -199,6 +200,18 @@ export function drawSourceToCanvas(
   ctx.drawImage(source, 0, 0, targetW, targetH);
 }
 
+/** Blurred plates are as smooth as paint and get its color, so show them as in the photo again */
+export function restorePlates(canvas: HTMLCanvasElement, photo: HTMLImageElement): void {
+  const plates = getPhotoPlates(photo.src);
+  const ctx = plates.length > 0 && canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.save();
+  ctx.scale(canvas.width / photo.naturalWidth, canvas.height / photo.naturalHeight);
+  ctx.clip(new Path2D(plates.map((corners) => `M${corners.join('L')}Z`).join('')));
+  ctx.drawImage(photo, 0, 0);
+  ctx.restore();
+}
+
 export function computeBoundedSize(
   natW: number,
   natH: number,
@@ -268,6 +281,7 @@ export function paintVehicleFrame(
         resultCanvas.width,
         resultCanvas.height,
       );
+      restorePlates(canvas, img);
     }
   } else {
     drawSourceToCanvas(canvas, img, width, height);

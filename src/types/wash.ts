@@ -639,6 +639,17 @@ export const PhotoWheelSchema = z.object({
 });
 export type PhotoWheel = z.infer<typeof PhotoWheelSchema>;
 
+const PhotoPointSchema = z.tuple([z.number().nonnegative(), z.number().nonnegative()]);
+
+/** 차량 사진에 보이는 번호판의 네 모서리 [x, y] (사진 픽셀). 정면에서 볼 때 왼쪽 위부터 시계 방향 */
+export const PhotoPlateSchema = z.tuple([
+  PhotoPointSchema,
+  PhotoPointSchema,
+  PhotoPointSchema,
+  PhotoPointSchema,
+]);
+export type PhotoPlate = z.infer<typeof PhotoPlateSchema>;
+
 /** "나만의 자동차": 3D 모델 위에 고른 튜닝 부품. 이 브라우저에만 저장한다 */
 export const TunedCarSchema = z.object({
   /** 실차 사진으로 꾸미는 차종. null이면 baseId의 3D 차체를 쓴다 */
