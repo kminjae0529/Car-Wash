@@ -25,6 +25,11 @@
 | `renault-qm3.png` | <https://commons.wikimedia.org/wiki/File:RENAULT_SAMSUNG_QM3_SMS2013_01.JPG>, <https://commons.wikimedia.org/wiki/File:RENAULT_SAMSUNG_QM3_SMS2013_05.JPG> |
 | `renault-qm5.png` | <https://commons.wikimedia.org/wiki/File:20140420_Renault_Samsung_QM5_Neo_001.jpg>, <https://commons.wikimedia.org/wiki/File:RENAULT_SAMSUNG_QM5_Neo_2014_003.JPG> |
 | `chevrolet-cruze.png` | <https://commons.wikimedia.org/wiki/File:2017_Chevrolet_Cruze_LT_in_Arctic_Blue_Metallic,_Front_Left.jpg>, <https://commons.wikimedia.org/wiki/File:2018_Chevrolet_Cruze_LT_1.4L_front_1.22.19.jpg> |
+| `chevrolet-orlando.png` | <https://commons.wikimedia.org/wiki/File:Chevrolet_Orlando_LTZ_1.8_%E2%80%93_Frontansicht,_16._April_2011,_Hilden.jpg>, <https://commons.wikimedia.org/wiki/File:2013_Chevrolet_Orlando_1LT_in_Silver_Ice_Metallic,_Front_Left,_10-08-2022.jpg> |
+| `chevrolet-trax-1st.png` | <https://commons.wikimedia.org/wiki/File:Chevrolet_Trax_Facelift_IMG_3724.jpg>, <https://commons.wikimedia.org/wiki/File:Chevrolet_Trax_Facelift_IMG_4194.jpg> |
+| `chevrolet-captiva.png` | <https://commons.wikimedia.org/wiki/File:Chevrolet_Captiva_LTZ_2.2_D_4WD_(Facelift)_%E2%80%93_Frontansicht,_18._M%C3%A4rz_2012,_Wuppertal.jpg>, <https://commons.wikimedia.org/wiki/File:2014_Holden_Captiva_7_(CG_II_MY14)_LTZ_AWD_wagon_(2015-07-14)_01.jpg> |
+| `chevrolet-equinox.png` | <https://commons.wikimedia.org/wiki/File:2019_Chevrolet_Equinox_LT_AWD_in_Cajun_Red_Tintcoat,_front_right.jpg>, <https://commons.wikimedia.org/wiki/File:2018_Holden_Equinox_(EQ)_LS_wagon_(2018-11-29)_01.jpg> |
+| `chevrolet-impala.png` | <https://commons.wikimedia.org/wiki/File:2018_Chevrolet_Impala_Premier_front_4.7.19.jpg>, <https://commons.wikimedia.org/wiki/File:Chevrolet_Impala_LTZ_V6_Epsilon_II_Midnight_Black_(9)_(cropped).jpg> |
 | `kia-stonic.png` | <https://commons.wikimedia.org/wiki/File:0_Kia_Stonic.jpg>, <https://commons.wikimedia.org/wiki/File:00_kia_stonic_1.jpg> |
 | `kia-k3-yd.png` | <https://commons.wikimedia.org/wiki/File:0_Kia_K3_(YD)_1.jpg>, <https://commons.wikimedia.org/wiki/File:2015_Kia_Cerato_(YD)_SLi_sedan_(2018-10-08).jpg> |
 | `kia-carnival-vq.png` | <https://commons.wikimedia.org/wiki/File:Kia_New_Carnival_VQ_2025-03-07.jpg>, <https://commons.wikimedia.org/wiki/File:Kia_Carnival_(VQ)_123011.jpg> |
